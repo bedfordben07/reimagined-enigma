@@ -7,36 +7,36 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { VoxelWorld, VS } from './voxels.js?v=1795857591';
-import { DebrisSystem } from './debris.js?v=1795857591';
-import { Dummy, VARIANTS } from './dummy.js?v=1795857591';
-import { Robot } from './robot.js?v=1795857591';
-import { Spectre } from './spectre.js?v=1795857591';
-import { Volt, Titan, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1795857591';
-import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1795857591';
-import { Relays } from './relays.js?v=1795857591';
-import { Overmind } from './mind.js?v=1795857591';
-import { FlyerFoe, Swarm } from './foes.js?v=1795857591';
-import { ConstructionSite } from './site.js?v=1795857591';
-import { Underground } from './under.js?v=1795857591';
-import { VoxelTrain } from './train.js?v=1795857591';
-import { Life } from './life.js?v=1795857591';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1795857591';
-import { newStats, rollUpgrades } from './upgrades.js?v=1795857591';
+import { VoxelWorld, VS } from './voxels.js?v=1795892643';
+import { DebrisSystem } from './debris.js?v=1795892643';
+import { Dummy, VARIANTS } from './dummy.js?v=1795892643';
+import { Robot } from './robot.js?v=1795892643';
+import { Spectre } from './spectre.js?v=1795892643';
+import { Volt, Titan, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1795892643';
+import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1795892643';
+import { Relays } from './relays.js?v=1795892643';
+import { Overmind } from './mind.js?v=1795892643';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder } from './foes.js?v=1795892643';
+import { ConstructionSite } from './site.js?v=1795892643';
+import { Underground } from './under.js?v=1795892643';
+import { VoxelTrain } from './train.js?v=1795892643';
+import { Life } from './life.js?v=1795892643';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1795892643';
+import { newStats, rollUpgrades } from './upgrades.js?v=1795892643';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null;
 let lastPower = null, mind = null, relays = null;
-import { addOutline } from './outline.js?v=1795857591';
-import { Effects } from './effects.js?v=1795857591';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1795857591';
-import { CarSystem } from './cars.js?v=1795857591';
-import { Powers } from './powers.js?v=1795857591';
-import { PropSystem } from './props.js?v=1795857591';
-import { Birds } from './birds.js?v=1795857591';
-import { FireSystem } from './fire.js?v=1795857591';
-import { Sfx } from './audio.js?v=1795857591';
+import { addOutline } from './outline.js?v=1795892643';
+import { Effects } from './effects.js?v=1795892643';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1795892643';
+import { CarSystem } from './cars.js?v=1795892643';
+import { Powers } from './powers.js?v=1795892643';
+import { PropSystem } from './props.js?v=1795892643';
+import { Birds } from './birds.js?v=1795892643';
+import { FireSystem } from './fire.js?v=1795892643';
+import { Sfx } from './audio.js?v=1795892643';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -423,6 +423,7 @@ const bossPool = [];
 const foeCtx = Object.assign(Object.create(bossCtx), {
   heroClass: () => robot.constructor, voltClass: Volt, lastPower: () => lastPower,
   heroKit: () => robot.kit, say: (t) => mind.say(t, 1), shieldOn: () => shield.on,
+  robotClass: Robot, relaysFn: () => relays, bodies: () => liveBosses(),
   sonicBoomAt: (p, level) => sonicBoom(level, p), banner: (a, b, t) => banner(a, b, t),
 });
 swarm = new Swarm({
@@ -490,6 +491,13 @@ function spawnEnemy(type, opt = {}) {
     b.spawn(player.pos);
     enemies.push({ kind: 'boss', ref: b });
     banner(b.name, kind === 'mimic' ? 'it copies you · and your powers' : 'a rival hero · dogfights at Mach speed', 2.5);
+  } else if (type === 'sniper' || type === 'stalker' || type === 'builder') {
+    const Cls = { sniper: Sniper, stalker: Stalker, builder: Builder }[type];
+    let b = bossPool.find((x) => x instanceof Cls && !x.active);
+    if (!b) { b = new Cls(foeCtx); bossPool.push(b); }
+    b.spawn(player.pos);
+    enemies.push({ kind: 'boss', ref: b });
+    banner(b.name, { sniper: 'on a rooftop · watch for the red sight', stalker: 'cloaked · it strikes from behind', builder: 'rebuilds relays and heals · catch it' }[type], 2.2);
   } else if (type === 'prime') {
     let b = bossPool.find((x) => x instanceof AxiomPrime && !x.active);
     if (!b) { b = new AxiomPrime(bossCtx); bossPool.push(b); }
@@ -512,6 +520,9 @@ function spawnChoice(k) {
   if (k === 0) { for (const e of [...enemies]) despawn(e); banner('CLEARED', '', 0.8); }
   else if (k === 9) mind.purge();
   else if (k === 'A') spawnEnemy('prime');
+  else if (k === 'N') spawnEnemy('sniper');
+  else if (k === 'C') spawnEnemy('stalker');
+  else if (k === 'B') spawnEnemy('builder');
   else if (k === 'S') startSurvival();
   else if (k === 8) { ambush.on = !ambush.on; banner('AMBUSHES', ambush.on ? 'ON · enemies may burst out of buildings' : 'OFF', 1.4); $('ambushState').textContent = ambush.on ? 'on' : 'off'; }
   else spawnEnemy(['dummy', 'champion', 'colossus', 'warlord', 'swarm', 'mimic', 'rival'][k - 1]);
@@ -938,7 +949,7 @@ addEventListener('keydown', (e) => {
       Digit1: kid === 'titan' ? 'boulder' : kid === 'volt' ? 'overdrive' : 'missiles', Digit2: kid === 'titan' ? 'pound' : kid === 'volt' ? 'storm' : 'quake', Digit3: kid === 'titan' ? 'rage' : 'dash' }[e.code];
     if (P && !spawnMenu.open && !picker.open) { lastPower = { name: P, t: time }; if (enemies.length) mind.power(P); }
   }
-  if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
+  if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S', KeyN: 'N', KeyC: 'C', KeyB: 'B' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
   if (picker.open) { const k = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]; if (k != null) pickUpgrade(k); return; }
   if (e.code === 'Digit4') { if (ult.k >= 1) { ult.k = 0; nuke(chestPos(new THREE.Vector3())); } else banner('NOVA', `charging · ${Math.round(ult.k * 100)}%`, 0.8); return; }
   if (e.code === 'Digit5') { if (shield.on) shield.on = false; else if (shield.e > 0.1) { shield.on = true; for (const d of dummies) if (d.active) d.observe('shield'); if (enemies.length) mind.observe('shield'); sfx.freeze(true); setTimeout(() => sfx.freeze(false), 60); } return; }
@@ -1798,11 +1809,11 @@ function updateSurvival(dt) {
       survival.nextT = -1; survival.wave++;
       const n = survival.wave;
       // a budget that grows each wave, spent on a mix of bodies
-      const COST = { dummy: 2, swarm: 3, mimic: 5, vanta: 6, warlord: 7, colossus: 8 };
+      const COST = { dummy: 2, swarm: 3, stalker: 4, sniper: 4, builder: 3, mimic: 5, vanta: 6, warlord: 7, colossus: 8 };
       let budget = 2 + n * 2; const picks = [];
       let dummiesLeft = 2, guard = 0;
       while (budget >= 2 && picks.length < 4 && guard++ < 40) {
-        const opts = Object.keys(COST).filter((k) => COST[k] <= budget && (k !== 'dummy' || dummiesLeft > 0) && (k !== 'colossus' || n >= 5) && (k !== 'warlord' || n >= 4) && (k !== 'vanta' || n >= 3) && (k !== 'mimic' || n >= 2) && !(k === 'swarm' && picks.includes('swarm')));
+        const opts = Object.keys(COST).filter((k) => COST[k] <= budget && (k !== 'dummy' || dummiesLeft > 0) && (k !== 'colossus' || n >= 5) && (k !== 'warlord' || n >= 4) && (k !== 'vanta' || n >= 3) && (k !== 'mimic' || n >= 2) && (k !== 'stalker' || n >= 2) && (k !== 'sniper' || n >= 3) && (k !== 'builder' || n >= 4) && !(k === 'builder' && picks.includes('builder')) && !(k === 'swarm' && picks.includes('swarm')));
         if (!opts.length) break;
         const k = opts[Math.floor(Math.random() * opts.length)];
         picks.push(k); budget -= COST[k]; if (k === 'dummy') dummiesLeft--;
@@ -2015,7 +2026,7 @@ function updateAtmo(dt) {
   for (const m of wetMats) { m.roughness = 1 - 0.6 * R; m.envMapIntensity = 1 + 1.2 * R; }
   // re-capture reflections every so often as the light changes
   const dh = Math.abs(((h - atmo.bakeHour + 36) % 24) - 12);
-  if (12 - dh > 0.6) { atmo.bakeHour = h; bakeEnv(); }
+  if (12 - dh > 1.5) { atmo.bakeHour = h; bakeEnv(); }
   // rain
   rain.ls.visible = R > 0.02;
   if (rain.ls.visible) {

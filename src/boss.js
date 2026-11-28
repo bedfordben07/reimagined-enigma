@@ -3,10 +3,10 @@
 // off chunks of building to throw, and sweeps a heat beam from its eyes. Everything that hurts the dummy
 // hurts it too: punches, blasts, missiles, meteors, the laser.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1795857591';
-import { retint } from './heroes.js?v=1795857591';
-import { brushedMetalTex, pbr } from './textures.js?v=1795857591';
-import { groundH } from './world.js?v=1795857591';
+import { Robot } from './robot.js?v=1795892643';
+import { retint } from './heroes.js?v=1795892643';
+import { brushedMetalTex, pbr } from './textures.js?v=1795892643';
+import { groundH } from './world.js?v=1795892643';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _r1 = new THREE.Vector3(), _r2 = new THREE.Vector3();
 const inTown = (x, z) => Math.abs(x) < 182 && Math.abs(z) < 182;
@@ -67,7 +67,7 @@ export class Colossus {
 
   damage(n, at = null) {
     if (!this.active || this.dead || this.state === 'drop') return;
-    n *= this.g.dmgMul?.() ?? 1;
+    n = Math.min(Math.max(0, this.hp), n * (this.g.dmgMul?.() ?? 1)); // overkill doesn't count
     this.hp -= n; this.g.onDamage?.(n);
     if (at && n > 20) { this.robot.hitReact(Math.min(17, n / 4), _v.subVectors(this.pos, at).setY(0).normalize()); for (let i = 0; i < 8; i++) this.g.fx.sparks.emit(at, _a.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(20), new THREE.Color(5, 3, 1.5), 0.3, 0.8, 0.02); }
     if (this.hp <= 0) this._die();

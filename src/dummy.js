@@ -1,9 +1,9 @@
 // Crash-test dummy: a Verlet ragdoll. Standing still until something hits it, then pure physics.
 // Fast-moving body parts smash through walls.
 import * as THREE from 'three';
-import { brushedMetalTex, pbr } from './textures.js?v=1795857591';
-import { lathe, extrude, roundRect, smoothShape } from './geom.js?v=1795857591';
-import { groundH, WORLD_HALF } from './world.js?v=1795857591';
+import { brushedMetalTex, pbr } from './textures.js?v=1795892643';
+import { lathe, extrude, roundRect, smoothShape } from './geom.js?v=1795892643';
+import { groundH, WORLD_HALF } from './world.js?v=1795892643';
 
 // Lines it says, by situation.
 // Boss waves: each variant tunes the same dummy (health, armour, speed, damage, dodging, colour).
@@ -666,7 +666,7 @@ export class Dummy {
   takeDamage(dmg) {
     if (this.ko) return;
     if (this.v.invulnerable) { this.lastHurt = this.time; return; } // the Champion can be knocked about, never beaten
-    dmg *= this.ctx.dmgMul?.() ?? 1;
+    dmg = Math.min(this.hp, dmg * (this.ctx.dmgMul?.() ?? 1)); // overkill doesn't count
     this.hp -= dmg; this.lastHurt = this.time;
     this.onDamage?.(dmg);
     // armour comes away as it takes damage

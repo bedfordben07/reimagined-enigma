@@ -59,7 +59,7 @@ export class Overmind {
     this.encounters = prof.encounters || 0;
     this.kills = prof.kills || 0;      // bodies you've destroyed
     this.takedowns = prof.takedowns || 0; // times it knocked you out
-    this.directive = 'DORMANT'; this.dirT = 0; this.evalT = 0;
+    this.directive = 'DORMANT'; this.dirT = 0; this.evalT = 0; this.signalLost = false;
     this.attackers = new Set(); this.slots = new Map();
     this.lastLine = -99; this.time = 0; this.queue = []; this.typing = null; this.saveT = 10;
     this.powerHist = []; this.met = false; this.under = false;

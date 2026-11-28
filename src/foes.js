@@ -7,7 +7,7 @@
 //           together they drag you down. Shake them off at speed, with a shield, or smash them.
 // Mimic and Vanta follow the same interface as the bosses, so every attack in the game already hits them.
 import * as THREE from 'three';
-import { groundH } from './world.js?v=1795857591';
+import { groundH } from './world.js?v=1795892643';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
 const inTown = (x, z) => Math.abs(x) < 182 && Math.abs(z) < 182;
@@ -74,7 +74,7 @@ export class FlyerFoe {
   }
   damage(n, at = null) {
     if (!this.active || this.dead) return;
-    n *= this.g.dmgMul?.() ?? 1;
+    n = Math.min(Math.max(0, this.hp), n * (this.g.dmgMul?.() ?? 1)); // overkill doesn't count
     this.hp -= n; this.g.onDamage?.(n);
     if (at && n > 15) { this.robot.hitReact(Math.min(30, n / 3), _v.subVectors(this.pos, at).setY(0).normalize()); this.vel.addScaledVector(_v.subVectors(this.pos, at).normalize(), Math.min(30, n * 0.3)); }
     if (this.hp <= 0) this._die();
@@ -467,5 +467,179 @@ export class Swarm {
     for (const b of this.bots) if (b.latched && !b.dead) { b.m.position.copy(b.p); }
     if (clinging) { g.hurtPlayer(clinging * 2.2 * dt); pl.vel.multiplyScalar(Math.max(0, 1 - clinging * 0.025 * dt * 60 / 60)); if (clinging >= 6 && Math.random() < dt) g.banner?.('SWARMED', 'boost (Shift) or raise your shield (5) to shake them off', 1.2); }
     this.bots = this.bots.filter((b) => !b.dead);
+  }
+}
+
+// ---------------------------------------------------------------- more of AXIOM's bodies
+// Shared plumbing for the small specialist units: they reuse the flyer's hit tests, damage and shots.
+const roofTop = (vox, x, z) => { for (let y = 64; y > 0; y -= 0.5) if (vox.solidAt(x, y, z)) return y + 0.5; return 0; };
+
+// SNIPER: perches on a rooftop, paints you with a red laser sight while it charges, then fires a shot that
+// punches through you (or through the wall you hid behind). Get close, or break line of sight, and it moves.
+export class Sniper extends FlyerFoe {
+  constructor(g) { super(g, 'sniper'); this.name = 'SNIPER'; this.baseHp = 650; this.score = 4000; }
+  _build() {
+    const r = new (this.g.robotClass)();
+    darken(r.root, 0, 0x30ff60);
+    r.eyeColor = new THREE.Color(0.2, 1, 0.3);
+    const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 1.5), new THREE.MeshStandardMaterial({ color: 0x15171b, metalness: 0.8, roughness: 0.3 }));
+    rifle.position.set(0, -0.12, 0.55); r.arms[1].hand.add(rifle);
+    this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, -0.12, 1.3); r.arms[1].hand.add(this.muzzle);
+    this.robot = r;
+  }
+  spawn(near) {
+    if (!this.robot) this._build();
+    this.max = this.baseHp; this.hp = this.max; this.active = true; this.dead = false; this.state = 'fly'; this.t = 0; this.shots = [];
+    this.phase = 'move'; this.pt = 0; this.fired = 0;
+    this.pos.copy(this._perch(near) || near.clone().add(new THREE.Vector3(60, 0, 60)));
+    this.vel.set(0, 0, 0);
+    this.g.scene.add(this.robot.root); this.robot.root.visible = true; this.robot.root.quaternion.identity();
+    this.g.say?.(pick(['A sniper has you in its sights.', 'Somewhere high up, something is aiming at you.']));
+  }
+  // a tall rooftop 50-140 m from you, with a clear view
+  _perch(near) {
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2, r = 50 + Math.random() * 90;
+      const x = Math.max(-175, Math.min(175, near.x + Math.cos(a) * r)), z = Math.max(-175, Math.min(175, near.z + Math.sin(a) * r));
+      const h = roofTop(this.g.vox, x, z);
+      if (h > 14) return new THREE.Vector3(x, h, z);
+    }
+    return null;
+  }
+  _update(dt) {
+    const g = this.g, R = this.robot, pc = g.chest();
+    this.t += dt; this.pt += dt;
+    if (this.state === 'fall') return super._update(dt);
+    const to = _a.subVectors(pc, this.pos), d = to.length();
+    let laser = false, an = { charge: 0, punchT: 0 };
+    if (this.phase === 'move') {
+      // leap to the new perch in a long arc
+      if (!this.from) { this.from = this.pos.clone(); this.to = this._perch(g.player.pos) || this.pos.clone(); this.dur = 0.8 + this.from.distanceTo(this.to) / 80; this.pt = 0; }
+      const u = Math.min(1, this.pt / this.dur);
+      this.pos.lerpVectors(this.from, this.to, u); this.pos.y += Math.sin(u * Math.PI) * 25;
+      if (u >= 1) { this.phase = 'aim'; this.pt = 0; this.from = null; }
+    } else if (this.phase === 'aim') {
+      // the laser sight: you see where it's aiming; the shot comes when it's steady
+      if (!this.pos || g.vox.solidAt(this.pos.x, this.pos.y - 0.3, this.pos.z) === 0 && this.pos.y > 1) { this.pos.y -= 20 * dt; } // its roof is gone: drop
+      an.charge = Math.min(1, this.pt / 1.6); laser = true;
+      if (this.pt > 1.6) {
+        this.fired++; this.pt = 0;
+        const m = this.muzzle.getWorldPosition(new THREE.Vector3()), dir = pc.clone().sub(m).normalize(), L = m.distanceTo(pc);
+        const vh = g.vox.raycast(m, dir, L);
+        const end = vh ? m.clone().addScaledVector(dir, vh.t) : pc.clone();
+        for (let k = 0; k < 30; k++) g.fx.sparks.emit(m.clone().lerp(end, k / 30), dir.clone().multiplyScalar(0.01), new THREE.Color(1.5, 7, 2), 0.25, 0, 0.02);
+        g.sfx.boom(0.9); g.sfx.zap?.(1.4);
+        if (vh) g.smash(end, 1.4, { vel: dir.clone().multiplyScalar(25), outward: 6, max: 300 });
+        else if (!g.shieldOn?.()) { g.hurtPlayer(32); g.knockPlayer(dir.clone(), 30, 'blast'); }
+        if (this.fired >= 3 || d < 25) { this.phase = 'move'; this.fired = 0; }
+      }
+      if (d < 18) { this.phase = 'move'; this.fired = 0; } // too close: relocate
+    }
+    // the laser sight / shot line
+    if (laser) {
+      const m = this.muzzle.getWorldPosition(new THREE.Vector3());
+      this.beam.visible = true; this.beam.position.copy(m); this.beam.lookAt(pc); this.beam.scale.set(0.35 + an.charge * 0.6, 0.35 + an.charge * 0.6, m.distanceTo(pc));
+      this.beam.material.color.setRGB(0.6 + an.charge * 3, 5 * an.charge + 0.5, 0.6);
+    } else this.beam.visible = false;
+    this.yaw = Math.atan2(to.x, to.z);
+    R.root.position.copy(this.pos); R.root.rotation.set(0, this.yaw, 0);
+    R.animate({ dt, flying: this.phase === 'move', grounded: this.phase !== 'move', hSpeed: 0, fwdSpeed: this.phase === 'move' ? 40 : 0, sideSpeed: 0, vSpeed: 0, boost: false, aimPitch: -Math.atan2(to.y, Math.hypot(to.x, to.z)), aimYawRel: 0, turnRate: 0, charge: 0, punchT: laser ? 1 : 0, holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0, accFwd: 0, accSide: 0 });
+    R.root.updateMatrixWorld(true);
+  }
+}
+
+// STALKER: cloaked, a faint shimmer at most. It circles round behind you, flickers into view for a split
+// second to strike, then fades again. Hit it and its cloak fails for a couple of seconds.
+export class Stalker extends FlyerFoe {
+  constructor(g) { super(g, 'stalker'); this.name = 'STALKER'; this.baseHp = 520; this.score = 4000; }
+  _build() {
+    const r = new (this.g.robotClass)();
+    this.cloakMats = [];
+    r.root.traverse((o) => { if (o.isMesh && o.material && !o.material.isMeshBasicMaterial) { const m = o.material.clone(); m.transparent = true; m.color?.multiplyScalar(0.35); o.material = m; this.cloakMats.push(m); } });
+    r.eyeColor = new THREE.Color(0.6, 0.3, 1);
+    this.robot = r;
+  }
+  spawn(near) {
+    if (!this.robot) this._build();
+    this.max = this.baseHp; this.hp = this.max; this.active = true; this.dead = false; this.state = 'fly'; this.t = 0; this.shots = [];
+    const a = Math.random() * Math.PI * 2; this.pos.set(near.x + Math.cos(a) * 40, 0, near.z + Math.sin(a) * 40); this.vel.set(0, 0, 0);
+    this.reveal = 0; this.strikeT = 2; this.ph = 'circle';
+    this.g.scene.add(this.robot.root); this.robot.root.visible = true; this.robot.root.quaternion.identity();
+    this.g.say?.(pick(['You will not see this one coming.', 'Look behind you. No, the other way.']));
+  }
+  damage(n, at) { super.damage(n, at); this.reveal = 2.2; }
+  _update(dt) {
+    const g = this.g, R = this.robot, pc = g.chest(), pl = g.player;
+    this.t += dt;
+    if (this.state === 'fall') { this.reveal = 3; this._cloak(); return super._update(dt); }
+    const to = _a.subVectors(pc, this.pos), d = to.length();
+    this.reveal = Math.max(0, this.reveal - dt);
+    // where "behind you" is: opposite to where the camera looks
+    const back = _b.set(-Math.sin(pl.camYaw ?? 0), 0, -Math.cos(pl.camYaw ?? 0));
+    let punchT = 0, charge = 0;
+    const fl = floorAt(this.pos.x, this.pos.z);
+    if (this.ph === 'circle') {
+      const tgt = pl.pos.clone().addScaledVector(back, -4).add(_v.set(0, 0, 0));
+      const dv = tgt.sub(this.pos).setY(0); const L = dv.length();
+      this.vel.lerp(dv.setLength(Math.min(22, L * 2)), Math.min(1, dt * 5));
+      this.strikeT -= dt;
+      if (this.strikeT <= 0 && d < 6) { this.ph = 'strike'; this.st = 0; this.reveal = Math.max(this.reveal, 0.6); }
+    } else {
+      this.st += dt; charge = Math.min(1, this.st / 0.25); this.vel.lerp(to.clone().setY(0).setLength(this.st < 0.25 ? 4 : 28), Math.min(1, dt * 8));
+      if (this.st > 0.25) { punchT = 1 - (this.st - 0.25) / 0.3; if (d < 2.4 && !this.hitDone) { this.hitDone = true; g.knockPlayer(to.clone().normalize().add(_v.set(0, 0.3, 0)), 45, 'punch'); g.hurtPlayer(28); g.sfx.boom(0.8); } }
+      if (this.st > 0.6) { this.ph = 'circle'; this.strikeT = 2.5 + Math.random() * 2; this.hitDone = false; this.vel.multiplyScalar(-0.5); }
+    }
+    this.pos.addScaledVector(this.vel, dt); this.pos.y = Math.max(fl, this.pos.y + this.vel.y * dt);
+    if (inTown(this.pos.x, this.pos.z) && g.vox.solidAt(this.pos.x, this.pos.y + 1, this.pos.z)) { this.pos.addScaledVector(this.vel, -dt); this.vel.multiplyScalar(-0.3); }
+    this._cloak();
+    if (Math.random() < 0.08) g.fx.sparks.emit(this.pos.clone().add(_v.set((Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 1.4, (Math.random() - 0.5) * 0.6)), _v.set(0, 0.5, 0), new THREE.Color(0.8, 0.6, 2), 0.25, 0, 0.02);
+    this.yaw = Math.atan2(to.x, to.z);
+    R.root.position.copy(this.pos); R.root.rotation.set(0, this.yaw, 0);
+    const v = this.vel, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+    R.animate({ dt, flying: false, grounded: true, hSpeed: Math.hypot(v.x, v.z), fwdSpeed: v.x * sy + v.z * cy, sideSpeed: v.x * cy - v.z * sy, vSpeed: 0, boost: false, aimPitch: 0, aimYawRel: 0, turnRate: 0, charge, punchT: Math.max(0, punchT), holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0, accFwd: 0, accSide: 0 });
+    R.root.updateMatrixWorld(true);
+  }
+  _cloak() { const o = Math.min(1, 0.06 + this.reveal * 0.9); for (const m of this.cloakMats) m.opacity = o; this.robot.eyeIntensity = this.reveal > 0 ? 6 : 1.2; }
+}
+
+// BUILDER: a little repair drone. It flies to wrecked relay towers and rebuilds them fast, and patches up
+// damaged AXIOM bodies with a green beam. It keeps away from you, so you'll have to chase it.
+export class Builder extends FlyerFoe {
+  constructor(g) { super(g, 'builder'); this.name = 'BUILDER'; this.baseHp = 220; this.score = 2500; this.S = 0.5; }
+  get radius() { return 0.9; }
+  _axis(a, b) { a.copy(this.pos); b.copy(this.pos).y += 0.8; }
+  _build() {
+    const root = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), new THREE.MeshStandardMaterial({ color: 0x2a2f36, metalness: 0.8, roughness: 0.3 })); body.scale.y = 0.6; body.castShadow = true; root.add(body);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 6, 1.4) })); eye.position.z = 0.45; root.add(eye);
+    for (let i = 0; i < 4; i++) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.7), body.material); arm.rotation.y = i * Math.PI / 2 + Math.PI / 4; arm.position.set(Math.sin(arm.rotation.y) * 0.5, 0.1, Math.cos(arm.rotation.y) * 0.5); root.add(arm); }
+    this.robot = { root, hitReact() {}, animate() {}, eyeWorld: (i, out) => out.copy(this.pos), handWorld: (s, out) => out.copy(this.pos) };
+    this.beam.material.color.setRGB(1, 6, 1.4);
+  }
+  spawn(near) {
+    if (!this.robot) this._build();
+    this.max = this.baseHp; this.hp = this.max; this.active = true; this.dead = false; this.state = 'fly'; this.t = 0; this.shots = [];
+    const a = Math.random() * Math.PI * 2; this.pos.set(near.x + Math.cos(a) * 60, 30, near.z + Math.sin(a) * 60); this.vel.set(0, 0, 0);
+    this.g.scene.add(this.robot.root); this.robot.root.visible = true;
+    this.g.say?.('Maintenance unit deployed. You break, I build.');
+  }
+  _update(dt) {
+    const g = this.g, R = this.robot, pc = g.chest();
+    this.t += dt;
+    if (this.state === 'fall') { this.vel.y -= 25 * dt; this.pos.addScaledVector(this.vel, dt); R.root.position.copy(this.pos); if (this.pos.y <= floorAt(this.pos.x, this.pos.z)) { g.fx.wave(this.pos.clone(), 4, 0.3, new THREE.Color(1, 4, 1.4)); g.sfx.boom(0.7); this.active = false; g.scene.remove(R.root); } return; }
+    // job list: a wrecked relay, else the most damaged body nearby
+    const relay = g.relaysFn?.()?.list.find((r) => !r.alive);
+    const patient = (g.bodies?.() || []).filter((b) => b !== this && b.hp < b.max).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
+    let target = relay ? relay.p.clone().add(_v.set(0, 3, 0)) : patient ? patient.pos.clone().add(_v.set(0, 4, 0)) : pc.clone().add(_v.set(25, 12, 0));
+    // keep clear of you
+    const away = _a.subVectors(this.pos, pc); if (away.length() < 14) target.add(away.setLength(20));
+    this.vel.lerp(target.sub(this.pos).clampLength(0, 30), Math.min(1, dt * 2.5));
+    this.pos.addScaledVector(this.vel, dt);
+    if (this.pos.y < floorAt(this.pos.x, this.pos.z) + 2) this.pos.y = floorAt(this.pos.x, this.pos.z) + 2;
+    let beamTo = null;
+    if (relay && this.pos.distanceTo(relay.p) < 12) { relay.respawn -= dt * 22; beamTo = relay.p.clone().add(_v.set(0, 4, 0)); if (Math.random() < 0.3) g.fx.sparks.emit(beamTo, _v.set((Math.random() - 0.5) * 4, 3, (Math.random() - 0.5) * 4), new THREE.Color(1.5, 6, 2), 0.3, 0.8, 0.02); }
+    else if (patient && this.pos.distanceTo(patient.pos) < 14) { patient.hp = Math.min(patient.max, patient.hp + 60 * dt); beamTo = patient.pos.clone().add(_v.set(0, 1.5 * (patient.S || 1), 0)); }
+    if (beamTo) { this.beam.visible = true; this.beam.position.copy(this.pos); this.beam.lookAt(beamTo); this.beam.scale.set(2, 2, this.pos.distanceTo(beamTo)); } else this.beam.visible = false;
+    R.root.position.copy(this.pos); R.root.rotation.y += dt * 2; R.root.position.y += Math.sin(this.t * 3) * 0.1;
   }
 }

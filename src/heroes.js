@@ -6,8 +6,8 @@
 //           boulders to throw, ground-pounds from the sky and goes into a rage.
 // Sentinel (all the original powers) and Spectre are unchanged.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1795857591';
-import { brushedMetalTex, pbr } from './textures.js?v=1795857591';
+import { Robot } from './robot.js?v=1795892643';
+import { brushedMetalTex, pbr } from './textures.js?v=1795892643';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 

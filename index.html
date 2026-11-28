@@ -68,7 +68,9 @@
   #wheel .wi kbd { font: 600 14px var(--mono); color: var(--ink); }
   #wheel .wi.on { color: #15130e; background: var(--amber); transform: translate(-50%, -50%) scale(1.15); }
   #wheel .wi.on kbd { color: #15130e; }
-  #spawnMenu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 14px 16px; display: grid; gap: 6px; min-width: 260px; z-index: 6; }
+  #spawnMenu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 14px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: min(620px, calc(100vw - 32px)); max-height: 86vh; overflow: auto; z-index: 6; }
+  #spawnMenu > b, #spawnMenu > .sub { grid-column: 1 / -1; }
+  @media (max-width: 560px) { #spawnMenu { grid-template-columns: 1fr; } }
   #spawnMenu[hidden] { display: none !important; }
   #spawnMenu b { letter-spacing: 0.2em; color: var(--amber); }
   #spawnMenu .sub { font-size: 11px; color: var(--dim); }
@@ -164,6 +166,9 @@
   <button type="button" data-spawn="6"><kbd>6</kbd> Mimic <em>copies you and your powers</em></button>
   <button type="button" data-spawn="7"><kbd>7</kbd> Vanta <em>rival hero, Mach dogfights</em></button>
   <button type="button" data-spawn="8"><kbd>8</kbd> Ambushes: <b id="ambushState">off</b></button>
+  <button type="button" data-spawn="N"><kbd>N</kbd> Sniper <em>rooftop marksman</em></button>
+  <button type="button" data-spawn="C"><kbd>C</kbd> Stalker <em>cloaked assassin</em></button>
+  <button type="button" data-spawn="B"><kbd>B</kbd> Builder <em>repairs relays, heals units</em></button>
   <button type="button" data-spawn="A"><kbd>A</kbd> AXIOM PRIME <em>the hive mind in person</em></button>
   <button type="button" data-spawn="S"><kbd>S</kbd> Survival <em>endless waves · how long can you last?</em></button>
   <button type="button" data-spawn="9"><kbd>9</kbd> Purge AXIOM's memory <em>it forgets you</em></button>
@@ -289,4 +294,4 @@
   })();
 </script>
 
-<script type="module" src="./src/main.js?v=1795857591"></script>
+<script type="module" src="./src/main.js?v=1795892643"></script>
