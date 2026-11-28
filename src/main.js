@@ -7,36 +7,36 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { VoxelWorld, VS } from './voxels.js?v=1795892643';
-import { DebrisSystem } from './debris.js?v=1795892643';
-import { Dummy, VARIANTS } from './dummy.js?v=1795892643';
-import { Robot } from './robot.js?v=1795892643';
-import { Spectre } from './spectre.js?v=1795892643';
-import { Volt, Titan, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1795892643';
-import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1795892643';
-import { Relays } from './relays.js?v=1795892643';
-import { Overmind } from './mind.js?v=1795892643';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder } from './foes.js?v=1795892643';
-import { ConstructionSite } from './site.js?v=1795892643';
-import { Underground } from './under.js?v=1795892643';
-import { VoxelTrain } from './train.js?v=1795892643';
-import { Life } from './life.js?v=1795892643';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1795892643';
-import { newStats, rollUpgrades } from './upgrades.js?v=1795892643';
+import { VoxelWorld, VS } from './voxels.js?v=1795893020';
+import { DebrisSystem } from './debris.js?v=1795893020';
+import { Dummy, VARIANTS } from './dummy.js?v=1795893020';
+import { Robot } from './robot.js?v=1795893020';
+import { Spectre } from './spectre.js?v=1795893020';
+import { Volt, Titan, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1795893020';
+import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1795893020';
+import { Relays } from './relays.js?v=1795893020';
+import { Overmind } from './mind.js?v=1795893020';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1795893020';
+import { ConstructionSite } from './site.js?v=1795893020';
+import { Underground } from './under.js?v=1795893020';
+import { VoxelTrain } from './train.js?v=1795893020';
+import { Life } from './life.js?v=1795893020';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1795893020';
+import { newStats, rollUpgrades } from './upgrades.js?v=1795893020';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null;
-let lastPower = null, mind = null, relays = null;
-import { addOutline } from './outline.js?v=1795892643';
-import { Effects } from './effects.js?v=1795892643';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1795892643';
-import { CarSystem } from './cars.js?v=1795892643';
-import { Powers } from './powers.js?v=1795892643';
-import { PropSystem } from './props.js?v=1795892643';
-import { Birds } from './birds.js?v=1795892643';
-import { FireSystem } from './fire.js?v=1795892643';
-import { Sfx } from './audio.js?v=1795892643';
+let lastPower = null, mind = null, relays = null, hounds = null;
+import { addOutline } from './outline.js?v=1795893020';
+import { Effects } from './effects.js?v=1795893020';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1795893020';
+import { CarSystem } from './cars.js?v=1795893020';
+import { Powers } from './powers.js?v=1795893020';
+import { PropSystem } from './props.js?v=1795893020';
+import { Birds } from './birds.js?v=1795893020';
+import { FireSystem } from './fire.js?v=1795893020';
+import { Sfx } from './audio.js?v=1795893020';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -286,7 +286,7 @@ props.onExplode = (pr) => fire.explode(pr.p.clone());
 // shockwaves push rubble, cars and street furniture alike, and send the pigeons flying
 function blastAll(center, radius, strength, dir = null, up) {
   debris.blast(center, radius, strength, dir, up); cars.blast(center, radius, strength, dir, up); props.blast(center, radius, strength, dir, up);
-  life?.blast(center, radius, strength, dir); boss?.blast(center, radius, strength); swarm?.blast(center, radius, strength); site?.blast(center, radius, strength, dir); relays?.blast(center, radius, strength);
+  life?.blast(center, radius, strength, dir); boss?.blast(center, radius, strength); swarm?.blast(center, radius, strength); hounds?.blast(center, radius, strength); site?.blast(center, radius, strength, dir); relays?.blast(center, radius, strength);
   if (!dummyA.ctx.src && strength >= 14 && (dummies.some((d) => d.active && d.chest(tmp3).distanceTo(center) < radius) || liveBosses().some((b) => b._distTo(center) < radius))) mind?.observe('blast');
   if (!dummyA.ctx.src && strength >= 14) for (const d of dummies) if (d.active && d.adapt && d.chest(tmp3).distanceTo(center) < radius) d.observe('blast');
   birds.scare(center, radius * 3 + 10);
@@ -436,6 +436,10 @@ site = new ConstructionSite({
   score: (n, label) => { game.score += n; banner(label, `+${n.toLocaleString()}`, 1.4); }, shake: (k) => { shake = Math.min(1, shake + k); },
 }, new THREE.Vector3(SITE.x, 0, SITE.z));
 under = new Underground({ scene });
+hounds = new Hounds({
+  scene, fx, sfx, vox, get player() { return player; }, chest: () => chestPos(new THREE.Vector3()), knockPlayer: (d, p, k) => knockPlayer(d, p, k), hurtPlayer: (d) => hurtPlayer(d),
+  score: (n) => { game.score += n; }, shieldOn: () => shield.on, under, say: (t) => mind.say(t, 1), get mind() { return mind; }, banner: (a, b, t) => banner(a, b, t),
+});
 dummyA.ctx.under = under;
 relays = new Relays({ scene, vox, fx, sfx, score: (n, label) => { game.score += n; banner(label, `+${n.toLocaleString()}`, 1.2); }, onChange: (a, t, rebuilt) => mind.setRelays(a, t, rebuilt) });
 mind.setRelays(relays.alive, relays.total, true); mind.signalLost = false;
@@ -461,6 +465,7 @@ function despawn(e) {
   if (e.kind === 'dummy' && e.ref.adapt) helpers.clear();
   if (e.kind === 'dummy') { if (player.holding && focusD === e.ref) { player.holding = false; player.throwWind = 0; } parkDummy(e.ref); }
   else if (e.kind === 'swarm') swarm.clear();
+  else if (e.kind === 'hounds') hounds.clear();
   else { const b = e.ref; for (const s2 of b.shots || []) scene.remove(s2.m); if (b.shots) b.shots = []; b.active = false; b.dead = true; if (b.robot) scene.remove(b.robot.root); b.beam.visible = false; for (const k of b.rocks) scene.remove(k.m); b.rocks = []; for (const o of b.orbs || []) scene.remove(o.m); if (b.orbs) b.orbs = []; }
   const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1);
 }
@@ -480,6 +485,10 @@ function spawnEnemy(type, opt = {}) {
     d.say(type === 'champion' ? ['Finally. A worthy opponent.', 'Kneel before the Champion.'] : ['Fresh out of the box!', 'Let us dance.'], true);
     enemies.push({ kind: 'dummy', ref: d }); if (mind.met) mind.event('spawn');
     banner(type === 'champion' ? 'CHAMPION' : 'FIGHTING DUMMY', 'incoming', 1.4);
+  } else if (type === 'hounds') {
+    hounds.spawn(6, player.pos);
+    if (!enemies.some((e) => e.kind === 'hounds')) enemies.push({ kind: 'hounds', ref: hounds });
+    banner('HOUNDS', 'a pack of six · they take turns, and they bite', 2);
   } else if (type === 'swarm') {
     swarm.spawn(20, player.pos);
     enemies.push({ kind: 'swarm', ref: swarm });
@@ -523,6 +532,7 @@ function spawnChoice(k) {
   else if (k === 'N') spawnEnemy('sniper');
   else if (k === 'C') spawnEnemy('stalker');
   else if (k === 'B') spawnEnemy('builder');
+  else if (k === 'D') spawnEnemy('hounds');
   else if (k === 'S') startSurvival();
   else if (k === 8) { ambush.on = !ambush.on; banner('AMBUSHES', ambush.on ? 'ON · enemies may burst out of buildings' : 'OFF', 1.4); $('ambushState').textContent = ambush.on ? 'on' : 'off'; }
   else spawnEnemy(['dummy', 'champion', 'colossus', 'warlord', 'swarm', 'mimic', 'rival'][k - 1]);
@@ -836,6 +846,7 @@ function updateAim() {
   aim.car = null;
   { const ch = cars.raycast(o, d, best); if (ch && ch.car !== player.holdingCar) { best = ch.t; kind = 'car'; aim.car = ch.car; aim.normal.copy(d).negate(); } }
   { const th = train.raycast(o, d, best); if (th) { best = th.t; kind = 'voxel'; aim.normal.copy(d).negate(); } }
+  aim.hound = null; { const hh = hounds.rayHit(o, d, best); if (hh) { best = hh.t; kind = 'hound'; aim.hound = hh.d; aim.normal.copy(d).negate(); } }
   aim.swarmBot = null; { const sb = swarm.rayHit(o, d, best); if (sb) { best = sb.t; kind = 'swarm'; aim.swarmBot = sb.b; aim.normal.copy(d).negate(); } }
   if (boss.active) { const bt = boss.rayHit(o, d, best); if (bt != null) { best = bt; kind = 'boss'; aim.normal.copy(d).negate(); } }
   if (d.y < 0) {
@@ -949,7 +960,7 @@ addEventListener('keydown', (e) => {
       Digit1: kid === 'titan' ? 'boulder' : kid === 'volt' ? 'overdrive' : 'missiles', Digit2: kid === 'titan' ? 'pound' : kid === 'volt' ? 'storm' : 'quake', Digit3: kid === 'titan' ? 'rage' : 'dash' }[e.code];
     if (P && !spawnMenu.open && !picker.open) { lastPower = { name: P, t: time }; if (enemies.length) mind.power(P); }
   }
-  if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S', KeyN: 'N', KeyC: 'C', KeyB: 'B' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
+  if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S', KeyN: 'N', KeyC: 'C', KeyB: 'B', KeyD: 'D' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
   if (picker.open) { const k = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]; if (k != null) pickUpgrade(k); return; }
   if (e.code === 'Digit4') { if (ult.k >= 1) { ult.k = 0; nuke(chestPos(new THREE.Vector3())); } else banner('NOVA', `charging · ${Math.round(ult.k * 100)}%`, 0.8); return; }
   if (e.code === 'Digit5') { if (shield.on) shield.on = false; else if (shield.e > 0.1) { shield.on = true; for (const d of dummies) if (d.active) d.observe('shield'); if (enemies.length) mind.observe('shield'); sfx.freeze(true); setTimeout(() => sfx.freeze(false), 60); } return; }
@@ -1042,7 +1053,7 @@ function onPrimaryDown() {
 }
 function onPrimaryUp() {
   if (!player.charging) return;
-  if (player.charge > 0.5) swarm.shake(null);
+  if (player.charge > 0.5) { swarm.shake(null); hounds.shake(); }
   player.charging = false;
   const power = (0.3 + Math.min(1, player.charge / 1.1) * 1.0) * kit().punch * heroP.punchMul;
   player.punchPow = power; player.punchT = 0.4; player.punchHit = false;
@@ -1093,6 +1104,7 @@ function updatePunch(dt) {
   if (vh) { punchImpact(c.clone().addScaledVector(dir, vh.t), dir, player.punchPow); return; }
   { const th = train.raycast(c, dir, reach); if (th) { punchImpact(c.clone().addScaledVector(dir, th.t), dir, player.punchPow); return; } }
   { const sb = swarm.at(c.clone().addScaledVector(dir, 1.4), 1.2); if (sb) { swarm.damage(sb, 999); punchImpact(sb.p.clone().add(UP), dir, player.punchPow); return; } }
+  { const hd = hounds.at(c.clone().addScaledVector(dir, 1.4), 1.2); if (hd) { hounds.damage(hd, 60 + 90 * player.punchPow); punchImpact(hd.p.clone().add(UP), dir, player.punchPow); return; } }
   dummy.chest(tmp);
   const fist = c.clone().addScaledVector(dir, 1.4);
   if (tmp.distanceTo(fist) < 1.6 && dummy.mode !== 'held') { punchImpact(tmp.clone(), dir, player.punchPow); return; }
@@ -1146,6 +1158,8 @@ function updateLaser(dt) {
     } else if (hitKind === 'car' && aim.car) {
       cars.hit(aim.car, p, tmp2.copy(beamDir).multiplyScalar(1.2));
       fire.heatCar(aim.car, 0.035);
+    } else if (hitKind === 'hound' && aim.hound) {
+      hounds.damage(aim.hound, 5);
     } else if (hitKind === 'swarm' && aim.swarmBot) {
       swarm.damage(aim.swarmBot, 6);
     } else if (hitKind === 'boss') {
@@ -1783,7 +1797,7 @@ const survival = { on: false, wave: 0, nextT: -1, best: 0 };
 try { survival.best = +localStorage.getItem('rubble-survival') || 0; } catch (e) { /* ignore */ }
 function startSurvival() {
   for (const e of [...enemies]) despawn(e);
-  swarm.clear(); helpers.clear();
+  swarm.clear(); hounds.clear(); helpers.clear();
   survival.on = true; survival.wave = 0; survival.nextT = 2;
   game.php = game.pmax;
   mind.say('Survival protocol. Let us see how long you last.', 3);
@@ -1801,7 +1815,7 @@ function endSurvival() {
 }
 function updateSurvival(dt) {
   if (!survival.on) return;
-  const live = enemies.filter((e) => e.ref.active && !(e.ref.ko)).length + (swarm.alive ? 1 : 0);
+  const live = enemies.filter((e) => e.ref.active && !(e.ref.ko)).length + (swarm.alive ? 1 : 0) + (hounds.alive ? 1 : 0);
   if (survival.nextT < 0 && live === 0) { survival.nextT = 3.5; if (survival.wave) { banner(`WAVE ${survival.wave} CLEARED`, 'next wave incoming', 2); game.score += 2000 * survival.wave; } }
   if (survival.nextT > 0) {
     survival.nextT -= dt;
@@ -1809,11 +1823,11 @@ function updateSurvival(dt) {
       survival.nextT = -1; survival.wave++;
       const n = survival.wave;
       // a budget that grows each wave, spent on a mix of bodies
-      const COST = { dummy: 2, swarm: 3, stalker: 4, sniper: 4, builder: 3, mimic: 5, vanta: 6, warlord: 7, colossus: 8 };
+      const COST = { dummy: 2, swarm: 3, hounds: 3, stalker: 4, sniper: 4, builder: 3, mimic: 5, vanta: 6, warlord: 7, colossus: 8 };
       let budget = 2 + n * 2; const picks = [];
       let dummiesLeft = 2, guard = 0;
       while (budget >= 2 && picks.length < 4 && guard++ < 40) {
-        const opts = Object.keys(COST).filter((k) => COST[k] <= budget && (k !== 'dummy' || dummiesLeft > 0) && (k !== 'colossus' || n >= 5) && (k !== 'warlord' || n >= 4) && (k !== 'vanta' || n >= 3) && (k !== 'mimic' || n >= 2) && (k !== 'stalker' || n >= 2) && (k !== 'sniper' || n >= 3) && (k !== 'builder' || n >= 4) && !(k === 'builder' && picks.includes('builder')) && !(k === 'swarm' && picks.includes('swarm')));
+        const opts = Object.keys(COST).filter((k) => COST[k] <= budget && (k !== 'dummy' || dummiesLeft > 0) && (k !== 'colossus' || n >= 5) && (k !== 'warlord' || n >= 4) && (k !== 'vanta' || n >= 3) && (k !== 'mimic' || n >= 2) && (k !== 'stalker' || n >= 2) && !(k === 'hounds' && picks.includes('hounds')) && (k !== 'sniper' || n >= 3) && (k !== 'builder' || n >= 4) && !(k === 'builder' && picks.includes('builder')) && !(k === 'swarm' && picks.includes('swarm')));
         if (!opts.length) break;
         const k = opts[Math.floor(Math.random() * opts.length)];
         picks.push(k); budget -= COST[k]; if (k === 'dummy') dummiesLeft--;
@@ -2286,6 +2300,7 @@ function tick(rdt) {
     relays.update(wdt, time);
     train.update(wdt);
     swarm.update(wdt);
+    hounds.update(wdt);
     site.update(wdt);
     updateAmbush(wdt);
     updateGravitySlam(wdt);
@@ -2306,6 +2321,7 @@ function tick(rdt) {
     for (const d of dummies) if (d.active && !d.ko) U.push({ ref: d, pos: d.root, kind: 'dummy' });
     for (const b of liveBosses()) U.push({ ref: b, pos: b.pos, kind: 'boss' });
     swarm.bots.forEach((b, i) => { if (i % 4 === 0) U.push({ ref: b, pos: b.p, kind: 'swarm' }); });
+    for (const d of hounds.dogs) U.push({ ref: d, pos: d.p, kind: 'hound' });
     mind.containAt = (from) => { let best = null, bd = 1e9; for (const b of under.breaches) { const d = Math.hypot(b.x - from.x, b.z - from.z); if (d < bd) { bd = d; best = b; } } return best ? new THREE.Vector3(best.x + 3, 0, best.z + 3) : new THREE.Vector3(player.pos.x, 0, player.pos.z); };
     mind.update(rdt, U, { playerPos: player.pos, playerHp: game.php / game.pmax, underground: player.pos.y < -0.4, speed: player.vel.length(), gameTime: time, relays: relays.positions() });
     // enough of its bodies broken this session and AXIOM comes for you itself
@@ -2347,4 +2363,4 @@ frame();
 $('loading').hidden = true;
 
 // test hook for automated screenshots
-window.__game = { relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
+window.__game = { hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };

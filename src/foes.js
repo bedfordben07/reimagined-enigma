@@ -7,7 +7,7 @@
 //           together they drag you down. Shake them off at speed, with a shield, or smash them.
 // Mimic and Vanta follow the same interface as the bosses, so every attack in the game already hits them.
 import * as THREE from 'three';
-import { groundH } from './world.js?v=1795892643';
+import { groundH } from './world.js?v=1795893020';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
 const inTown = (x, z) => Math.abs(x) < 182 && Math.abs(z) < 182;
@@ -641,5 +641,148 @@ export class Builder extends FlyerFoe {
     else if (patient && this.pos.distanceTo(patient.pos) < 14) { patient.hp = Math.min(patient.max, patient.hp + 60 * dt); beamTo = patient.pos.clone().add(_v.set(0, 1.5 * (patient.S || 1), 0)); }
     if (beamTo) { this.beam.visible = true; this.beam.position.copy(this.pos); this.beam.lookAt(beamTo); this.beam.scale.set(2, 2, this.pos.distanceTo(beamTo)); } else this.beam.visible = false;
     R.root.position.copy(this.pos); R.root.rotation.y += dt * 2; R.root.position.y += Math.sin(this.t * 3) * 0.1;
+  }
+}
+
+// HOUNDS: a pack of six robot dogs. Lean black chassis, a red visor slit, an antenna tail. They run you down,
+// spread out round you, and take turns lunging; one may lock its jaws on you and hang on, draining you
+// until you shake it off (boost, shield, or a charged punch). They bound onto rooftops after you and follow
+// you down into the tunnels. Each one is fragile; the pack is not.
+function houndModel() {
+  const g = new THREE.Group();
+  const shell = new THREE.MeshPhysicalMaterial({ color: 0x1b1d22, metalness: 0.9, roughness: 0.28, clearcoat: 0.6 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x0d0e10, metalness: 0.6, roughness: 0.5 });
+  const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 0.5, 0.25) });
+  const M = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+  const body = new THREE.Group(); body.position.y = 0.85; g.add(body);
+  M(new THREE.BoxGeometry(0.42, 0.34, 1.15), shell, 0, 0, 0, body);           // chest-to-hips
+  M(new THREE.BoxGeometry(0.36, 0.22, 0.5), dark, 0, 0.18, -0.1, body);        // spine plate
+  const neck = new THREE.Group(); neck.position.set(0, 0.12, 0.55); body.add(neck);
+  const head = new THREE.Group(); head.position.set(0, 0.18, 0.2); neck.add(head);
+  M(new THREE.BoxGeometry(0.28, 0.24, 0.42), shell, 0, 0, 0.1, head);
+  M(new THREE.BoxGeometry(0.2, 0.1, 0.3), dark, 0, -0.1, 0.28, head);          // jaw
+  const visor = M(new THREE.BoxGeometry(0.26, 0.04, 0.02), red, 0, 0.04, 0.32, head); visor.castShadow = false; visor.userData.noOutline = true;
+  for (const s of [-1, 1]) { const ear = M(new THREE.ConeGeometry(0.05, 0.18, 4), dark, s * 0.1, 0.18, 0, head); ear.rotation.x = -0.3; }
+  const tail = M(new THREE.CylinderGeometry(0.015, 0.025, 0.6, 6), dark, 0, 0.12, -0.75, body); tail.rotation.x = -0.9;
+  const legs = [];
+  for (const [x, z] of [[-0.17, 0.42], [0.17, 0.42], [-0.17, -0.42], [0.17, -0.42]]) {
+    const hip = new THREE.Group(); hip.position.set(x, -0.1, z); body.add(hip);
+    M(new THREE.BoxGeometry(0.09, 0.42, 0.11), shell, 0, -0.21, 0, hip);
+    const knee = new THREE.Group(); knee.position.y = -0.42; hip.add(knee);
+    M(new THREE.BoxGeometry(0.07, 0.4, 0.08), dark, 0, -0.2, 0, knee);
+    legs.push({ hip, knee, front: z > 0 });
+  }
+  return { g, body, neck, head, legs, tail };
+}
+export class Hounds {
+  constructor(g) {
+    this.g = g; // { scene, fx, sfx, vox, player, chest(), knockPlayer, hurtPlayer, score, shieldOn(), under, say, mind }
+    this.dogs = [];
+  }
+  get active() { return this.dogs.length > 0; }
+  get alive() { return this.dogs.length; }
+  spawn(n, near) {
+    const a0 = Math.random() * Math.PI * 2;
+    for (let i = 0; i < n; i++) {
+      const m = houndModel(); this.g.scene.add(m.g);
+      const a = a0 + (i / n) * 0.8 - 0.4, r = 45 + Math.random() * 10;
+      const p = new THREE.Vector3(near.x + Math.cos(a) * r, 0, near.z + Math.sin(a) * r); p.y = floorAt(p.x, p.z);
+      this.dogs.push({ ...m, p, v: new THREE.Vector3(), hp: 140, ph: Math.random() * 6, slot: i / n * Math.PI * 2, state: 'run', t: 0, lungeT: 1 + i * 0.7, latched: null, under: false, yaw: 0, air: false });
+    }
+    this.g.sfx.mind?.(); this.howl();
+    this.g.say?.(pick(['Release the hounds.', 'They have your scent.', 'Run. They like it when you run.']));
+  }
+  howl() { const s = this.g.sfx; if (!s?.ctx) return; const t = s.ctx.currentTime; for (let i = 0; i < 3; i++) s._tone?.(t + i * 0.12, { type: 'sawtooth', f0: 240 + i * 40, f1: 520 + i * 60, gain: 0.05, dur: 0.9, attack: 0.2, verb: 0.6 }); }
+  clear() { for (const d of this.dogs) this.g.scene.remove(d.g); this.dogs = []; }
+  _kill(d) {
+    d.dead = true; this.g.scene.remove(d.g);
+    for (let i = 0; i < 14; i++) this.g.fx.sparks.emit(d.p.clone().add(_v.set(0, 0.8, 0)), _a.set(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(12), new THREE.Color(5, 2.4, 0.8), 0.3, 0.9, 0.02);
+    this.g.sfx.boom(0.5); this.g.score?.(350);
+    if (this.dogs.filter((x) => !x.dead).length) this.howl();
+  }
+  damage(d, n) { d.hp -= n; if (d.latched) { d.latched = null; d.state = 'retreat'; d.t = 0; } if (d.hp <= 0 && !d.dead) this._kill(d); }
+  blast(center, radius, strength) { if (strength < 5) return; for (const d of this.dogs) if (!d.dead && d.p.distanceTo(center) < radius + 1) { this.damage(d, strength * 1.6); if (!d.dead) { d.v.add(_v.subVectors(d.p, center).setLength(strength * 0.4)).add(_a.set(0, strength * 0.25, 0)); d.air = true; } } }
+  at(p, r = 1.2) { for (const d of this.dogs) if (!d.dead && _v.copy(d.p).add(_a.set(0, 0.8, 0)).distanceTo(p) < r + 0.5) return d; return null; }
+  rayHit(o, dir, maxT) {
+    let best = null;
+    for (const d of this.dogs) { if (d.dead) continue; const c = _b.copy(d.p).add(_a.set(0, 0.85, 0)); const tc = _v.subVectors(c, o).dot(dir); if (tc < 0 || tc > maxT) continue; const miss = _a.copy(o).addScaledVector(dir, tc).distanceTo(c); if (miss < 0.6 && (!best || tc < best.t)) best = { t: tc, d }; }
+    return best;
+  }
+  shake(vel) { for (const d of this.dogs) if (d.latched) { d.latched = null; d.state = 'retreat'; d.t = 0; d.v.set((Math.random() - 0.5) * 16, 7, (Math.random() - 0.5) * 16); d.air = true; } }
+
+  update(dt) {
+    const g = this.g, pl = g.player, pc = g.chest(), U = g.under;
+    const live = this.dogs.filter((d) => !d.dead);
+    const lunging = live.filter((d) => d.state === 'lunge' || d.latched).length;
+    if (pl.vel.length() > 38 || g.shieldOn?.()) this.shake();
+    let biting = 0;
+    for (const d of live) {
+      d.t += dt; d.ph += dt * (6 + d.v.length() * 0.9);
+      if (d.latched) {
+        // jaws locked on: ride along with you, chew
+        biting++;
+        d.p.copy(pc).add(d.latched).add(_v.set(0, -0.9, 0));
+        d.yaw = Math.atan2(pc.x - d.p.x, pc.z - d.p.z);
+        if (d.t > 3.5) { d.latched = null; d.state = 'retreat'; d.t = 0; }
+      } else {
+        // where the pack wants this dog: its own angle round you, or through a tunnel hole after you
+        const playerUnder = pl.pos.y < -0.4;
+        let goal = new THREE.Vector3(pl.pos.x + Math.cos(d.slot + g.mind?.time * 0.2 || 0) * 7, 0, pl.pos.z + Math.sin(d.slot + (g.mind?.time || 0) * 0.2) * 7);
+        if (pl.pos.y > d.p.y + 3 && !playerUnder) goal.set(pl.pos.x, 0, pl.pos.z); // you're up high: straight at your building, up the wall
+        if (U && playerUnder !== d.under) {
+          let B = null, bd = 1e9; for (const h of U.breaches) { const dd = Math.hypot(h.x - d.p.x, h.z - d.p.z); if (dd < bd) { bd = dd; B = h; } }
+          if (B) { goal.set(B.x, 0, B.z); if (bd < Math.max(1, B.r * 0.7)) { d.under = !d.under; d.p.y = d.under ? (U.floorAt(d.p.x, d.p.z) ?? -10) : 0.1; d.v.set(0, d.under ? 0 : 10, 0); d.air = true; } }
+        }
+        d.lungeT -= dt;
+        const dist = d.p.distanceTo(pc);
+        if (d.state === 'run' && d.lungeT <= 0 && dist < 9 && lunging < (g.mind?.directive === 'EXECUTE' ? 3 : 1) && !d.air) {
+          // leap at you: the pack takes turns
+          d.state = 'lunge'; d.t = 0; const T = 0.45;
+          d.v.set((pc.x - d.p.x) / T, (pc.y - 0.6 - d.p.y) / T + 9 * T, (pc.z - d.p.z) / T); d.air = true; g.sfx.whoosh();
+        }
+        if (d.state === 'lunge') {
+          if (dist < 1.4) {
+            if (Math.random() < 0.45 && !g.shieldOn?.()) { d.latched = _v.subVectors(d.p, pc).setY(0).setLength(0.5).clone(); d.t = 0; g.sfx.clang?.(); if (Math.random() < 0.3) g.say?.('Good dog.'); }
+            else { g.knockPlayer(_v.subVectors(pc, d.p).setY(0), 14, 'punch'); g.hurtPlayer(12); d.state = 'retreat'; d.t = 0; }
+          } else if (d.t > 1.2) { d.state = 'retreat'; d.t = 0; }
+        }
+        if (d.state === 'retreat') { goal = d.p.clone().add(_v.subVectors(d.p, pl.pos).setY(0).setLength(10)); if (d.t > 0.8) { d.state = 'run'; d.lungeT = 1.5 + Math.random() * 2; } }
+        // run there on the ground; leap up to a roof when you're up there
+        const fl = d.under && U ? (U.floorAt(d.p.x, d.p.z) ?? -10) : floorAt(d.p.x, d.p.z);
+        let ground = fl;
+        if (!d.under && inTown(d.p.x, d.p.z)) for (let y = Math.min(64, d.p.y + 0.6); y > 0; y -= 0.5) if (g.vox.solidAt(d.p.x, y, d.p.z)) { ground = y + 0.5; break; }
+        if (!d.air) {
+          const to = _a.subVectors(goal, d.p).setY(0); const L = to.length();
+          const sp = Math.min(L * 2.5, d.state === 'retreat' ? 14 : 20) * (g.mind?.has?.('closer') ? 1.3 : 1);
+          if (L > 0.3) { to.divideScalar(L); d.v.x += (to.x * sp - d.v.x) * Math.min(1, dt * 7); d.v.z += (to.z * sp - d.v.z) * Math.min(1, dt * 7); }
+          // a wall ahead: bound up onto it if you're up high, otherwise go round
+          const ahead = _b.copy(d.p).addScaledVector(to, 0.9); ahead.y += 0.6;
+          if (!d.under && inTown(ahead.x, ahead.z) && g.vox.solidAt(ahead.x, ahead.y, ahead.z)) {
+            let top = 0; for (let y = d.p.y + 1; y < Math.min(64, d.p.y + 14); y += 0.5) if (!g.vox.solidAt(ahead.x, y, ahead.z)) { top = y; break; }
+            if (top && (pl.pos.y > d.p.y + 3 || top - d.p.y < 4)) { d.v.y = Math.sqrt(2 * 20 * (top - d.p.y + 1.2)); d.v.x *= 0.5; d.v.z *= 0.5; d.air = true; }
+            else { const side = new THREE.Vector3(-to.z, 0, to.x); d.v.x = side.x * sp; d.v.z = side.z * sp; }
+          } else if (pl.pos.y > d.p.y + 4 && dist < 14 && d.lungeT <= 0) { d.v.y = Math.sqrt(2 * 20 * Math.min(14, pl.pos.y - d.p.y + 1)); d.air = true; d.lungeT = 1.5; }
+          d.p.x += d.v.x * dt; d.p.z += d.v.z * dt;
+          if (ground < d.p.y - 1) d.air = true; else d.p.y = ground; // ran off a roof edge: fall
+        } else {
+          d.v.y -= 20 * dt; d.p.addScaledVector(d.v, dt);
+          let landY = fl;
+          if (!d.under && inTown(d.p.x, d.p.z)) for (let y = Math.min(64, d.p.y + 0.3); y > 0; y -= 0.5) if (g.vox.solidAt(d.p.x, y, d.p.z)) { landY = y + 0.5; break; }
+          if (d.p.y <= landY && d.v.y <= 0) { d.p.y = landY; d.air = false; d.v.y = 0; if (d.state === 'lunge' && d.t > 0.3) { d.state = 'retreat'; d.t = 0; } }
+        }
+        if (d.under && U) U.constrain(d.p, 1.2);
+        if (Math.hypot(d.v.x, d.v.z) > 0.5) d.yaw = Math.atan2(d.v.x, d.v.z);
+      }
+      // pose: a galloping gait, head up to track you
+      const sp = Math.hypot(d.v.x, d.v.z), k = Math.min(1, sp / 12);
+      d.g.position.copy(d.p); d.g.rotation.set(0, d.yaw, 0);
+      d.body.rotation.x = d.air ? -0.35 + Math.min(0.6, -d.v.y * 0.03) : Math.sin(d.ph) * 0.08 * k;
+      d.body.position.y = 0.85 + Math.abs(Math.sin(d.ph)) * 0.08 * k;
+      d.legs.forEach((L, i) => { const off = L.front ? 0 : Math.PI; const sw = d.air ? (L.front ? -0.9 : 0.9) : Math.sin(d.ph + off + (i % 2) * 0.4) * 0.8 * k; L.hip.rotation.x = sw; L.knee.rotation.x = d.air ? 0.8 : Math.max(0, -Math.sin(d.ph + off)) * 1.1 * k + 0.1; });
+      d.head.rotation.x = d.latched ? 0.4 + Math.sin(d.t * 30) * 0.15 : -0.1;
+      d.tail.rotation.z = Math.sin(d.t * 8) * 0.4;
+    }
+    if (biting) { g.hurtPlayer(biting * 6 * dt); pl.vel.multiplyScalar(1 - Math.min(0.5, biting * 0.06)); if (biting >= 2 && Math.random() < dt * 0.6) g.banner?.('PINNED', 'boost (Shift), shield (5) or a charged punch shakes them off', 1); }
+    this.dogs = this.dogs.filter((d) => !d.dead);
   }
 }

@@ -1,10 +1,10 @@
 // Town layout: voxel buildings plus static scenery (roads, sidewalks, lamps, trees).
 import * as THREE from 'three';
-import { VS } from './voxels.js?v=1795892643';
-import * as T from './textures.js?v=1795892643';
+import { VS } from './voxels.js?v=1795893020';
+import * as T from './textures.js?v=1795893020';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const MAT = { BRICK: 1, BRICK_TAN: 2, PLASTER: 3, PLASTER_BLUE: 4, CONCRETE: 5, TRIM: 6, GLASS: 7, ROOF: 8, SLAB: 9, TILE: 10, TRIM_DARK: 11, GLASS_LIT: 12, AWN_RED: 13, AWN_GREEN: 14, AWN_BLUE: 15, SIGN_WARM: 16, SIGN_CYAN: 17, SIGN_PINK: 18, WOOD: 19 };
+export const MAT = { BRICK: 1, BRICK_TAN: 2, PLASTER: 3, PLASTER_BLUE: 4, CONCRETE: 5, TRIM: 6, GLASS: 7, ROOF: 8, SLAB: 9, TILE: 10, TRIM_DARK: 11, GLASS_LIT: 12, AWN_RED: 13, AWN_GREEN: 14, AWN_BLUE: 15, SIGN_WARM: 16, SIGN_CYAN: 17, SIGN_PINK: 18, WOOD: 19, FABRIC: 20, PLANT: 21, SCREEN: 22 };
 
 export function makeVoxelMaterials() {
   const std = (tex, extra = {}) => T.pbr(tex, { metalness: extra.metalness ?? 0, ...extra });
@@ -31,6 +31,10 @@ export function makeVoxelMaterials() {
   defs[MAT.SIGN_CYAN] = { material: sign(0x46e0ff), dust: 0x999999, noTint: true };
   defs[MAT.SIGN_PINK] = { material: sign(0xff4fa8), dust: 0x999999, noTint: true };
   defs[MAT.WOOD] = { material: std(T.woodTex(34)), dust: 0x8a6a4a, noTint: true };
+  // interiors: upholstery (takes each building's tint, so every block's furniture differs), leaves, screens
+  defs[MAT.FABRIC] = { material: new THREE.MeshStandardMaterial({ color: 0x9a5a48, roughness: 0.95 }), dust: 0x8a6a5a };
+  defs[MAT.PLANT] = { material: new THREE.MeshStandardMaterial({ color: 0x3f7a35, roughness: 0.8 }), dust: 0x4a7a40, noTint: true };
+  defs[MAT.SCREEN] = { material: new THREE.MeshStandardMaterial({ color: 0x0c1218, emissive: 0x3fa8ff, emissiveIntensity: 1.2, roughness: 0.2 }), dust: 0x555555, noTint: true };
   return defs;
 }
 
@@ -87,9 +91,57 @@ function block(vox, o) {
       if (m) vox.set(x0 + x, y, z0 + z, m, b);
     }
   }
+  furnish(vox, x0, z0, W, D, floors, b, o, door);
   cornice(vox, x0, z0, W, D, topY, o.trim, b);
   if (floors > 1) cornice(vox, x0, z0, W, D, STOREY, o.trim, b); // band above the shopfront
   if (!o.shopfront || floors > 1) roofDetails(vox, x0, z0, W, D, topY, b, o);
+}
+
+// Interiors: every storey with a concrete floor gets a couple of furnished rooms, built from blocks like
+// everything else, so you see them through the windows (lamps and monitors glow at night) and they smash.
+function furnish(vox, x0, z0, W, D, floors, b, o, door) {
+  const hasFloor = (st) => st === 0 || floors <= 5 || st % (floors > 8 ? 4 : 3) === 0;
+  const h = (k) => litHash(b, k, 13, 'f');
+  for (let st = 0; st < Math.min(floors, 7); st++) {
+    if (!hasFloor(st)) continue;
+    const base = st * STOREY + (st > 0 ? 1 : 0);
+    const set = (x, y, z, m) => { if (x >= 2 && z >= 2 && x <= W - 3 && z <= D - 3) { const cx = x0 + x, cy = base + y, cz = z0 + z; if (!vox.solid(cx, cy, cz)) vox.set(cx, cy, cz, m, b); } };
+    const box = (ax, az, w, d, y0, y1, m) => { for (let x = ax; x < ax + w; x++) for (let z = az; z < az + d; z++) for (let y = y0; y <= y1; y++) set(x, y, z, m); };
+    // keep a walkway clear in front of the door on the ground floor
+    const clearDoor = (x, z) => st === 0 && (door === 'n' || door === 's' ? Math.abs(x - W / 2) < 4 : Math.abs(z - D / 2) < 4);
+    const kind = st === 0 && o.shopfront ? 'shop' : ['living', 'office', 'bedroom', 'kitchen', 'office'][Math.floor(h(st) * 5)];
+    const rooms = Math.min(3, Math.max(1, Math.floor((W * D) / 260)));
+    for (let r = 0; r < rooms; r++) {
+      const ax = 3 + Math.floor(h(st * 10 + r) * Math.max(1, W - 12)), az = 3 + Math.floor(h(st * 10 + r + 5) * Math.max(1, D - 10));
+      if (clearDoor(ax + 3, az + 3)) continue;
+      if (kind === 'living') {
+        box(ax, az, 6, 2, 0, 0, MAT.FABRIC); box(ax, az, 6, 1, 1, 1, MAT.FABRIC);           // sofa
+        box(ax + 1, az + 3, 3, 2, 0, 0, MAT.WOOD);                                          // coffee table
+        box(ax + 7, az, 1, 1, 0, 2, MAT.TRIM_DARK); set(ax + 7, 3, az, MAT.SIGN_WARM);       // floor lamp
+        box(ax - 1, az + 3, 1, 1, 0, 0, MAT.TRIM_DARK); box(ax - 1, az + 3, 1, 1, 1, 2, MAT.PLANT); // potted plant
+      } else if (kind === 'office') {
+        for (let k = 0; k < 2; k++) {
+          const dx = ax + k * 5;
+          box(dx, az, 4, 2, 1, 1, MAT.WOOD); box(dx, az, 1, 2, 0, 0, MAT.TRIM_DARK); box(dx + 3, az, 1, 2, 0, 0, MAT.TRIM_DARK); // desk
+          set(dx + 1, 2, az, MAT.SCREEN); set(dx + 2, 2, az, MAT.SCREEN);                     // monitor
+          set(dx + 1, 0, az + 3, MAT.FABRIC);                                                 // chair
+        }
+        box(ax + 10, az, 1, 1, 0, 1, MAT.PLANT);
+      } else if (kind === 'bedroom') {
+        box(ax, az, 4, 6, 0, 0, MAT.FABRIC); box(ax, az, 4, 1, 1, 2, MAT.WOOD);              // bed + headboard
+        box(ax + 5, az, 1, 1, 0, 0, MAT.WOOD); set(ax + 5, 1, az, MAT.SIGN_WARM);            // bedside lamp
+        box(ax + 7, az, 2, 1, 0, 3, MAT.WOOD);                                               // wardrobe
+        box(ax + 7, az + 3, 1, 3, 0, 3, MAT.FABRIC);                                         // bookshelf of colourful spines
+      } else if (kind === 'kitchen') {
+        box(ax, az, 7, 2, 0, 1, MAT.TRIM); box(ax, az, 7, 2, 2, 2, MAT.SLAB);                // counter
+        box(ax + 2, az + 4, 3, 2, 1, 1, MAT.WOOD); box(ax + 2, az + 4, 1, 1, 0, 0, MAT.WOOD); box(ax + 4, az + 5, 1, 1, 0, 0, MAT.WOOD); // table
+        set(ax + 6, 3, az, MAT.SIGN_WARM);
+      } else { // shop: shelves of goods and a counter
+        for (let k = 0; k < 2; k++) { box(ax + k * 4, az, 1, 6, 0, 3, MAT.WOOD); for (let z = az; z < az + 6; z += 2) set(ax + k * 4 + 1, 1 + (z % 3), z, z % 4 ? MAT.FABRIC : MAT.PLANT); }
+        box(ax + 9, az, 4, 1, 0, 1, MAT.TRIM); set(ax + 10, 2, az, MAT.SCREEN);
+      }
+    }
+  }
 }
 
 // Rooftop clutter: water tower on legs, air-con boxes, a mast on tall towers, billboards on mid-rises.
