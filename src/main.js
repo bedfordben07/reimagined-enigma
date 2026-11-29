@@ -7,36 +7,36 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { VoxelWorld, VS } from './voxels.js?v=1795893020';
-import { DebrisSystem } from './debris.js?v=1795893020';
-import { Dummy, VARIANTS } from './dummy.js?v=1795893020';
-import { Robot } from './robot.js?v=1795893020';
-import { Spectre } from './spectre.js?v=1795893020';
-import { Volt, Titan, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1795893020';
-import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1795893020';
-import { Relays } from './relays.js?v=1795893020';
-import { Overmind } from './mind.js?v=1795893020';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1795893020';
-import { ConstructionSite } from './site.js?v=1795893020';
-import { Underground } from './under.js?v=1795893020';
-import { VoxelTrain } from './train.js?v=1795893020';
-import { Life } from './life.js?v=1795893020';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1795893020';
-import { newStats, rollUpgrades } from './upgrades.js?v=1795893020';
+import { VoxelWorld, VS } from './voxels.js?v=1795964854';
+import { DebrisSystem } from './debris.js?v=1795964854';
+import { Dummy, VARIANTS } from './dummy.js?v=1795964854';
+import { Robot } from './robot.js?v=1795964854';
+import { Spectre } from './spectre.js?v=1795964854';
+import { Volt, Titan, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1795964854';
+import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1795964854';
+import { Relays } from './relays.js?v=1795964854';
+import { Overmind } from './mind.js?v=1795964854';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1795964854';
+import { ConstructionSite } from './site.js?v=1795964854';
+import { Underground } from './under.js?v=1795964854';
+import { VoxelTrain } from './train.js?v=1795964854';
+import { Life } from './life.js?v=1795964854';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1795964854';
+import { newStats, rollUpgrades } from './upgrades.js?v=1795964854';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1795893020';
-import { Effects } from './effects.js?v=1795893020';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1795893020';
-import { CarSystem } from './cars.js?v=1795893020';
-import { Powers } from './powers.js?v=1795893020';
-import { PropSystem } from './props.js?v=1795893020';
-import { Birds } from './birds.js?v=1795893020';
-import { FireSystem } from './fire.js?v=1795893020';
-import { Sfx } from './audio.js?v=1795893020';
+import { addOutline } from './outline.js?v=1795964854';
+import { Effects } from './effects.js?v=1795964854';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1795964854';
+import { CarSystem } from './cars.js?v=1795964854';
+import { Powers } from './powers.js?v=1795964854';
+import { PropSystem } from './props.js?v=1795964854';
+import { Birds } from './birds.js?v=1795964854';
+import { FireSystem } from './fire.js?v=1795964854';
+import { Sfx } from './audio.js?v=1795964854';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -423,6 +423,7 @@ const bossPool = [];
 const foeCtx = Object.assign(Object.create(bossCtx), {
   heroClass: () => robot.constructor, voltClass: Volt, lastPower: () => lastPower,
   heroKit: () => robot.kit, say: (t) => mind.say(t, 1), shieldOn: () => shield.on,
+  onBreakFree: (b) => { if (player.holdingFoe === b) { player.holding = false; player.holdingFoe = null; player.throwWind = 0; knockPlayer(chestPos(new THREE.Vector3()).sub(b.pos), 30, 'punch'); hurtPlayer(10); banner('IT BROKE FREE', '', 0.9); } },
   robotClass: Robot, relaysFn: () => relays, bodies: () => liveBosses(),
   sonicBoomAt: (p, level) => sonicBoom(level, p), banner: (a, b, t) => banner(a, b, t),
 });
@@ -1024,6 +1025,10 @@ function rebuildTown() {
 function tryGrab() {
   const c = chestPos(tmp); dummy.chest(tmp2);
   if (tmp2.distanceTo(c) < 3.6) { player.holding = true; dummy.grab(robot.handWorld(-1, tmp3)); return; }
+  for (const b of liveBosses()) {
+    if (!(b instanceof FlyerFoe) || !b.canTumble) continue;
+    if (b._distTo(c) < b.radius + 3) { if (b.grab()) { player.holding = true; player.holdingFoe = b; sfx.clang(); banner('GOT IT', 'E or click to throw it · it will break free soon', 1.2); return; } }
+  }
   const G = site.nearestGirder(player.pos.clone().add(new THREE.Vector3(0, 0.8, 0)), 3.5);
   if (G) { player.holding = true; player.holdingGirder = G; site.grab(G); banner('GIRDER', 'click to swing · E to throw', 1.2); return; }
   const car = cars.nearest(player.pos, 4.8);
@@ -1038,7 +1043,8 @@ function throwDummy() {
 function releaseThrow() {
   player.holding = false; player.throwWind = 0; player.throwT = 1;
   const d = aimDirFrom(robot.handWorld(-1, tmp3), tmp);
-  if (player.holdingGirder) { site.throw(tmp2.copy(d).multiplyScalar(70).add(player.vel)); player.holdingGirder = null; }
+  if (player.holdingFoe) { player.holdingFoe.thrown(tmp2.copy(d).multiplyScalar(95).add(player.vel)); player.holdingFoe = null; }
+  else if (player.holdingGirder) { site.throw(tmp2.copy(d).multiplyScalar(70).add(player.vel)); player.holdingGirder = null; }
   else if (player.holdingCar) { cars.release(player.holdingCar, tmp2.copy(d).multiplyScalar(75).add(player.vel), 'player'); player.holdingCar = null; }
   else dummy.release(tmp2.copy(d).multiplyScalar(105).add(player.vel));
   shake = Math.min(1, shake + 0.2);
@@ -1635,6 +1641,7 @@ function updateRewind(rdt) {
     debris.clear(); fire.fires.length = 0; shocks.length = 0; nukes.length = 0; craterQ.length = 0;
     player.holding = false; player.throwWind = 0; player.charging = false; player.laser = false; mouse.l = mouse.r = false;
     if (player.holdingGirder) { site.drop(); player.holdingGirder = null; }
+    if (player.holdingFoe) { player.holdingFoe.thrown(new THREE.Vector3(0, 2, 0)); player.holdingFoe = null; }
     if (tf.on) freezeOff();
     sfx.freeze(true);
   } else if (!want && RW.on) {
@@ -2264,7 +2271,11 @@ function tick(rdt) {
   updateAim();
   updatePunch(dt);
   updateLaser(dt);
-  if (player.holdingGirder) {
+  if (player.holdingFoe) {
+    const F = player.holdingFoe;
+    if (F.state !== 'held' || !F.active || F.dead) { player.holding = false; player.holdingFoe = null; }
+    else F.holdAt(robot.handWorld(-1, tmp).add(tmp2.set(0, 1.2, 0)));
+  } else if (player.holdingGirder) {
     // swinging the girder: sweep it round in front, hitting along the arc
     let ph = -1;
     if (player.swingT > 0) { player.swingT -= dt; ph = 1 - player.swingT / 0.4; if (player.swingT <= 0) player.swingT = 0; }

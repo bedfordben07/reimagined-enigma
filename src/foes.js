@@ -7,7 +7,7 @@
 //           together they drag you down. Shake them off at speed, with a shield, or smash them.
 // Mimic and Vanta follow the same interface as the bosses, so every attack in the game already hits them.
 import * as THREE from 'three';
-import { groundH } from './world.js?v=1795893020';
+import { groundH } from './world.js?v=1795964854';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
 const inTown = (x, z) => Math.abs(x) < 182 && Math.abs(z) < 182;
@@ -76,8 +76,58 @@ export class FlyerFoe {
     if (!this.active || this.dead) return;
     n = Math.min(Math.max(0, this.hp), n * (this.g.dmgMul?.() ?? 1)); // overkill doesn't count
     this.hp -= n; this.g.onDamage?.(n);
-    if (at && n > 15) { this.robot.hitReact(Math.min(30, n / 3), _v.subVectors(this.pos, at).setY(0).normalize()); this.vel.addScaledVector(_v.subVectors(this.pos, at).normalize(), Math.min(30, n * 0.3)); }
+    const dir = at ? _v.subVectors(this.pos, at).setY(0).normalize().clone() : new THREE.Vector3(0, 0, 1);
+    // balance: a big hit, or a flurry of smaller ones, knocks it clean off its feet
+    this.poise = (this.poise ?? 60) - n;
+    if (this.canTumble && this.state === 'fly' && (n >= 32 || this.poise <= 0)) this.knockdown(dir.multiplyScalar(Math.min(70, 22 + n * 0.9)).add(new THREE.Vector3(0, Math.min(26, 8 + n * 0.3), 0)), n);
+    else if (at && n > 15) { this.robot.hitReact(Math.min(17, n / 3), dir); this.vel.addScaledVector(dir, Math.min(30, n * 0.3)); }
     if (this.hp <= 0) this._die();
+  }
+  get canTumble() { return this.robot && this.robot.hitReact && this.kind !== 'builder'; }
+  // sent flying: a full tumble, a crash into whatever it hits, then a moment on the ground
+  knockdown(vel, power = 40) {
+    if (!this.canTumble || this.state === 'held') return;
+    this.state = 'tumble'; this.rt = 0; this.vel.copy(vel); this.poise = 60; this.onFoot = false; this.act = null; this.beam.visible = false;
+    this.robot.hitReact(Math.max(30, power), vel.clone().setY(0).normalize());
+  }
+  // picked up by the player
+  grab() { if (!this.canTumble || this.dead) return false; this.state = 'held'; this.rt = 0; this.act = null; this.vel.set(0, 0, 0); this.beam.visible = false; if (this.kind === 'mimic') this.g.say?.(pick(['Put me DOWN.', 'You would not dare.', 'Is this how you treat yourself?'])); return true; }
+  holdAt(p) { this.pos.copy(p).add(_v.set(0, -1.0 * (this.robot.root.scale.x || 1), 0)); }
+  thrown(vel) { this.state = 'tumble'; this.rt = 0; this.thrownHard = vel.length() > 40; this.vel.copy(vel); this.robot.hitReact(40, vel.clone().setY(0).normalize()); }
+  // shared handling for being held, tumbling and getting up; returns true if it handled this frame
+  _ragdoll(dt) {
+    if (this.state !== 'held' && this.state !== 'tumble' && this.state !== 'down') return false;
+    const g = this.g, R = this.robot;
+    this.rt += dt;
+    let grounded = false;
+    if (this.state === 'held') {
+      // it struggles, and breaks free if you hold on too long
+      if (this.rt > 2.6) { this.state = 'fly'; this.g.onBreakFree?.(this); this.vel.set(0, 12, 0); }
+    } else if (this.state === 'tumble') {
+      this.vel.y -= 25 * dt; this.vel.multiplyScalar(Math.exp(-0.15 * dt));
+      this.pos.addScaledVector(this.vel, dt);
+      const sp = this.vel.length();
+      // smashing through buildings on the way
+      if (inTown(this.pos.x, this.pos.z) && g.vox.solidAt(this.pos.x, this.pos.y + 1, this.pos.z)) {
+        if (sp > 18) { g.smash(this.pos.clone().add(_v.set(0, 1, 0)), 1.8, { vel: this.vel.clone(), inherit: 0.8, outward: 7, up: 2, max: 700 }); this.vel.multiplyScalar(0.85); if (this.thrownHard) this.damage(sp * 0.25); }
+        else { this.vel.multiplyScalar(-0.3); }
+      }
+      const fl = floorAt(this.pos.x, this.pos.z);
+      if (this.pos.y <= fl) {
+        this.pos.y = fl;
+        if (sp > 14) { g.sfx.boom(Math.min(1.4, sp / 40)); g.fx.ring(this.pos.clone(), 3 + sp * 0.1); g.blastAll(this.pos.clone(), 4, Math.min(30, sp * 0.5), null, 0.6); if (inTown(this.pos.x, this.pos.z) && sp > 30) g.smash(this.pos.clone(), 1.6, { outward: 6, up: 4, max: 400 }); this.damage(sp * (this.thrownHard ? 0.9 : 0.4)); }
+        this.state = 'down'; this.rt = 0; this.vel.set(0, 0, 0); this.thrownHard = false;
+      }
+    } else if (this.state === 'down') {
+      grounded = true;
+      if (this.rt > 1.1) { this.state = 'fly'; this.poise = 60; if (this.kind === 'mimic') this.onFoot = true; }
+    }
+    if (this.dead) return true;
+    R.root.position.copy(this.pos); R.root.rotation.set(0, this.yaw, 0);
+    const down = this.state === 'down';
+    R.animate({ dt, flying: false, grounded: grounded, hSpeed: 0, fwdSpeed: 0, sideSpeed: 0, vSpeed: this.vel.y, boost: false, aimPitch: 0, aimYawRel: 0, turnRate: 0, charge: this.state === 'held' ? 0.5 + Math.sin(this.rt * 25) * 0.5 : down ? 0.3 : 0, punchT: 0, holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0, accFwd: 0, accSide: 0 });
+    R.root.updateMatrixWorld(true);
+    return true;
   }
   blast(center, radius, strength) {
     if (!this.active || this.dead || this._self) return;
@@ -290,6 +340,7 @@ export class FlyerFoe {
   _update(dt) {
     const g = this.g, R = this.robot, pc = g.chest(), pl = g.player;
     this.t += dt;
+    if (this._ragdoll(dt)) return;
     const to = _a.subVectors(pc, this.pos); const d = to.length();
     let laser = false, punchT = 0, boost = false;
     if (this.state === 'fall') {
@@ -510,6 +561,7 @@ export class Sniper extends FlyerFoe {
     const g = this.g, R = this.robot, pc = g.chest();
     this.t += dt; this.pt += dt;
     if (this.state === 'fall') return super._update(dt);
+    if (this._ragdoll(dt)) { this.from = null; this.phase = 'move'; return; }
     const to = _a.subVectors(pc, this.pos), d = to.length();
     let laser = false, an = { charge: 0, punchT: 0 };
     if (this.phase === 'move') {
@@ -572,6 +624,7 @@ export class Stalker extends FlyerFoe {
     const g = this.g, R = this.robot, pc = g.chest(), pl = g.player;
     this.t += dt;
     if (this.state === 'fall') { this.reveal = 3; this._cloak(); return super._update(dt); }
+    if (this._ragdoll(dt)) { this.reveal = 1; this._cloak(); return; }
     const to = _a.subVectors(pc, this.pos), d = to.length();
     this.reveal = Math.max(0, this.reveal - dt);
     // where "behind you" is: opposite to where the camera looks
