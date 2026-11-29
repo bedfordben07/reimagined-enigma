@@ -2,7 +2,7 @@
 // destruction gets serious, a train on a line through the countryside, and container ships at sea.
 // All of them can be wrecked: hit them hard and they become tumbling wrecks that crash and burn.
 import * as THREE from 'three';
-import { groundH, terrainH, SEA_LEVEL } from './world.js?v=1795964854';
+import { groundH, terrainH, SEA_LEVEL } from './world.js?v=1795966251';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _q = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -12,9 +12,9 @@ const std = (c, r = 0.5, m = 0.3, e = null) => new THREE.MeshStandardMaterial({ 
 function box(w, h, d, mat, x = 0, y = 0, z = 0, parent) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent?.add(m); return m; }
 
 // ---------------------------------------------------------------- models
-function heliModel() {
+function heliModel(color = 0x1f3550, armed = false) {
   const g = new THREE.Group();
-  const body = std(0x1f3550, 0.35, 0.5), dark = std(0x1a1c20, 0.6, 0.4), glass = new THREE.MeshPhysicalMaterial({ color: 0x0c1a22, roughness: 0.05, clearcoat: 1, metalness: 0.2 });
+  const body = std(color, 0.35, 0.5), dark = std(0x1a1c20, 0.6, 0.4), glass = new THREE.MeshPhysicalMaterial({ color: 0x0c1a22, roughness: 0.05, clearcoat: 1, metalness: 0.2 });
   const hull = new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 16), body); hull.scale.set(1, 0.9, 1.9); hull.castShadow = true; g.add(hull);
   const cab = new THREE.Mesh(new THREE.SphereGeometry(1.25, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), glass); cab.scale.set(1, 0.9, 1.3); cab.position.set(0, 0.2, 1.4); cab.rotation.x = 0.5; g.add(cab);
   const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.45, 6, 12), body); boom.rotation.x = Math.PI / 2; boom.position.set(0, 0.3, -4.5); boom.castShadow = true; g.add(boom);
@@ -28,6 +28,12 @@ function heliModel() {
   const beam = new THREE.Mesh(new THREE.ConeGeometry(9, 90, 24, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.9, 0.8), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   beam.position.set(0, -45, 1.5); g.add(beam);
   const blink = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.4, 0.3) })); blink.position.set(0, 1.8, -7.3); g.add(blink);
+  if (armed) {
+    // stub wings with rocket pods and a chin gun
+    box(5.2, 0.15, 1.1, dark, 0, -0.3, 0.1, g);
+    for (const sx of [-1, 1]) { const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 2, 10), dark); pod.rotation.x = Math.PI / 2; pod.position.set(sx * 2.3, -0.65, 0.3); g.add(pod); }
+    const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6), dark); gun.rotation.x = Math.PI / 2; gun.position.set(0, -1.3, 2.4); g.add(gun);
+  }
   return { g, rotor, tail, beam, blink };
 }
 function policeModel() {
@@ -40,6 +46,22 @@ function policeModel() {
   for (const [x, z] of [[-0.95, 1.4], [0.95, 1.4], [-0.95, -1.4], [0.95, -1.4]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.3, 14), tyre); w.rotation.z = Math.PI / 2; w.position.set(x, 0.38, z); g.add(w); }
   return { g, lr, lb, red, blue };
 }
+function tankModel() {
+  const g = new THREE.Group();
+  const olive = std(0x4b5536, 0.7, 0.35), dark = std(0x23261d, 0.8, 0.3), track = std(0x141414, 0.9, 0.2);
+  box(3.4, 1.0, 6.4, olive, 0, 1.0, 0, g); box(3.0, 0.5, 5.2, olive, 0, 1.7, -0.2, g);
+  for (const sx of [-1, 1]) { box(0.8, 1.1, 6.8, track, sx * 1.75, 0.6, 0, g); for (let k = -2; k <= 2; k++) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.85, 12), dark); w.rotation.z = Math.PI / 2; w.position.set(sx * 1.75, 0.45, k * 1.3); g.add(w); } }
+  const turret = new THREE.Group(); turret.position.set(0, 2.0, -0.3); g.add(turret);
+  box(2.3, 0.9, 2.8, olive, 0, 0.45, 0, turret); box(0.6, 0.35, 0.6, dark, 0.55, 1.05, -0.5, turret);
+  const barrel = new THREE.Group(); barrel.position.set(0, 0.5, 1.3); turret.add(barrel);
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 4.2, 10), dark); tube.rotation.x = Math.PI / 2; tube.position.z = 2.1; tube.castShadow = true; barrel.add(tube);
+  return { g, turret, barrel };
+}
+const WANTED = [250, 900, 2000, 3500, 5500];
+const WANTED_MSG = ['', 'the police are on their way', 'the police are shooting', 'the army is rolling in · grab a tank with E', 'gunships inbound · swat them', 'they\'re sending everything'];
+const shotGeo = new THREE.BoxGeometry(0.08, 0.08, 1.4), shotMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 4.5, 1.5) });
+const rocketGeo = new THREE.CylinderGeometry(0.12, 0.12, 1.1, 8).rotateX(Math.PI / 2), rocketMat = std(0xdddddd, 0.4, 0.5, 0x331100);
+
 function trainCar(loco, color) {
   const g = new THREE.Group();
   const body = std(color, 0.45, 0.5), dark = std(0x202226, 0.6, 0.5), win = std(0x0b1016, 0.15, 0.4, loco ? null : 0x332211);
@@ -77,6 +99,200 @@ export class Life {
     // ships
     this.ships = [];
     this.night = 0;
+    // the military: tanks, gunships and everyone's bullets
+    this.tanks = []; this.gunships = []; this.shots = []; this.wanted = 0; this.tankT = 0; this.gunT = 0;
+  }
+
+  // ---------------------------------------------------------------- wanted level
+  _wantedFrom(heat) { let w = 0; for (const t of WANTED) if (heat >= t) w++; return w; }
+  reset() {
+    this.heat = 0; this.wanted = 0;
+    for (const T of this.tanks) this.g.scene.remove(T.g); for (const H of this.gunships) this.g.scene.remove(H.g); for (const S of this.shots) this.g.scene.remove(S.mesh);
+    this.tanks = []; this.gunships = []; this.shots = [];
+    for (const P of this.police) if (!P.wrecked) this.g.scene.remove(P.g);
+    this.police = [];
+    this.g.onWanted?.(0, '');
+  }
+  // every military target, for punches, lasers and blasts
+  _targets() {
+    const out = [];
+    for (const T of this.tanks) if (!T.dead && !T.held) out.push({ o: T, kind: 'tank', p: _v.copy(T.p).setY(T.p.y + 1.4).clone(), r: 3 });
+    for (const H of this.gunships) if (!H.dead) out.push({ o: H, kind: 'gunship', p: H.p.clone(), r: 3.4 });
+    for (const P of this.police) if (!P.wrecked) out.push({ o: P, kind: 'police', p: _v.copy(P.p).setY(1).clone(), r: 2.2 });
+    return out;
+  }
+  // a punch or a blow at p (radius r): returns true if it landed on a vehicle
+  hitAt(p, r, dmg, dir) {
+    for (const T of this._targets()) if (T.p.distanceTo(p) < T.r + r) { this.damage(T.o, T.kind, dmg, dir); return true; }
+    return false;
+  }
+  rayHit(o, d, maxT) {
+    let best = null;
+    for (const T of this._targets()) {
+      _a.subVectors(T.p, o); const t = _a.dot(d); if (t < 0 || t > (best ? best.t : maxT)) continue;
+      if (_a.addScaledVector(d, -t).lengthSq() < T.r * T.r) best = { t: Math.max(0, t - T.r * 0.5), o: T.o, kind: T.kind };
+    }
+    return best;
+  }
+  damage(o, kind, n, dir = null) {
+    const kick = (k) => (dir ? dir.clone().setY(0).normalize().multiplyScalar(k) : new THREE.Vector3()).add(_a.set(0, k * 0.4, 0));
+    if (kind === 'police') { if (n > 8) this._wreckPolice(o, kick(Math.min(40, n))); return; }
+    o.hp -= n; o.flash = 0.12;
+    if (o.hp > 0) return;
+    if (kind === 'tank') this._killTank(o, kick(Math.min(30, 8 + n * 0.4)));
+    else this._killGunship(o, kick(Math.min(30, 8 + n * 0.3)));
+  }
+  _killTank(T, v) {
+    if (T.dead) return; T.dead = true;
+    this._wreck(T.g, T.p, v, new THREE.Vector3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3), { score: 2000, label: 'TANK DESTROYED' });
+    this.g.fire.explode(T.p.clone().setY(1.5)); this.heat += 150;
+  }
+  _killGunship(H, v) {
+    if (H.dead) return; H.dead = true;
+    this._wreck(H.g, H.p, v.clone().multiplyScalar(0.6), new THREE.Vector3((Math.random() - 0.5) * 3, 6 + Math.random() * 4, (Math.random() - 0.5) * 3), { score: 2500, label: 'GUNSHIP DOWN' });
+    this.g.fx.wave(H.p, 8, 0.35, new THREE.Color(3, 2, 1)); this.g.sfx.boom(1.2); this.heat += 150;
+  }
+  // grab a tank (E) and throw it
+  grabNear(p) {
+    for (const T of this.tanks) if (!T.dead && !T.held && _v.copy(T.p).setY(T.p.y + 1.2).distanceTo(p) < 4.2) { T.held = true; return T; }
+    return null;
+  }
+  holdAt(T, p) { T.p.copy(p).add(_a.set(0, -1.6, 0)); T.g.position.copy(T.p); T.g.rotation.x = 0.25; }
+  throwHeld(T, vel) {
+    T.held = false; T.dead = true;
+    this._wreck(T.g, T.p, vel, new THREE.Vector3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4), { score: 2000, label: 'TANK THROWN' });
+    this.heat += 100;
+  }
+
+  _fire(kind, from, dir, speed, owner) {
+    const mesh = new THREE.Mesh(kind === 'bullet' ? shotGeo : rocketGeo, kind === 'bullet' ? shotMat : rocketMat);
+    mesh.position.copy(from); mesh.lookAt(_a.copy(from).add(dir)); this.g.scene.add(mesh);
+    this.shots.push({ kind, p: from.clone(), v: dir.clone().multiplyScalar(speed), t: 0, mesh, owner });
+    this.g.fx.sparks.emit(from, _a.copy(dir).multiplyScalar(8), new THREE.Color(5, 3, 1), kind === 'bullet' ? 0.1 : 0.3, 0.6, 0.03);
+    if (kind === 'bullet') this.g.sfx.gunshot?.(); else this.g.sfx.whoosh?.();
+  }
+  _updateShots(dt) {
+    const g = this.g, chest = g.playerChest();
+    for (const S of this.shots) {
+      S.t += dt;
+      if (S.kind === 'shell') S.v.y -= 20 * dt;
+      const p0 = _a.copy(S.p);
+      S.p.addScaledVector(S.v, dt);
+      S.mesh.position.copy(S.p); S.mesh.lookAt(_v.copy(S.p).add(S.v));
+      if (S.kind === 'rocket' && Math.random() < 0.8) g.fx.dust.emit(S.p, _v.set(0, 0.5, 0), new THREE.Color(0.5, 0.5, 0.5), 0.8, 1.2, 1.2, 0.35);
+      // closest approach to the player along this step
+      const seg = _v.subVectors(S.p, p0), L2 = seg.lengthSq();
+      const u = L2 > 0 ? Math.max(0, Math.min(1, ((chest.x - p0.x) * seg.x + (chest.y - p0.y) * seg.y + (chest.z - p0.z) * seg.z) / L2)) : 0;
+      const cx = p0.x + seg.x * u - chest.x, cy = p0.y + seg.y * u - chest.y, cz = p0.z + seg.z * u - chest.z;
+      const dP = Math.sqrt(cx * cx + cy * cy + cz * cz);
+      const hitWorld = S.p.y < 0.1 || (inTown(S.p.x, S.p.z) && g.vox.solidAt(S.p.x, S.p.y, S.p.z));
+      if (S.kind === 'bullet') {
+        if (dP < 0.9) { g.hurtPlayer(2.5); g.knockPlayer(S.v.clone().normalize(), 2); S.dead = true; }
+        else if (hitWorld) { g.fx.sparks.emit(S.p, _v.set(0, 3, 0), new THREE.Color(4, 3, 1.5), 0.15, 0.4, 0.02); S.dead = true; }
+      } else if (dP < 1.8 || hitWorld) { S.dead = true; g.fire.explode(S.p.clone().setY(Math.max(0.6, S.p.y))); }
+      if (S.t > 5) S.dead = true;
+    }
+    for (const S of this.shots) if (S.dead) g.scene.remove(S.mesh);
+    this.shots = this.shots.filter((S) => !S.dead);
+  }
+  // aim a shot at the player with a bit of lead and spread
+  _aimAt(from, speed, spread, playerVel) {
+    const c = this.g.playerChest(), t = c.distanceTo(from) / speed;
+    const tgt = c.clone().addScaledVector(playerVel, t * 0.7);
+    return tgt.sub(from).normalize().add(_a.set((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread)).normalize();
+  }
+
+  _updateMilitary(dt, playerPos, playerVel) {
+    const g = this.g, town = inTown(playerPos.x, playerPos.z);
+    // wanted level rises with the destruction and falls slowly once you stop
+    const w = this._wantedFrom(this.heat);
+    if (w !== this.wanted) { const up = w > this.wanted; this.wanted = w; g.onWanted?.(w, up ? WANTED_MSG[w] : ''); }
+    // tanks from three stars, gunships from four
+    this.tankT -= dt; this.gunT -= dt;
+    const wantT = town ? [0, 0, 0, 1, 2, 3][this.wanted] : 0, wantG = town ? [0, 0, 0, 0, 1, 2][this.wanted] : 0;
+    if (this.tanks.filter((T) => !T.dead).length < wantT && this.tankT <= 0) { this.tankT = 8; this._spawnTank(playerPos); }
+    if (this.gunships.filter((H) => !H.dead).length < wantG && this.gunT <= 0) { this.gunT = 10; this._spawnGunship(playerPos); }
+    // police shoot from two stars
+    if (this.wanted >= 2) for (const P of this.police) {
+      if (P.wrecked || !P.parked) continue;
+      P.fireT = (P.fireT ?? 1 + Math.random()) - dt;
+      if (P.fireT <= 0 && P.p.distanceTo(playerPos) < 75) {
+        P.fireT = 1.6 + Math.random() * 1.2; P.burst = 3;
+      }
+      if (P.burst > 0) { P.burstT = (P.burstT ?? 0) - dt; if (P.burstT <= 0) { P.burst--; P.burstT = 0.12; const from = _v.copy(P.p).add(_a.set(Math.sin(P.yaw) * 1.5, 1.4, Math.cos(P.yaw) * 1.5)).clone(); this._fire('bullet', from, this._aimAt(from, 140, 0.06, playerVel), 140); } }
+    }
+    for (const T of this.tanks) {
+      if (T.dead || T.held) continue;
+      T.flash = Math.max(0, (T.flash || 0) - dt);
+      const tgt = T.path[T.wi];
+      if (T.wi === T.path.length - 1 && town) tgt.set(...this._nearRoad(playerPos));
+      const d = _v.subVectors(tgt, T.p).setY(0), dl = d.length();
+      const last = T.wi === T.path.length - 1, dist = T.p.distanceTo(playerPos);
+      if (dl > (last ? 4 : 1) && !(last && dist < 40)) {
+        const sp = Math.min(10, dl * 1.2);
+        T.p.addScaledVector(d.divideScalar(dl), sp * dt);
+        const want = Math.atan2(d.x, d.z);
+        T.yaw += Math.atan2(Math.sin(want - T.yaw), Math.cos(want - T.yaw)) * Math.min(1, dt * 2.5);
+        const c = g.cars.carAt(_a.copy(T.p).setY(0.8), 1.6); if (c) g.cars.hit(c, T.p, _v.set(Math.sin(T.yaw) * 18, 6, Math.cos(T.yaw) * 18));
+      } else if (!last) T.wi++;
+      T.p.y = 0.05;
+      T.g.position.copy(T.p); T.g.rotation.set(0, T.yaw, 0);
+      // turret and barrel track you
+      const c = g.playerChest(), tw = Math.atan2(c.x - T.p.x, c.z - T.p.z) - T.yaw;
+      T.turret.rotation.y += Math.atan2(Math.sin(tw - T.turret.rotation.y), Math.cos(tw - T.turret.rotation.y)) * Math.min(1, dt * 2);
+      const hz = Math.hypot(c.x - T.p.x, c.z - T.p.z);
+      T.barrel.rotation.x = -Math.min(0.9, Math.max(-0.1, Math.atan2(c.y - 2.5, hz) + hz * 0.004));
+      T.fireT -= dt;
+      if (T.fireT <= 0 && dist < 140) {
+        T.fireT = 3.5 + Math.random() * 2;
+        const muzzle = new THREE.Vector3(0, 0, 4.4); T.barrel.localToWorld(muzzle);
+        const dir = this._aimAt(muzzle, 90, 0.03, playerVel);
+        { const tt = hz / 90; dir.y += 10 * tt * tt / Math.max(10, hz); }
+        this._fire('shell', muzzle, dir.normalize(), 90, T);
+        g.sfx.boom?.(0.6); g.fx.wave(muzzle, 3, 0.2, new THREE.Color(3, 2, 1));
+        T.g.position.addScaledVector(_a.set(-Math.sin(T.yaw + T.turret.rotation.y), 0, -Math.cos(T.yaw + T.turret.rotation.y)), 0.3);
+      }
+    }
+    for (const H of this.gunships) {
+      if (H.dead) continue;
+      H.a += dt * 0.35;
+      const want = _a.set(playerPos.x + Math.cos(H.a) * H.r, Math.max(playerPos.y + 16, 34), playerPos.z + Math.sin(H.a) * H.r);
+      const prev = H.p.clone();
+      H.p.lerp(want, Math.min(1, dt * 0.6));
+      H.g.position.copy(H.p);
+      const face = Math.atan2(playerPos.x - H.p.x, playerPos.z - H.p.z);
+      H.g.rotation.set(0, face, 0); H.g.rotateX(0.12 + Math.min(0.2, prev.distanceTo(H.p) * 0.5)); 
+      H.rotor.rotation.y += dt * 40; H.tail.rotation.x += dt * 60;
+      H.fireT -= dt;
+      if (H.fireT <= 0 && H.p.distanceTo(playerPos) < 120) {
+        H.fireT = 3 + Math.random() * 2; H.salvo = 2;
+      }
+      if (H.salvo > 0) { H.salvoT = (H.salvoT ?? 0) - dt; if (H.salvoT <= 0) { H.salvo--; H.salvoT = 0.35; const side = H.salvo ? 2.3 : -2.3; const from = new THREE.Vector3(side, -0.65, 1.5); H.g.localToWorld(from); this._fire('rocket', from, this._aimAt(from, 70, 0.08, playerVel), 70, H); } }
+      // chin gun
+      H.gunT = (H.gunT ?? 0) - dt;
+      if (H.gunT <= 0 && H.p.distanceTo(playerPos) < 90) { H.gunT = 0.18; if (Math.random() < 0.5) { const from = new THREE.Vector3(0, -1.3, 3.2); H.g.localToWorld(from); this._fire('bullet', from, this._aimAt(from, 160, 0.09, playerVel), 160); } }
+    }
+    this.tanks = this.tanks.filter((T) => !(T.dead && !T.held && !this.wrecks.some((W) => W.obj === T.g)));
+    this.gunships = this.gunships.filter((H) => !(H.dead && !this.wrecks.some((W) => W.obj === H.g)));
+    this._updateShots(dt);
+  }
+  _spawnTank(playerPos) {
+    const m = tankModel();
+    const side = Math.floor(Math.random() * 4), road = ROADS[1 + Math.floor(Math.random() * 7)];
+    const start = side === 0 ? [-200, road + 2.5] : side === 1 ? [200, road - 2.5] : side === 2 ? [road - 2.5, -200] : [road + 2.5, 200];
+    const p = new THREE.Vector3(start[0], 0.05, start[1]);
+    const col = ROADS.reduce((a, b) => (Math.abs(b - playerPos.x) < Math.abs(a - playerPos.x) ? b : a)) + 2.5;
+    const rowZ = ROADS.reduce((a, b) => (Math.abs(b - playerPos.z) < Math.abs(a - playerPos.z) ? b : a)) + 2.5;
+    const path = side < 2 ? [new THREE.Vector3(col, 0.05, start[1]), new THREE.Vector3(...this._nearRoad(playerPos))] : [new THREE.Vector3(start[0], 0.05, rowZ), new THREE.Vector3(...this._nearRoad(playerPos))];
+    this.g.scene.add(m.g);
+    this.tanks.push({ ...m, p, path, wi: 0, yaw: side === 0 ? Math.PI / 2 : side === 1 ? -Math.PI / 2 : side === 2 ? 0 : Math.PI, hp: 110, max: 110, fireT: 3, dead: false, held: false });
+  }
+  _spawnGunship(playerPos) {
+    const m = heliModel(0x3a4430, true);
+    const a = Math.random() * 6.28;
+    const p = new THREE.Vector3(playerPos.x + Math.cos(a) * 220, 70, playerPos.z + Math.sin(a) * 220);
+    m.g.position.copy(p); this.g.scene.add(m.g);
+    this.gunships.push({ ...m, p, a, r: 40 + Math.random() * 20, hp: 70, max: 70, fireT: 4, dead: false });
   }
 
   // ---------------------------------------------------------------- rail line through the south
@@ -138,7 +354,8 @@ export class Life {
             if (W.explode) g.fire.explode(W.p.clone()); else { g.smash(W.p.clone(), 1.5, { outward: 6, up: 3 }); g.sfx.boom(0.8); }
             if (gy < SEA_LEVEL + 0.5 && !hitVox) for (let i = 0; i < 20; i++) g.fx.dust.emit(W.p, _v.set((Math.random() - 0.5) * 8, 10 + Math.random() * 12, (Math.random() - 0.5) * 8), new THREE.Color(0.85, 0.9, 0.95), 2.5, 1.6, 2, 0.5);
           }
-          if (hitVox) { W.v.multiplyScalar(-0.2); } else { W.p.y = gy + 0.8; W.v.y = Math.abs(W.v.y) * 0.2; W.v.x *= 0.6; W.v.z *= 0.6; }
+          if (hitVox && W.v.length() > 18) { g.smash(W.p.clone(), 2, { outward: 6, up: 2 }); W.v.multiplyScalar(0.75); }
+          else if (hitVox) { W.v.multiplyScalar(-0.2); } else { W.p.y = gy + 0.8; W.v.y = Math.abs(W.v.y) * 0.2; W.v.x *= 0.6; W.v.z *= 0.6; }
           W.w.multiplyScalar(0.5);
           if (W.p.y <= SEA_LEVEL + 1 && gy <= SEA_LEVEL) { W.sinking = true; }
         }
@@ -156,6 +373,8 @@ export class Life {
     const push = (p) => _v.subVectors(p, center).setLength(strength * 0.8).add(_a.set(0, strength * 0.5, 0)).addScaledVector(dir || UP, dir ? strength * 0.4 : 0);
     for (const H of this.helis) if (H.alive && H.p.distanceTo(center) < radius + 6) this._downHeli(H, push(H.p));
     for (const P of this.police) if (!P.wrecked && P.p.distanceTo(center) < radius + 2.5) this._wreckPolice(P, push(P.p));
+    for (const T of this.tanks) if (!T.dead && !T.held) { const d = T.p.distanceTo(center); if (d < radius + 3) this.damage(T, 'tank', strength * 1.6 * (1 - d / (radius + 3)) + 4, _a.subVectors(T.p, center)); }
+    for (const H of this.gunships) if (!H.dead) { const d = H.p.distanceTo(center); if (d < radius + 4) this.damage(H, 'gunship', strength * 2 * (1 - d / (radius + 4)) + 6, _a.subVectors(H.p, center)); }
     if (this.trainAlive) this.trainCars.forEach((c, i) => { if (!c.wrecked && c.g.position.distanceTo(center) < radius + 9) this._derail(i, push(c.g.position)); });
     for (const S of this.ships) if (S.alive && S.p.distanceTo(center) < radius + 60 && strength > 25) this._sinkShip(S);
   }
@@ -165,6 +384,8 @@ export class Life {
     const kick = () => vel.clone().multiplyScalar(0.7).add(_a.set(0, 8, 0));
     for (const H of this.helis) if (H.alive && H.p.distanceTo(p) < 6) this._downHeli(H, kick());
     for (const P of this.police) if (!P.wrecked && P.p.distanceTo(p) < 3.2) this._wreckPolice(P, kick());
+    for (const T of this.tanks) if (!T.dead && !T.held && _a.copy(T.p).setY(1.2).distanceTo(p) < 3.6) this.damage(T, 'tank', sp * 1.5, vel);
+    for (const H of this.gunships) if (!H.dead && H.p.distanceTo(p) < 6) this._killGunship(H, kick());
     if (this.trainAlive) this.trainCars.forEach((c, i) => { if (!c.wrecked && Math.abs(c.g.position.x - p.x) < 10 && Math.abs(c.g.position.z - p.z) < 3 && Math.abs(c.g.position.y + 2 - p.y) < 3.5) this._derail(i, kick()); });
     for (const S of this.ships) if (S.alive && sp > 120 && Math.abs(S.p.x - p.x) < 70 && Math.abs(S.p.z - p.z) < 70 && p.y < S.p.y + 18) { const local = _v.subVectors(p, S.p).applyQuaternion(_q.copy(S.g.quaternion).invert()); if (Math.abs(local.x) < 10 && Math.abs(local.z) < 64) this._sinkShip(S); }
   }
@@ -228,7 +449,7 @@ export class Life {
     g.sfx.heli?.(nearHeli < 400 ? nearHeli : 0);
     // police respond to serious destruction in town
     this.polT -= dt;
-    const want = Math.min(8, Math.floor(this.heat / 250));
+    const want = Math.min(8, Math.floor(this.heat / 250)) * (inTown(playerPos.x, playerPos.z) ? 1 : 0);
     const live = this.police.filter((P) => !P.wrecked).length;
     if (want > live && this.polT <= 0 && this.police.length < 14) { this.polT = 2.5; this._spawnPolice(playerPos); }
     let nearPol = 1e9;
@@ -248,7 +469,9 @@ export class Life {
         P.yaw += Math.atan2(Math.sin(Math.atan2(d.x, d.z) - P.yaw), Math.cos(Math.atan2(d.x, d.z) - P.yaw)) * Math.min(1, dt * 6);
         // shove parked cars aside
         const c = g.cars.carAt(_a.copy(P.p).setY(0.8), 0.8); if (c) g.cars.hit(c, P.p, _v.set(Math.sin(P.yaw) * 12, 3, Math.cos(P.yaw) * 12));
+        P.parked = false;
       } else if (P.wi < P.path.length - 1) P.wi++;
+      else P.parked = true;
       P.p.y = 0.05;
       P.g.position.copy(P.p); P.g.rotation.set(0, P.yaw, 0);
       nearPol = Math.min(nearPol, P.p.distanceTo(playerPos));
@@ -280,6 +503,7 @@ export class Life {
         if (S.sink > 16) { S.sink = -1; S.g.visible = false; }
       } else { S.respawn -= dt; if (S.respawn <= 0) { S.alive = true; S.g.visible = true; S.a += 2; } }
     }
+    this._updateMilitary(dt, playerPos, playerVel);
     this._updateWrecks(dt);
   }
 

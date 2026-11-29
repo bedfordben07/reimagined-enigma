@@ -84,6 +84,13 @@ export class VoxelWorld {
       }
     }
     this.slot.clear();
+    // how many blocks each storey started with, so we can tell when one has been gutted
+    for (let b = 1; b < this.buildings.length; b++) {
+      const B = this.buildings[b]; B.layer0 = new Int32Array(B.y1 - B.y0 + 1);
+      for (let y = B.y0; y <= B.y1; y++) for (let z = B.z0; z <= B.z1; z++) for (let x = B.x0; x <= B.x1; x++) {
+        const i = this.idx(x, y, z); if (this.occ[i] && this.bcol[i % this.nxz] === b) B.layer0[y - B.y0]++;
+      }
+    }
     const v = new THREE.Vector3();
     let h = 1234567;
     const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
@@ -288,9 +295,44 @@ export class VoxelWorld {
         }
       }
       const detached = [];
+      const layer = new Int32Array(Hh);
       for (let y = B.y0; y <= B.y1; y++) for (let z = B.z0; z <= B.z1; z++) for (let x = B.x0; x <= B.x1; x++) {
         const i = this.idx(x, y, z);
-        if (this.occ[i] && this.bcol[i % this.nxz] === b && !vis[lidx(x, y, z)]) detached.push(i);
+        if (this.occ[i] && this.bcol[i % this.nxz] === b) { if (!vis[lidx(x, y, z)]) detached.push(i); else layer[y - B.y0]++; }
+      }
+      // Structural failure: a storey that has lost most of its blocks can't hold up everything above it,
+      // so the whole top breaks off at that storey and comes down in one piece.
+      let weak = -1;
+      if (this.onCollapse && B.layer0) {
+        let above = 0;
+        for (let ly = Hh - 1; ly >= 1; ly--) {
+          const base = B.layer0[ly] || 0;
+          if (above > 160 && base > 8 && layer[ly] <= Math.max(3, base * 0.28) && above > layer[ly] * 12) weak = ly;
+          above += layer[ly];
+        }
+      }
+      if (weak >= 0) {
+        // the remaining blocks of the failing storey are the hinge it tips over on
+        const hinge = [], top = [];
+        for (let y = B.y0 + weak; y <= B.y1; y++) for (let z = B.z0; z <= B.z1; z++) for (let x = B.x0; x <= B.x1; x++) {
+          const i = this.idx(x, y, z);
+          if (this.occ[i] && this.bcol[i % this.nxz] === b && vis[lidx(x, y, z)]) (y === B.y0 + weak ? hinge : top).push([x, y, z]);
+        }
+        const out = [];
+        for (const c of [...hinge, ...top]) { const i = this.idx(c[0], c[1], c[2]); const color = new THREE.Color(); const m = this.remove(i, color); out.push({ x: c[0], y: c[1], z: c[2], m, color }); }
+        const loose = [];
+        for (const i of detached) { const [x, y, z] = this.decode(i); const color = new THREE.Color(); const m = this.remove(i, color); loose.push({ x, y, z, m, color }); }
+        this.dirty.delete(b);
+        if (loose.length) onDetach(loose);
+        this.onCollapse(out, { hinge: hinge.map((c) => this.center(c[0], c[1], c[2], new THREE.Vector3())), building: b });
+        continue;
+      }
+      if (detached.length > 160 && this.onCollapse) {
+        const out = [];
+        for (const i of detached) { const [x, y, z] = this.decode(i); const color = new THREE.Color(); const m = this.remove(i, color); out.push({ x, y, z, m, color }); }
+        this.dirty.delete(b);
+        this.onCollapse(out, { hinge: [], building: b });
+        continue;
       }
       if (detached.length) {
         const out = [];

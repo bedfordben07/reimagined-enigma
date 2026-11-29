@@ -7,36 +7,37 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { VoxelWorld, VS } from './voxels.js?v=1795964854';
-import { DebrisSystem } from './debris.js?v=1795964854';
-import { Dummy, VARIANTS } from './dummy.js?v=1795964854';
-import { Robot } from './robot.js?v=1795964854';
-import { Spectre } from './spectre.js?v=1795964854';
-import { Volt, Titan, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1795964854';
-import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1795964854';
-import { Relays } from './relays.js?v=1795964854';
-import { Overmind } from './mind.js?v=1795964854';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1795964854';
-import { ConstructionSite } from './site.js?v=1795964854';
-import { Underground } from './under.js?v=1795964854';
-import { VoxelTrain } from './train.js?v=1795964854';
-import { Life } from './life.js?v=1795964854';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1795964854';
-import { newStats, rollUpgrades } from './upgrades.js?v=1795964854';
+import { VoxelWorld, VS } from './voxels.js?v=1795966251';
+import { DebrisSystem } from './debris.js?v=1795966251';
+import { Dummy, VARIANTS } from './dummy.js?v=1795966251';
+import { Robot } from './robot.js?v=1795966251';
+import { Spectre } from './spectre.js?v=1795966251';
+import { Volt, Titan, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1795966251';
+import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1795966251';
+import { Relays } from './relays.js?v=1795966251';
+import { Overmind } from './mind.js?v=1795966251';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1795966251';
+import { ConstructionSite } from './site.js?v=1795966251';
+import { Underground } from './under.js?v=1795966251';
+import { VoxelTrain } from './train.js?v=1795966251';
+import { Life } from './life.js?v=1795966251';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1795966251';
+import { newStats, rollUpgrades } from './upgrades.js?v=1795966251';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1795964854';
-import { Effects } from './effects.js?v=1795964854';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1795964854';
-import { CarSystem } from './cars.js?v=1795964854';
-import { Powers } from './powers.js?v=1795964854';
-import { PropSystem } from './props.js?v=1795964854';
-import { Birds } from './birds.js?v=1795964854';
-import { FireSystem } from './fire.js?v=1795964854';
-import { Sfx } from './audio.js?v=1795964854';
+import { addOutline } from './outline.js?v=1795966251';
+import { Effects } from './effects.js?v=1795966251';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1795966251';
+import { CarSystem } from './cars.js?v=1795966251';
+import { Powers } from './powers.js?v=1795966251';
+import { PropSystem } from './props.js?v=1795966251';
+import { Birds } from './birds.js?v=1795966251';
+import { FireSystem } from './fire.js?v=1795966251';
+import { Sfx } from './audio.js?v=1795966251';
+import { Collapses } from './collapse.js?v=1795966251';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -186,8 +187,10 @@ function spawnPiece(r, pos, vel) {
 }
 
 // Break blocks inside a sphere and turn them into flying rubble.
+let lastSmashAt = null;
 function smash(center, radius, o = {}) {
-  center = center.clone();
+  center = center.clone(); if (radius > 0.9) lastSmashAt = center;
+  if (radius >= 1.6 && center.y < radius + 0.5 && typeof puddles !== 'undefined') puddles.add(center, radius * 0.9);
   if (o.vel) o = { ...o, vel: o.vel.clone() };
   const removed = vox.breakSphere(center, radius, [], o.max ?? 700);
   const tn = train ? train.smash(center, radius, o) : 0;
@@ -281,6 +284,27 @@ const fire = new FireSystem({
   playerChest: () => chestPos(new THREE.Vector3()), shake: (k) => { shake = Math.min(1, shake + k); },
 });
 cars.onWreck = (c) => fire.igniteCar(c);
+// whole storeys giving way: the top of a building comes down in one piece
+let crushHurtT = 0;
+const collapses = new Collapses({
+  scene, vox, matDefs, fx, sfx, smash, spawnPiece, blastAll: (...a) => blastAll(...a),
+  debrisRoom: () => debris.cap - debris.count,
+  onStart: (C) => { if (C.size > 400) { banner('IT\'S COMING DOWN', '', 1.4); mind?.event?.('destruction'); } shake = Math.min(1, shake + 0.25); },
+  hitThings: (p, r, vel) => {
+    const pc = chestPos(tmp3);
+    if (crushHurtT <= 0 && pc.distanceTo(p) < r + 0.8) { crushHurtT = 0.6; knockPlayer(vel.clone().setY(-2), 26, 'blast'); hurtPlayer(18); }
+    const dc = dummy.chest(new THREE.Vector3()); if (dc.distanceTo(p) < r + 0.6) dummy.hit(dc, 2, vel, 1);
+    for (const b of liveBosses()) if (b._distTo(p) < r + b.radius * 0.5) b.damage(4, p);
+  },
+  onImpact: (at, n) => {
+    const k = Math.min(1, n / 3000);
+    sfx.boom(1 + k); sfx.crumble(400); game.score += Math.round(n * 0.8);
+    const d = at.distanceTo(player.pos); shake = Math.min(1, shake + (0.4 + 0.6 * k) * Math.max(0, 1 - d / 140));
+    if (n > 600) banner('TOWER DOWN', `+${Math.round(n * 0.8)}`, 1.6);
+    if (life) life.heat += n * 0.5;
+  },
+});
+vox.onCollapse = (cells, info) => collapses.add(cells, info, lastSmashAt);
 { const hit0 = cars.hit.bind(cars); cars.hit = (c, p, v) => { if (v.lengthSq() > 64) sfx.crunch(); return hit0(c, p, v); }; }
 props.onExplode = (pr) => fire.explode(pr.p.clone());
 // shockwaves push rubble, cars and street furniture alike, and send the pigeons flying
@@ -376,6 +400,11 @@ const powers = new Powers({
 life = new Life({
   scene, fx, sfx, vox, smash, blastAll, cars, dummy, get fire() { return fire; },
   score: (n, label) => { game.score += n; banner(label, `+${n.toLocaleString()}`, 1.4); },
+  hurtPlayer: (d) => hurtPlayer(d), knockPlayer: (d, p) => knockPlayer(d, p, 'blast'), playerChest: () => chestPos(new THREE.Vector3()),
+  onWanted: (w, msg) => {
+    $('wanted').textContent = w ? '★'.repeat(w) + '☆'.repeat(5 - w) : '—';
+    if (msg) { banner('WANTED ' + '★'.repeat(w), msg, 2.2); sfx.policeSiren && w >= 3 && sfx.alarm?.(); if (w >= 3 && mind?.met) mind.say(['Your own kind are turning on you. How human.', 'The humans have sent their machines. Primitive. Loud.', 'Let them try. I will watch.'][w - 3] || 'Everything they have.', 1); }
+  },
 });
 train = new VoxelTrain({
   scene, debris, MAT, fx, sfx, vox, smash, blastAll, cars, dummy, get fire() { return fire; }, get player() { return player; },
@@ -850,6 +879,7 @@ function updateAim() {
   aim.hound = null; { const hh = hounds.rayHit(o, d, best); if (hh) { best = hh.t; kind = 'hound'; aim.hound = hh.d; aim.normal.copy(d).negate(); } }
   aim.swarmBot = null; { const sb = swarm.rayHit(o, d, best); if (sb) { best = sb.t; kind = 'swarm'; aim.swarmBot = sb.b; aim.normal.copy(d).negate(); } }
   if (boss.active) { const bt = boss.rayHit(o, d, best); if (bt != null) { best = bt; kind = 'boss'; aim.normal.copy(d).negate(); } }
+  aim.mil = null; { const mh = life.rayHit(o, d, best); if (mh) { best = mh.t; kind = 'mil'; aim.mil = mh; aim.normal.copy(d).negate(); } }
   if (d.y < 0) {
     const tg = -o.y / d.y;
     if (Math.hypot(o.x, o.z) < 600 && Math.hypot(o.x + d.x * Math.min(tg, best), o.z + d.z * Math.min(tg, best)) < 600) { if (tg < best) { best = tg; kind = 'ground'; aim.normal.set(0, 1, 0); } }
@@ -989,8 +1019,7 @@ addEventListener('keydown', (e) => {
     case 'Digit1': powers.barrage(); break;
     case 'Digit2': powers.quake(); break;
     case 'Digit8': sfx.musicOn = !sfx.musicOn; break;
-    case 'Digit9': atmo.hour = (atmo.hour + 6) % 24; break;
-    case 'Digit0': atmo.weather = (atmo.weather + 1) % 3; atmo.stormT = 2; break;
+    case 'Digit0': setWeather((atmo.weather + 1) % WEATHERS.length, true); break;
     case 'KeyB': if (!player.holding) powers.grab(); break;
     case 'KeyH': $('help').hidden = !$('help').hidden; break;
     case 'KeyJ': mouse.l = true; onPrimaryDown(); break;
@@ -1018,7 +1047,7 @@ function respawnDummy() {
   game.nextWaveT = -1;
 }
 function rebuildTown() {
-  debris.clear(); buildVoxelTown(vox); fx.clearScorch(); relays.build(); mind.setRelays(relays.alive, relays.total, true); under.clear(); train.newTrain(); RW.snaps.length = 0; RW.log.length = 0;
+  debris.clear(); collapses.clear(); puddles.clear(); life.reset(); buildVoxelTown(vox); fx.clearScorch(); relays.build(); mind.setRelays(relays.alive, relays.total, true); under.clear(); train.newTrain(); RW.snaps.length = 0; RW.log.length = 0;
   player.holding = false; player.throwWind = 0; if (player.holdingCar) { cars.release(player.holdingCar, new THREE.Vector3(), null); player.holdingCar = null; }
 }
 
@@ -1029,6 +1058,7 @@ function tryGrab() {
     if (!(b instanceof FlyerFoe) || !b.canTumble) continue;
     if (b._distTo(c) < b.radius + 3) { if (b.grab()) { player.holding = true; player.holdingFoe = b; sfx.clang(); banner('GOT IT', 'E or click to throw it · it will break free soon', 1.2); return; } }
   }
+  { const T = life.grabNear(c); if (T) { player.holding = true; player.holdingTank = T; sfx.clang(); banner('TANK', 'E or click to throw it', 1.2); return; } }
   const G = site.nearestGirder(player.pos.clone().add(new THREE.Vector3(0, 0.8, 0)), 3.5);
   if (G) { player.holding = true; player.holdingGirder = G; site.grab(G); banner('GIRDER', 'click to swing · E to throw', 1.2); return; }
   const car = cars.nearest(player.pos, 4.8);
@@ -1043,7 +1073,8 @@ function throwDummy() {
 function releaseThrow() {
   player.holding = false; player.throwWind = 0; player.throwT = 1;
   const d = aimDirFrom(robot.handWorld(-1, tmp3), tmp);
-  if (player.holdingFoe) { player.holdingFoe.thrown(tmp2.copy(d).multiplyScalar(95).add(player.vel)); player.holdingFoe = null; }
+  if (player.holdingTank) { life.throwHeld(player.holdingTank, tmp2.copy(d).multiplyScalar(70).add(player.vel)); player.holdingTank = null; }
+  else if (player.holdingFoe) { player.holdingFoe.thrown(tmp2.copy(d).multiplyScalar(95).add(player.vel)); player.holdingFoe = null; }
   else if (player.holdingGirder) { site.throw(tmp2.copy(d).multiplyScalar(70).add(player.vel)); player.holdingGirder = null; }
   else if (player.holdingCar) { cars.release(player.holdingCar, tmp2.copy(d).multiplyScalar(75).add(player.vel), 'player'); player.holdingCar = null; }
   else dummy.release(tmp2.copy(d).multiplyScalar(105).add(player.vel));
@@ -1115,6 +1146,7 @@ function updatePunch(dt) {
   const fist = c.clone().addScaledVector(dir, 1.4);
   if (tmp.distanceTo(fist) < 1.6 && dummy.mode !== 'held') { punchImpact(tmp.clone(), dir, player.punchPow); return; }
   if (boss.active && !boss.dead && boss._distTo(fist) < boss.radius + 0.6) { punchImpact(fist.clone(), dir, player.punchPow); boss.damage(40 * player.punchPow, fist); return; }
+  if (life.hitAt(fist, 0.9, 45 * player.punchPow, dir)) { punchImpact(fist.clone(), dir, player.punchPow); return; }
   { const car = cars.carAt(fist, 0.6); if (car && car !== player.holdingCar) { punchImpact(fist.clone(), dir, player.punchPow); cars.hit(car, fist, dir.clone().multiplyScalar(30 + 60 * player.punchPow).add(new THREE.Vector3(0, 6, 0))); return; } }
   if (fist.y < 0.35) { punchImpact(new THREE.Vector3(fist.x, 0.1, fist.z), dir, player.punchPow); return; }
   // also bump any debris in the path
@@ -1170,6 +1202,8 @@ function updateLaser(dt) {
       swarm.damage(aim.swarmBot, 6);
     } else if (hitKind === 'boss') {
       boss.damage(1.2, p);
+    } else if (hitKind === 'mil' && aim.mil) {
+      life.damage(aim.mil.o, aim.mil.kind, 2.2, beamDir);
     } else if (hitKind === 'dummy') {
       dummyA.ctx.src = 'laser';
       dummy.hit(p, 0.7, tmp2.copy(beamDir).multiplyScalar(2.2).addScaledVector(UP, 0.6), 0.2);
@@ -1638,10 +1672,11 @@ function updateRewind(rdt) {
   const want = keys.has('Digit7') && RW.snaps.length > 1 && !picker.open;
   if (want && !RW.on) {
     RW.on = true; RW.cursor = time; if (enemies.length || mind.met) mind.event('rewind');
-    debris.clear(); fire.fires.length = 0; shocks.length = 0; nukes.length = 0; craterQ.length = 0;
+    debris.clear(); collapses.clear(); fire.fires.length = 0; shocks.length = 0; nukes.length = 0; craterQ.length = 0;
     player.holding = false; player.throwWind = 0; player.charging = false; player.laser = false; mouse.l = mouse.r = false;
     if (player.holdingGirder) { site.drop(); player.holdingGirder = null; }
     if (player.holdingFoe) { player.holdingFoe.thrown(new THREE.Vector3(0, 2, 0)); player.holdingFoe = null; }
+    if (player.holdingTank) { life.throwHeld(player.holdingTank, new THREE.Vector3(0, 2, 0)); player.holdingTank = null; }
     if (tf.on) freezeOff();
     sfx.freeze(true);
   } else if (!want && RW.on) {
@@ -1956,9 +1991,55 @@ addEventListener('resize', () => {
 });
 
 // ---------------------------------------------------------------- day, night and weather
-// A full day passes in about six minutes (9 skips ahead six hours). 0 cycles clear / rain / storm.
-const atmo = { hour: 16.9, speed: 24 / 360, weather: 0, rain: 0, bakeHour: -99, stormT: 4, flash: 0, boltT: 0 };
-const WEATHERS = ['Clear', 'Rain', 'Storm'];
+// Always daytime. The weather changes on its own every few minutes (0 picks it yourself):
+// clear, rain, a storm with lightning that goes for the tallest thing around, or a fog AXIOM hunts in.
+const atmo = { hour: 14.6, speed: 0, weather: 0, rain: 0, fog: 0, bakeHour: -99, stormT: 4, flash: 0, boltT: 0, nextT: 150 + Math.random() * 90, manualT: 0, gustT: 5, wind: new THREE.Vector3(), fogAmbushT: 25 };
+const WEATHERS = ['Clear', 'Rain', 'Storm', 'Fog'];
+function setWeather(w, manual = false) {
+  if (w === atmo.weather) return;
+  atmo.weather = w; atmo.stormT = 2; atmo.nextT = 150 + Math.random() * 120; atmo.fogAmbushT = 20 + Math.random() * 15;
+  if (manual) atmo.manualT = 300;
+  const sub = { 0: 'the sky clears', 1: 'rain rolling in · the craters will flood', 2: 'lightning goes for the highest point · stay low', 3: 'you can barely see · AXIOM can' }[w];
+  banner(WEATHERS[w].toUpperCase(), sub, 1.8);
+  if (w === 3 && mind?.met) mind.say(['Visibility zero. Mine is not.', 'I have always preferred the fog.', 'You cannot see them. They can see you.'][Math.floor(Math.random() * 3)], 1);
+}
+// rain collects in the craters the fighting leaves in the street
+const puddles = (() => {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x1c242c, roughness: 0.04, metalness: 0.75, transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const geo = new THREE.CircleGeometry(1, 28); geo.rotateX(-Math.PI / 2);
+  const list = [];
+  return {
+    list,
+    add(p, r) {
+      if (Math.abs(p.x) > 180 || Math.abs(p.z) > 180) return;
+      for (const P of list) if (Math.hypot(P.x - p.x, P.z - p.z) < P.r + r * 0.5) { P.r = Math.min(9, Math.max(P.r, r + 0.4)); return; }
+      if (list.length >= 40) { const o = list.shift(); scene.remove(o.mesh); }
+      const mesh = new THREE.Mesh(geo, mat); mesh.position.set(p.x, 0.05, p.z); mesh.rotation.y = Math.random() * 6; mesh.scale.setScalar(0.001); mesh.receiveShadow = true; mesh.renderOrder = 1; scene.add(mesh);
+      list.push({ x: p.x, z: p.z, r: Math.min(9, r), level: atmo.rain > 0.3 ? 0.3 : 0, mesh, sq: 0.75 + Math.random() * 0.4 });
+    },
+    update(dt, rain) {
+      for (const P of list) {
+        P.level = Math.max(0, Math.min(1, P.level + (rain > 0.3 ? dt * rain * 0.06 : -dt * 0.012)));
+        const k = P.r * Math.sqrt(P.level);
+        P.mesh.visible = k > 0.05; P.mesh.scale.set(k, 1, k * P.sq);
+        if (rain > 0.3 && P.mesh.visible && Math.random() < dt * 6 * P.r * rain) { const a = Math.random() * 6.28, rr = Math.random() * k * 0.8; fx.sparks.emit(tmp.set(P.x + Math.cos(a) * rr, 0.1, P.z + Math.sin(a) * rr * P.sq), tmp2.set(0, 1.5, 0), new THREE.Color(0.6, 0.7, 0.8), 0.15, 0.25, 0.03); }
+      }
+    },
+    clear() { for (const P of list) scene.remove(P.mesh); list.length = 0; },
+  };
+})();
+// lightning goes for the highest thing near you: rooftops, relay masts, cranes... or you, if you're flying above them
+function lightningTarget() {
+  let best = null, bh = -1;
+  for (let k = 0; k < 40; k++) {
+    const a = Math.random() * Math.PI * 2, r = 8 + Math.random() * 110;
+    const x = player.pos.x + Math.cos(a) * r, z = player.pos.z + Math.sin(a) * r;
+    let y = 0; for (let yy = 64; yy > 0; yy -= 0.5) if (vox.solidAt(x, yy, z)) { y = yy + 0.5; break; }
+    const score = y + Math.random() * 6;
+    if (score > bh) { bh = score; best = new THREE.Vector3(x, y, z); }
+  }
+  return best;
+}
 // stars
 const stars = (() => {
   const n = 2600, pos = new Float32Array(n * 3);
@@ -1984,11 +2065,19 @@ const FOG = { day: C(0xb3b4b0), dusk: C(0xc9a088), night: C(0x0c1018), rain: C(0
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const tc = new THREE.Color(), tc2 = new THREE.Color();
 
-function strikeLightning(at = null) {
-  const a = Math.random() * Math.PI * 2, r = 15 + Math.random() * 60;
-  const x = at ? at.x : player.pos.x + Math.cos(a) * r, z = at ? at.z : player.pos.z + Math.sin(a) * r;
-  let y = 0; for (let yy = 64; yy > 0; yy -= 0.5) if (vox.solidAt(x, yy, z)) { y = yy + 0.5; break; }
-  const top = new THREE.Vector3(x, y, z);
+function strikeLightning(at = null, natural = false) {
+  let top;
+  if (natural) {
+    top = lightningTarget();
+    // fly above the rooftops in a storm and you're the lightning rod
+    if (player.pos.y > 18 && player.pos.y > top.y + 4 && Math.random() < 0.35 && !shield.on) top = chestPos(new THREE.Vector3());
+  } else {
+    const a = Math.random() * Math.PI * 2, r = 15 + Math.random() * 60;
+    const x = at ? at.x : player.pos.x + Math.cos(a) * r, z = at ? at.z : player.pos.z + Math.sin(a) * r;
+    let y = 0; for (let yy = 64; yy > 0; yy -= 0.5) if (vox.solidAt(x, yy, z)) { y = yy + 0.5; break; }
+    top = new THREE.Vector3(x, y, z);
+  }
+  const x = top.x, z = top.z, y = top.y;
   // jagged bolt with a couple of forks
   const arr = sky_bolt.geometry.attributes.position.array; let k = 0;
   const seg = (from, to, n, j) => { let prev = from.clone(); for (let i = 1; i <= n && k < 396; i++) { const p = from.clone().lerp(to, i / n); if (i < n) p.add(new THREE.Vector3((Math.random() - 0.5) * j, 0, (Math.random() - 0.5) * j)); arr.set([prev.x, prev.y, prev.z, p.x, p.y, p.z], k * 3); k += 2; prev = p; } return prev; };
@@ -2004,19 +2093,37 @@ function strikeLightning(at = null) {
   for (let i = 0; i < 30; i++) fx.sparks.emit(top, rndVec(new THREE.Vector3(), 30).setY(Math.random() * 18), new THREE.Color(3, 3.5, 5), 0.4, 0.8, 0.03);
   birds.scare(top, 50);
   const dc = dummy.chest(new THREE.Vector3()); if (dc.distanceTo(top) < (at ? 8 : 5)) { dummy.hit(dc, 3, new THREE.Vector3(0, 18, 0), 1); dummy.burn += 0.5; dummy.say(['WHO ORDERED LIGHTNING?!', 'BZZT— rude.'], true); }
-  const pc = chestPos(new THREE.Vector3()); if (!at && pc.distanceTo(top) < 5) { knockPlayer(pc.clone().sub(top), 20); hurtPlayer(20); }
+  const pc = chestPos(new THREE.Vector3()); if (!at && pc.distanceTo(top) < 5) { knockPlayer(pc.clone().sub(top).add(new THREE.Vector3(0, -0.5, 0)), 24); hurtPlayer(22); banner('STRUCK BY LIGHTNING', 'stay below the rooftops in a storm', 1.4); }
+  if (natural) { for (const b of liveBosses()) if (b._distTo(top) < 6) b.damage(60, top); if (top.y < 2) puddles.add(top, 1.4); }
   if (atmo.rain < 0.85) fire.ignite(top, { life: 5 });
   sfx.thunder?.(Math.min(2.5, top.distanceTo(camera.position) / 340), 1);
 }
 
 function updateAtmo(dt) {
   atmo.hour = (atmo.hour + dt * atmo.speed) % 24;
+  // the weather turns on its own (unless you picked one recently)
+  atmo.manualT -= dt; atmo.nextT -= dt;
+  if (atmo.nextT <= 0 && atmo.manualT <= 0) { const r = Math.random(); setWeather(atmo.weather !== 0 ? (r < 0.65 ? 0 : 1 + Math.floor(Math.random() * 3)) : 1 + Math.floor(Math.random() * 3)); atmo.nextT = 150 + Math.random() * 120; }
+  atmo.fog += ((atmo.weather === 3 ? 1 : 0) - atmo.fog) * Math.min(1, dt * 0.4);
+  puddles.update(dt, atmo.rain);
+  // storm gusts shove you around in the air
+  atmo.wind.multiplyScalar(Math.max(0, 1 - dt * 0.8));
+  if (atmo.weather === 2) { atmo.gustT -= dt; if (atmo.gustT <= 0) { atmo.gustT = 4 + Math.random() * 6; const a = Math.random() * 6.28; atmo.wind.set(Math.cos(a), 0, Math.sin(a)).multiplyScalar(8 + Math.random() * 8); sfx.gust?.(1); } }
+  if (player.pos.y > 3 && !player.grounded) player.vel.addScaledVector(atmo.wind, dt * Math.min(1, player.pos.y / 25));
+  // fog: AXIOM sends a Stalker in after you
+  if (atmo.fog > 0.7 && !game.over) {
+    atmo.fogAmbushT -= dt;
+    if (atmo.fogAmbushT <= 0) {
+      atmo.fogAmbushT = 50 + Math.random() * 40;
+      if (!liveBosses().some((b) => b.kind === 'stalker') && enemies.filter((e) => e.ref.active).length < enemyCap()) { spawnEnemy('stalker'); if (mind?.met) mind.say(['Something is behind you. Do not turn around.', 'One of mine is very close now.', 'In the fog, I am everywhere.'][Math.floor(Math.random() * 3)], 1); }
+    }
+  }
   const h = atmo.hour;
   const elev = Math.sin((h - 6) / 12 * Math.PI) * 62;           // degrees above the horizon
   const az = 32 + (h - 16.9) * 12;
   const dayK = smooth(-4, 12, elev), golden = smooth(30, 4, elev) * dayK;
   atmo.dayK = dayK;
-  const wantRain = atmo.weather === 0 ? 0 : atmo.weather === 1 ? 0.8 : 1;
+  const wantRain = atmo.weather === 1 ? 0.8 : atmo.weather === 2 ? 1 : atmo.weather === 3 ? 0.12 : 0;
   atmo.rain += (wantRain - atmo.rain) * Math.min(1, dt * 0.6);
   rainK = atmo.rain; const R = atmo.rain;
   // sun (or the moon at night)
@@ -2031,7 +2138,8 @@ function updateAtmo(dt) {
   scene.environmentIntensity = (0.1 + 0.8 * dayK) * (1 - 0.35 * R) + atmo.flash * 0.8;
   // haze
   scene.fog.color.copy(FOG.day).lerp(FOG.dusk, golden * 0.7).lerp(FOG.night, 1 - dayK).lerp(tc.copy(FOG.rain).multiplyScalar(0.25 + 0.75 * dayK), R * 0.8);
-  scene.fog.density = (0.0021 + 0.0045 * R + 0.0008 * (1 - dayK)) * (camState.fogK ?? 1);
+  scene.fog.color.lerp(tc.set(0xc4c8ca), atmo.fog * 0.85);
+  scene.fog.density = (0.0021 + 0.0045 * R + 0.0008 * (1 - dayK) + 0.028 * atmo.fog * (1 - Math.min(1, Math.max(0, camera.position.y - 30) / 80))) * (atmo.fog > 0.05 ? 1 : (camState.fogK ?? 1));
   world.towers.uNight.value = 1 - dayK; world.cloudMat.emissiveIntensity = 0.1 + 0.3 * dayK; world.cloudMat.color.setScalar(0.25 + 0.75 * dayK);
   renderer.toneMappingExposure = 1.15 + 0.35 * (1 - dayK) + atmo.flash * 0.7;
   stars.material.opacity = (1 - dayK) * (1 - R) * 0.9;
@@ -2066,9 +2174,8 @@ function updateAtmo(dt) {
   // storms
   atmo.flash = Math.max(0, atmo.flash - dt * 5);
   if (atmo.boltT > 0) { atmo.boltT -= dt; if (atmo.boltT <= 0) sky_bolt.visible = false; }
-  if (atmo.weather === 2 && R > 0.7) { atmo.stormT -= dt; if (atmo.stormT <= 0) { atmo.stormT = 3 + Math.random() * 7; strikeLightning(); } }
-  const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
-  $('clock').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${WEATHERS[atmo.weather]}`;
+  if (atmo.weather === 2 && R > 0.7) { atmo.stormT -= dt; if (atmo.stormT <= 0) { atmo.stormT = 2.5 + Math.random() * 6; strikeLightning(null, true); } }
+  $('clock').textContent = WEATHERS[atmo.weather];
 }
 
 // ---------------------------------------------------------------- camera
@@ -2271,7 +2378,10 @@ function tick(rdt) {
   updateAim();
   updatePunch(dt);
   updateLaser(dt);
-  if (player.holdingFoe) {
+  if (player.holdingTank) {
+    if (player.holdingTank.dead) { player.holding = false; player.holdingTank = null; }
+    else life.holdAt(player.holdingTank, robot.handWorld(-1, tmp).add(tmp2.set(0, 1.4, 0)));
+  } else if (player.holdingFoe) {
     const F = player.holdingFoe;
     if (F.state !== 'held' || !F.active || F.dead) { player.holding = false; player.holdingFoe = null; }
     else F.holdAt(robot.handWorld(-1, tmp).add(tmp2.set(0, 1.2, 0)));
@@ -2298,7 +2408,7 @@ function tick(rdt) {
   if (!frozen) {
     debris.update(wdt, wdt > 1 / 70 ? 3 : 2); cars.update(wdt); props.update(wdt); birds.update(wdt, player.pos, player.vel.length());
     fire.update(wdt, rainK > 0.3);
-    vox.updateIntegrity(dt, detach); updateCarHits(); bumpProps();
+    vox.updateIntegrity(dt, detach); collapses.update(wdt); crushHurtT -= wdt; updateCarHits(); bumpProps();
   } else { debris.flush(); cars.flush(); props.flush(); }
   traffic.update(time);
   world.towers.update(wdt, frozen ? null : fx);
@@ -2374,4 +2484,4 @@ frame();
 $('loading').hidden = true;
 
 // test hook for automated screenshots
-window.__game = { hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
+window.__game = { puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };

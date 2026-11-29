@@ -108,6 +108,22 @@ export class Sfx {
     const n = Math.min(8, 2 + amount / 30);
     for (let i = 0; i < n; i++) this._tone(t + 0.05 + Math.random() * dur * 0.8, { type: 'triangle', f0: 180 + Math.random() * 500, f1: 90, gain: 0.05 + Math.random() * 0.05, dur: 0.06 });
   }
+  // A building giving way: deep groaning steel and a rising rumble.
+  creak(k = 1) {
+    if (!this.ctx || this._throttle('ck', 400)) return; const c = this.ctx, t = c.currentTime;
+    for (let i = 0; i < 3; i++) this._tone(t + i * 0.35, { type: 'sawtooth', f0: 70 + Math.random() * 40, f1: 38 + Math.random() * 15, gain: 0.1 + 0.12 * k, dur: 0.9, attack: 0.2, verb: 0.7 });
+    this._burst(t, { buf: this.brown, f0: 200, f1: 60, gain: 0.3 + 0.5 * k, dur: 2.5, attack: 0.6, verb: 0.6 });
+  }
+  gunshot() {
+    if (!this.ctx || this._throttle('gs', 45)) return; const t = this.ctx.currentTime;
+    this._burst(t, { type: 'bandpass', f0: 2200, f1: 400, q: 0.9, gain: 0.16, dur: 0.12, verb: 0.5 });
+    this._tone(t, { f0: 180, f1: 60, gain: 0.12, dur: 0.08 });
+  }
+  // Rain-heavy wind gust for storms.
+  gust(k = 1) {
+    if (!this.ctx || this._throttle('gu', 900)) return; const t = this.ctx.currentTime;
+    this._burst(t, { buf: this.brown, type: 'bandpass', f0: 250, f1: 700, q: 0.6, gain: 0.25 * k, dur: 2.2, attack: 0.8, verb: 0.3 });
+  }
   glass() {
     if (!this.ctx || this._throttle('gl', 90)) return; const t = this.ctx.currentTime;
     this._burst(t, { type: 'highpass', f0: 5000, f1: 3000, gain: 0.18, dur: 0.15, verb: 0.5 });
