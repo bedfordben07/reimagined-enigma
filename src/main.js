@@ -7,37 +7,37 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { VoxelWorld, VS } from './voxels.js?v=1795966251';
-import { DebrisSystem } from './debris.js?v=1795966251';
-import { Dummy, VARIANTS } from './dummy.js?v=1795966251';
-import { Robot } from './robot.js?v=1795966251';
-import { Spectre } from './spectre.js?v=1795966251';
-import { Volt, Titan, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1795966251';
-import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1795966251';
-import { Relays } from './relays.js?v=1795966251';
-import { Overmind } from './mind.js?v=1795966251';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1795966251';
-import { ConstructionSite } from './site.js?v=1795966251';
-import { Underground } from './under.js?v=1795966251';
-import { VoxelTrain } from './train.js?v=1795966251';
-import { Life } from './life.js?v=1795966251';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1795966251';
-import { newStats, rollUpgrades } from './upgrades.js?v=1795966251';
+import { VoxelWorld, VS } from './voxels.js?v=1795966770';
+import { DebrisSystem } from './debris.js?v=1795966770';
+import { Dummy, VARIANTS } from './dummy.js?v=1795966770';
+import { Robot } from './robot.js?v=1795966770';
+import { Spectre } from './spectre.js?v=1795966770';
+import { Volt, Titan, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1795966770';
+import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1795966770';
+import { Relays } from './relays.js?v=1795966770';
+import { Overmind } from './mind.js?v=1795966770';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1795966770';
+import { ConstructionSite } from './site.js?v=1795966770';
+import { Underground } from './under.js?v=1795966770';
+import { VoxelTrain } from './train.js?v=1795966770';
+import { Life } from './life.js?v=1795966770';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1795966770';
+import { newStats, rollUpgrades } from './upgrades.js?v=1795966770';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1795966251';
-import { Effects } from './effects.js?v=1795966251';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1795966251';
-import { CarSystem } from './cars.js?v=1795966251';
-import { Powers } from './powers.js?v=1795966251';
-import { PropSystem } from './props.js?v=1795966251';
-import { Birds } from './birds.js?v=1795966251';
-import { FireSystem } from './fire.js?v=1795966251';
-import { Sfx } from './audio.js?v=1795966251';
-import { Collapses } from './collapse.js?v=1795966251';
+import { addOutline } from './outline.js?v=1795966770';
+import { Effects } from './effects.js?v=1795966770';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1795966770';
+import { CarSystem } from './cars.js?v=1795966770';
+import { Powers } from './powers.js?v=1795966770';
+import { PropSystem } from './props.js?v=1795966770';
+import { Birds } from './birds.js?v=1795966770';
+import { FireSystem } from './fire.js?v=1795966770';
+import { Sfx } from './audio.js?v=1795966770';
+import { Collapses } from './collapse.js?v=1795966770';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -2155,7 +2155,7 @@ function updateAtmo(dt) {
   for (const m of wetMats) { m.roughness = 1 - 0.6 * R; m.envMapIntensity = 1 + 1.2 * R; }
   // re-capture reflections every so often as the light changes
   const dh = Math.abs(((h - atmo.bakeHour + 36) % 24) - 12);
-  if (12 - dh > 1.5) { atmo.bakeHour = h; bakeEnv(); }
+  if (dh > 1.5) { atmo.bakeHour = h; bakeEnv(); }
   // rain
   rain.ls.visible = R > 0.02;
   if (rain.ls.visible) {
