@@ -83,7 +83,7 @@ export class Regent extends Robot {
     this.eyeIntensity = 8;
     this.laserCore = new THREE.Color(5, 12, 6);
     this.laserGlow = new THREE.Color(0.5, 4.5, 1.2);
-    const cloth = new THREE.MeshStandardMaterial({ color: 0x1d5a2e, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide });
+    const cloth = new THREE.MeshStandardMaterial({ color: 0x0f3a1b, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide });
     const RM = {
       silver: pbr(brushedMetalTex(81, '#8a9097', 0.32), { metalness: 0.95, envMapIntensity: 1.5, clearcoat: 0.25, clearcoatRoughness: 0.35 }, THREE.MeshPhysicalMaterial),
       steel: pbr(brushedMetalTex(82, '#4a5057', 0.38), { metalness: 0.92, envMapIntensity: 1.3 }),
