@@ -2,7 +2,7 @@
 // destruction gets serious, a train on a line through the countryside, and container ships at sea.
 // All of them can be wrecked: hit them hard and they become tumbling wrecks that crash and burn.
 import * as THREE from 'three';
-import { groundH, terrainH, SEA_LEVEL } from './world.js?v=1795966770';
+import { groundH, terrainH, SEA_LEVEL } from './world.js?v=1796049261';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _q = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -152,6 +152,24 @@ export class Life {
     this._wreck(H.g, H.p, v.clone().multiplyScalar(0.6), new THREE.Vector3((Math.random() - 0.5) * 3, 6 + Math.random() * 4, (Math.random() - 0.5) * 3), { score: 2500, label: 'GUNSHIP DOWN' });
     this.g.fx.wave(H.p, 8, 0.35, new THREE.Color(3, 2, 1)); this.g.sfx.boom(1.2); this.heat += 150;
   }
+  // Regent's Dominion: every vehicle in range fights for you for a while
+  dominate(c, r, t = 15) {
+    let n = 0;
+    for (const T of this.tanks) if (!T.dead && !T.held && T.p.distanceTo(c) < r) { T.ally = t; n++; }
+    for (const H of this.gunships) if (!H.dead && H.p.distanceTo(c) < r) { H.ally = t; n++; }
+    for (const P of this.police) if (!P.wrecked && P.p.distanceTo(c) < r) { P.ally = t; P.burst = 0; n++; }
+    return n;
+  }
+  // what an allied vehicle should shoot at: the nearest hostile vehicle, or whatever the game offers
+  _allyTarget(from) {
+    let best = null, bd = 150;
+    for (const T of this.tanks) if (!T.dead && !T.held && !(T.ally > 0)) { const d = T.p.distanceTo(from); if (d < bd) { bd = d; best = _v.copy(T.p).setY(1.4).clone(); } }
+    for (const H of this.gunships) if (!H.dead && !(H.ally > 0)) { const d = H.p.distanceTo(from); if (d < bd) { bd = d; best = H.p.clone(); } }
+    for (const P of this.police) if (!P.wrecked && !(P.ally > 0)) { const d = P.p.distanceTo(from); if (d < bd) { bd = d; best = _v.copy(P.p).setY(1).clone(); } }
+    return best || this.g.allyTarget?.(from) || null;
+  }
+  _mark(o, p, dt) { if (o.ally > 0) { o.ally -= dt; if (Math.random() < dt * 8) this.g.fx.sparks.emit(p, _a.set(0, 2, 0), new THREE.Color(0.6, 4, 1.3), 0.4, 0, 0.08); } }
+
   // grab a tank (E) and throw it
   grabNear(p) {
     for (const T of this.tanks) if (!T.dead && !T.held && _v.copy(T.p).setY(T.p.y + 1.2).distanceTo(p) < 4.2) { T.held = true; return T; }
@@ -164,10 +182,10 @@ export class Life {
     this.heat += 100;
   }
 
-  _fire(kind, from, dir, speed, owner) {
+  _fire(kind, from, dir, speed, owner, ally = false) {
     const mesh = new THREE.Mesh(kind === 'bullet' ? shotGeo : rocketGeo, kind === 'bullet' ? shotMat : rocketMat);
     mesh.position.copy(from); mesh.lookAt(_a.copy(from).add(dir)); this.g.scene.add(mesh);
-    this.shots.push({ kind, p: from.clone(), v: dir.clone().multiplyScalar(speed), t: 0, mesh, owner });
+    this.shots.push({ kind, p: from.clone(), v: dir.clone().multiplyScalar(speed), t: 0, mesh, owner, ally });
     this.g.fx.sparks.emit(from, _a.copy(dir).multiplyScalar(8), new THREE.Color(5, 3, 1), kind === 'bullet' ? 0.1 : 0.3, 0.6, 0.03);
     if (kind === 'bullet') this.g.sfx.gunshot?.(); else this.g.sfx.whoosh?.();
   }
@@ -186,6 +204,19 @@ export class Life {
       const cx = p0.x + seg.x * u - chest.x, cy = p0.y + seg.y * u - chest.y, cz = p0.z + seg.z * u - chest.z;
       const dP = Math.sqrt(cx * cx + cy * cy + cz * cz);
       const hitWorld = S.p.y < 0.1 || (inTown(S.p.x, S.p.z) && g.vox.solidAt(S.p.x, S.p.y, S.p.z));
+      // a ward throws it straight back
+      if (!S.ally && g.wardOn?.() && dP < 3.2) { S.v.negate().multiplyScalar(1.3); S.ally = true; S.p.copy(p0); g.fx.sparks.emit(S.p, _v.set(0, 2, 0), new THREE.Color(0.6, 4, 1.3), 0.3, 0.5, 0.05); g.sfx.clang?.(); continue; }
+      if (S.ally) {
+        const hitV = this._targets().find((T) => !(T.o.ally > 0) && T.p.distanceTo(S.p) < T.r);
+        const hitO = !hitV && this.g.allyHit?.(S.p);
+        if (hitV || hitO || hitWorld) {
+          S.dead = true;
+          if (S.kind === 'bullet') { if (hitV) this.damage(hitV.o, hitV.kind, 6, S.v); }
+          else { if (hitV) this.damage(hitV.o, hitV.kind, 80, S.v); g.fire.explode(S.p.clone().setY(Math.max(0.6, S.p.y))); }
+        }
+        if (S.t > 5) S.dead = true;
+        continue;
+      }
       if (S.kind === 'bullet') {
         if (dP < 0.9) { g.hurtPlayer(2.5); g.knockPlayer(S.v.clone().normalize(), 2); S.dead = true; }
         else if (hitWorld) { g.fx.sparks.emit(S.p, _v.set(0, 3, 0), new THREE.Color(4, 3, 1.5), 0.15, 0.4, 0.02); S.dead = true; }
@@ -215,6 +246,7 @@ export class Life {
     // police shoot from two stars
     if (this.wanted >= 2) for (const P of this.police) {
       if (P.wrecked || !P.parked) continue;
+      this._mark(P, _v.copy(P.p).setY(2.2), dt); if (P.ally > 0) continue;
       P.fireT = (P.fireT ?? 1 + Math.random()) - dt;
       if (P.fireT <= 0 && P.p.distanceTo(playerPos) < 75) {
         P.fireT = 1.6 + Math.random() * 1.2; P.burst = 3;
@@ -237,18 +269,21 @@ export class Life {
       } else if (!last) T.wi++;
       T.p.y = 0.05;
       T.g.position.copy(T.p); T.g.rotation.set(0, T.yaw, 0);
-      // turret and barrel track you
-      const c = g.playerChest(), tw = Math.atan2(c.x - T.p.x, c.z - T.p.z) - T.yaw;
+      // turret and barrel track you (or, once seized, the nearest enemy)
+      this._mark(T, _v.copy(T.p).setY(3.2), dt);
+      const allyT = T.ally > 0 ? this._allyTarget(T.p) : null;
+      if (T.ally > 0 && !allyT) { T.fireT = Math.max(T.fireT, 0.5); }
+      const c = allyT || g.playerChest(), tw = Math.atan2(c.x - T.p.x, c.z - T.p.z) - T.yaw;
       T.turret.rotation.y += Math.atan2(Math.sin(tw - T.turret.rotation.y), Math.cos(tw - T.turret.rotation.y)) * Math.min(1, dt * 2);
       const hz = Math.hypot(c.x - T.p.x, c.z - T.p.z);
       T.barrel.rotation.x = -Math.min(0.9, Math.max(-0.1, Math.atan2(c.y - 2.5, hz) + hz * 0.004));
       T.fireT -= dt;
-      if (T.fireT <= 0 && dist < 140) {
-        T.fireT = 3.5 + Math.random() * 2;
+      if (T.fireT <= 0 && (allyT ? allyT.distanceTo(T.p) < 140 : !(T.ally > 0) && dist < 140)) {
+        T.fireT = allyT ? 2.2 : 3.5 + Math.random() * 2;
         const muzzle = new THREE.Vector3(0, 0, 4.4); T.barrel.localToWorld(muzzle);
-        const dir = this._aimAt(muzzle, 90, 0.03, playerVel);
+        const dir = allyT ? allyT.clone().sub(muzzle).normalize() : this._aimAt(muzzle, 90, 0.03, playerVel);
         { const tt = hz / 90; dir.y += 10 * tt * tt / Math.max(10, hz); }
-        this._fire('shell', muzzle, dir.normalize(), 90, T);
+        this._fire('shell', muzzle, dir.normalize(), 90, T, !!allyT);
         g.sfx.boom?.(0.6); g.fx.wave(muzzle, 3, 0.2, new THREE.Color(3, 2, 1));
         T.g.position.addScaledVector(_a.set(-Math.sin(T.yaw + T.turret.rotation.y), 0, -Math.cos(T.yaw + T.turret.rotation.y)), 0.3);
       }
@@ -263,6 +298,14 @@ export class Life {
       const face = Math.atan2(playerPos.x - H.p.x, playerPos.z - H.p.z);
       H.g.rotation.set(0, face, 0); H.g.rotateX(0.12 + Math.min(0.2, prev.distanceTo(H.p) * 0.5)); 
       H.rotor.rotation.y += dt * 40; H.tail.rotation.x += dt * 60;
+      this._mark(H, _v.copy(H.p).setY(H.p.y + 2), dt);
+      if (H.ally > 0) {
+        // seized: escort you and shoot at your enemies
+        const at = this._allyTarget(H.p);
+        H.fireT -= dt;
+        if (at) { H.g.rotation.set(0, Math.atan2(at.x - H.p.x, at.z - H.p.z), 0); if (H.fireT <= 0 && at.distanceTo(H.p) < 130) { H.fireT = 1.4; const from = new THREE.Vector3(2.3, -0.65, 1.5); H.g.localToWorld(from); this._fire('rocket', from, at.clone().sub(from).normalize(), 70, H, true); } }
+        continue;
+      }
       H.fireT -= dt;
       if (H.fireT <= 0 && H.p.distanceTo(playerPos) < 120) {
         H.fireT = 3 + Math.random() * 2; H.salvo = 2;

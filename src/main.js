@@ -7,37 +7,37 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { VoxelWorld, VS } from './voxels.js?v=1795966770';
-import { DebrisSystem } from './debris.js?v=1795966770';
-import { Dummy, VARIANTS } from './dummy.js?v=1795966770';
-import { Robot } from './robot.js?v=1795966770';
-import { Spectre } from './spectre.js?v=1795966770';
-import { Volt, Titan, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1795966770';
-import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1795966770';
-import { Relays } from './relays.js?v=1795966770';
-import { Overmind } from './mind.js?v=1795966770';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1795966770';
-import { ConstructionSite } from './site.js?v=1795966770';
-import { Underground } from './under.js?v=1795966770';
-import { VoxelTrain } from './train.js?v=1795966770';
-import { Life } from './life.js?v=1795966770';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1795966770';
-import { newStats, rollUpgrades } from './upgrades.js?v=1795966770';
+import { VoxelWorld, VS } from './voxels.js?v=1796049261';
+import { DebrisSystem } from './debris.js?v=1796049261';
+import { Dummy, VARIANTS } from './dummy.js?v=1796049261';
+import { Robot } from './robot.js?v=1796049261';
+import { Spectre } from './spectre.js?v=1796049261';
+import { Volt, Titan, Regent, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796049261';
+import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1796049261';
+import { Relays } from './relays.js?v=1796049261';
+import { Overmind } from './mind.js?v=1796049261';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796049261';
+import { ConstructionSite } from './site.js?v=1796049261';
+import { Underground } from './under.js?v=1796049261';
+import { VoxelTrain } from './train.js?v=1796049261';
+import { Life } from './life.js?v=1796049261';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796049261';
+import { newStats, rollUpgrades } from './upgrades.js?v=1796049261';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1795966770';
-import { Effects } from './effects.js?v=1795966770';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1795966770';
-import { CarSystem } from './cars.js?v=1795966770';
-import { Powers } from './powers.js?v=1795966770';
-import { PropSystem } from './props.js?v=1795966770';
-import { Birds } from './birds.js?v=1795966770';
-import { FireSystem } from './fire.js?v=1795966770';
-import { Sfx } from './audio.js?v=1795966770';
-import { Collapses } from './collapse.js?v=1795966770';
+import { addOutline } from './outline.js?v=1796049261';
+import { Effects } from './effects.js?v=1796049261';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796049261';
+import { CarSystem } from './cars.js?v=1796049261';
+import { Powers } from './powers.js?v=1796049261';
+import { PropSystem } from './props.js?v=1796049261';
+import { Birds } from './birds.js?v=1796049261';
+import { FireSystem } from './fire.js?v=1796049261';
+import { Sfx } from './audio.js?v=1796049261';
+import { Collapses } from './collapse.js?v=1796049261';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -141,7 +141,7 @@ const debris = new DebrisSystem(scene, vox, matDefs, 4500);
 const fx = new Effects(scene);
 const sfx = new Sfx();
 // heroes are built the first time they're picked (each carries its own set of armour textures)
-const CHAR_TYPES = [Robot, Spectre, Volt, Titan];
+const CHAR_TYPES = [Robot, Spectre, Volt, Titan, Regent];
 const chars = [];
 let onNewChar = null;
 function getChar(i) {
@@ -576,7 +576,42 @@ heroP = new HeroPowers({
   hand: (side) => robot.handWorld(side, new THREE.Vector3()),
   teleport: (p) => { player.pos.copy(p); player.stun = 0; },
   shake: (k) => { shake = Math.min(1, shake + k); }, hitstop: (t) => { hitstop = Math.max(hitstop, t); },
+  banner: (a, b, t) => banner(a, b, t),
+  // Regent: who the hex bolts go after (nearest first), what a hex does when it lands, Dominion, the ward
+  targets: () => {
+    const c = chestPos(new THREE.Vector3()), list = [];
+    for (const d of dummies) if (d.active && !d.ko) list.push({ pos: () => (d.active && !d.ko ? d.chest(new THREE.Vector3()) : null) });
+    for (const b of liveBosses()) list.push({ hit: (p) => b.active && !b.dead && b._distTo(p) < (b.radius || 1) + 0.7, pos: () => (b.active && !b.dead ? b.pos.clone().add(new THREE.Vector3(0, b.chestY ?? (b.S || 1) * 1.2, 0)) : null) });
+    for (const T of life._targets()) if (!(T.o.ally > 0)) { const o = T.o, y = T.kind === 'gunship' ? 0 : 1.2; list.push({ pos: () => (o.dead || o.wrecked ? null : o.p.clone().add(new THREE.Vector3(0, y, 0))) }); }
+    for (const d of hounds.dogs || []) if (!d.dead) list.push({ pos: () => (d.dead ? null : d.p.clone().add(new THREE.Vector3(0, 0.8, 0))) });
+    for (const b of swarm.bots || []) if (!b.dead) list.push({ pos: () => (b.dead ? null : b.p.clone()) });
+    const dist = (t) => { const p = t.pos(); return p ? p.distanceTo(c) : 1e9; };
+    return list.filter((t) => dist(t) < 140).sort((a, b) => dist(a) - dist(b));
+  },
+  hexHit: (p, dir) => {
+    smash(p, 1.5, { vel: dir.clone().multiplyScalar(20), inherit: 0.8, outward: 7, up: 3, max: 300 });
+    blastAll(p, 5, 26, dir, 0.6);
+    for (const d of dummies) if (d.active) { const dc = d.chest(new THREE.Vector3()); if (dc.distanceTo(p) < 2.6) { dummyA.ctx.src = 'laser'; d.hit(dc, 2.5, dir.clone().multiplyScalar(28).add(new THREE.Vector3(0, 8, 0)), 0.9); dummyA.ctx.src = null; } }
+    for (const b of liveBosses()) if (b._distTo(p) < b.radius + 1.5) b.damage(55, p);
+    life.hitAt(p, 2, 50, dir);
+  },
+  dominate: (c, r) => {
+    const n = life.dominate(c, r, 16);
+    for (const b of liveBosses()) { const d = b._distTo(c); if (d > r) continue; b.damage(70, c); if (b.knockdown && b.canTumble && b.state === 'fly') b.knockdown(b.pos.clone().sub(c).setY(0).normalize().multiplyScalar(30).add(new THREE.Vector3(0, 14, 0)), 60); }
+    for (const d of dummies) if (d.active) { const dc = d.chest(new THREE.Vector3()), dd = dc.distanceTo(c); if (dd < r * 0.6) d.hit(dc, 2, dc.clone().sub(c).setY(0).normalize().multiplyScalar(30 * (1 - dd / r)).add(new THREE.Vector3(0, 12, 0)), 1); }
+    swarm.blast(c, r * 0.7, 60); hounds.blast(c, r * 0.6, 40);
+    birds.scare(c, r * 2);
+    banner('DOMINION', n ? `${n} machine${n > 1 ? 's' : ''} now serve you` : 'every machine nearby kneels', 1.8);
+    if (mind?.met) mind.say(['You reach into MY machines? Insolent.', 'My units... are not yours to command.', 'That is my signal you are drowning out.'][Math.floor(Math.random() * 3)], 1);
+  },
+  wardPush: (c, r) => {
+    for (const d of dummies) if (d.active) { const dc = d.chest(new THREE.Vector3()); if (dc.distanceTo(c) < r) d.push?.(dc.clone().sub(c).setY(0.2).normalize().multiplyScalar(6)); }
+    for (const b of liveBosses()) if (b._distTo(c) < r && b.vel) b.vel.addScaledVector(b.pos.clone().sub(c).normalize(), 2);
+  },
 });
+life.g.wardOn = () => heroP.wardOn;
+life.g.allyTarget = (from) => { let best = null, bd = 140; for (const b of liveBosses()) { const d = b._distTo(from); if (d < bd) { bd = d; best = b.pos.clone().add(new THREE.Vector3(0, (b.S || 1), 0)); } } for (const d of dummies) if (d.active && !d.ko) { const dc = d.chest(new THREE.Vector3()), dd = dc.distanceTo(from); if (dd < bd) { bd = dd; best = dc; } } return best; };
+life.g.allyHit = (p) => { for (const b of liveBosses()) if (b._distTo(p) < b.radius + 0.5) { b.damage(25, p); return true; } for (const d of dummies) if (d.active && d.chest(new THREE.Vector3()).distanceTo(p) < 1.6) return true; return false; };
 // the powers panel lists the current hero's kit
 const POW_STATE = {
   HOLE: () => (powers.hole ? 'active' : 'ready'), LIFT: () => (powers.tk ? 'holding' : 'hold'), ZAP: () => (powers.zap ? 'zapping' : 'hold'),
@@ -586,6 +621,9 @@ const POW_STATE = {
   OVERDRIVE: () => (heroP.overdrive > 0 ? 'ON' : 'off'), STORM: () => (heroP.storms.length ? 'striking' : 'ready'),
   BOULDER: () => (heroP.boulders.length ? 'thrown' : 'ready'), 'GROUND POUND': () => (heroP.pound ? heroP.pound.phase : 'ready'),
   RAGE: () => (heroP.rage > 0 ? 'RAGING' : 'off'),
+  'HEX BOLTS': () => (heroP.hexes.length ? heroP.hexes.length + ' seeking' : heroP.hexCool > 0 ? '…' : 'ready'),
+  WARD: () => (heroP.ward > 0 ? 'UP ' + Math.ceil(heroP.ward) + 's' : heroP.wardCool > 0 ? Math.ceil(heroP.wardCool) + 's' : 'ready'),
+  DOMINION: () => (heroP.domCool > 0 ? Math.ceil(heroP.domCool) + 's' : 'ready'),
   REWIND: () => (RW.on ? 'rewinding' : `hold · ${Math.min(RW.keep, RW.snaps.length / 10).toFixed(0)}s`),
   NOVA: () => (ult.k >= 1 ? 'READY' : Math.round(ult.k * 100) + '%'), SHIELD: () => (shield.on ? 'UP' : Math.round(shield.e * 100) + '%'), DRONES: () => (drones.length ? Math.ceil(drones[0].t) + 's' : 'ready'), 'STOP TIME': () => (tf.on ? 'stopped' : 'ready'),
 };
@@ -659,6 +697,7 @@ setFights(dummy.fights);
 // knock the player back with a jolt
 // knock the player around (any source); dummy hits also count on the scoreboard
 function knockPlayer(dir, power, kind = 'blast') {
+  if (heroP?.wardOn) return;
   if (shield.on && shield.e > 0) { shield.flash = 1; shield.e = Math.max(0, shield.e - power * 0.002); player.vel.addScaledVector(dir.clone().normalize(), power * 0.1); return; }
   const d = dir.clone().setY(0).normalize();
   // real knockback: big launch plus a short loss of control so it carries (hard hits smash you through walls)
@@ -726,6 +765,7 @@ dummy.onDamage = (d) => {
 };
 function hurtPlayer(d) {
   if (game.invuln > 0) return;
+  if (heroP?.wardOn) { heroP.ward = Math.max(0, heroP.ward - d * 0.01); fx.sparks.emit(chestPos(tmp3), rndVec(tmp2, 6), new THREE.Color(0.6, 4, 1.3), 0.3, 0.5, 0.05); return; }
   d *= kit().armor * heroP.armorMul * up.armor * DIFF[settings.diff].taken;
   if (shield.on && shield.e > 0) { shield.e = Math.max(0, shield.e - d * 0.004); shield.flash = 1; sfx.clang(); return; }
   ult.k = Math.min(1, ult.k + d * 0.003 * up.ult);
@@ -988,7 +1028,7 @@ addEventListener('keydown', (e) => {
   {
     const kid = kit().id;
     const P = { KeyZ: 'hole', KeyN: 'clap', KeyM: 'meteor', KeyB: 'lift', KeyP: 'gravity', KeyU: 'decoy', Digit4: 'nova', Digit6: 'drones', KeyI: 'gravity slam',
-      Digit1: kid === 'titan' ? 'boulder' : kid === 'volt' ? 'overdrive' : 'missiles', Digit2: kid === 'titan' ? 'pound' : kid === 'volt' ? 'storm' : 'quake', Digit3: kid === 'titan' ? 'rage' : 'dash' }[e.code];
+      Digit1: kid === 'titan' ? 'boulder' : kid === 'volt' ? 'overdrive' : kid === 'regent' ? 'hex' : 'missiles', Digit2: kid === 'titan' ? 'pound' : kid === 'volt' ? 'storm' : kid === 'regent' ? 'ward' : 'quake', Digit3: kid === 'titan' ? 'rage' : kid === 'regent' ? 'dominion' : 'dash' }[e.code];
     if (P && !spawnMenu.open && !picker.open) { lastPower = { name: P, t: time }; if (enemies.length) mind.power(P); }
   }
   if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S', KeyN: 'N', KeyC: 'C', KeyB: 'B', KeyD: 'D' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
@@ -1000,6 +1040,7 @@ addEventListener('keydown', (e) => {
   const gated = ['KeyZ', 'KeyN', 'KeyM', 'KeyP', 'KeyU', 'KeyB', 'KeyX'];
   if (kit().allowed && gated.includes(e.code) && !kit().allowed.has(e.code)) { banner(robot.name.toUpperCase(), 'that power is not in this hero\'s kit · V to switch', 1.2); return; }
   if (kit().id === 'volt' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.toggleOverdrive(), Digit2: () => heroP.storm(), Digit3: () => heroP.boltDash() })[e.code](); return; }
+  if (kit().id === 'regent' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.hexBolts(), Digit2: () => heroP.toggleWard(), Digit3: () => heroP.dominion() })[e.code](); return; }
   if (kit().id === 'titan' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.boulder(), Digit2: () => heroP.groundPound(), Digit3: () => heroP.toggleRage() })[e.code](); return; }
   switch (e.code) {
     case 'KeyF': toggleFlight(); break;
