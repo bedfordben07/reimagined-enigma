@@ -1,6 +1,6 @@
 // Particles, shockwaves, laser beams and scorch marks.
 import * as THREE from 'three';
-import { radialTex, scorchTex } from './textures.js?v=1796049261';
+import { radialTex, scorchTex } from './textures.js?v=1796050285';
 
 const _v = new THREE.Vector3();
 const _y = new THREE.Vector3(0, 1, 0);
