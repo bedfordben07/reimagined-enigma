@@ -728,7 +728,38 @@ export function buildScenery(scene, renderer) {
 
   // trees (park in SE block + street trees)
   const trunkMat = T.pbr(T.concreteTex(9, '#5a4632', false), { roughness: 1 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, vertexColors: true });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, vertexColors: true });
+  // foliage shading: clumps of leaves (a cellular pattern in object space), light glowing through the edges
+  // facing the sun, and a gentle sway in the wind that differs per tree
+  const leafTime = { value: 0 };
+  leafMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = leafTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vLeafP; varying vec3 vLeafN;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vLeafP = position * 3.2;
+        #ifdef USE_INSTANCING
+          vec3 tp = instanceMatrix[3].xyz;
+        #else
+          vec3 tp = vec3(0.0);
+        #endif
+        float ph = tp.x * 0.37 + tp.z * 0.23;
+        float sway = sin(uTime * 1.3 + ph) * 0.06 + sin(uTime * 2.9 + ph * 1.7) * 0.025;
+        transformed.x += sway * (position.y + 1.0);
+        transformed.z += sway * 0.6 * (position.y + 1.0);`)
+      .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n vLeafN = normalize(normal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vLeafP; varying vec3 vLeafN;
+        vec3 lh3(vec3 p){ p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
+        float cells(vec3 p){ vec3 i = floor(p), f = fract(p); float d = 1.0; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 o = vec3(float(x), float(y), float(z)); vec3 r = o + lh3(i + o) - f; d = min(d, dot(r, r)); } return sqrt(d); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float cl = cells(vLeafP), cl2 = cells(vLeafP * 2.7 + 3.1);
+        diffuseColor.rgb *= 0.72 + 0.42 * smoothstep(0.75, 0.1, cl) - 0.18 * smoothstep(0.35, 0.8, cl2);
+        diffuseColor.rgb *= vec3(0.96 + 0.08 * lh3(floor(vLeafP * 0.5)).x, 1.0, 0.94);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        // sun through the leaves at the canopy's rim
+        float rim = pow(1.0 - abs(dot(normalize(vNormal), vec3(0.0, 0.0, 1.0))), 2.0);
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.55, 0.7, 0.2) * rim * 0.35;`);
+  };
   const trunkGeo = new THREE.CylinderGeometry(0.14, 0.24, 3.2, 8); trunkGeo.translate(0, 1.6, 0);
   let leafGeo = new THREE.IcosahedronGeometry(1, 4);
   leafGeo.deleteAttribute('normal'); leafGeo.deleteAttribute('uv');
@@ -756,18 +787,21 @@ export function buildScenery(scene, renderer) {
   for (const s of [-74, -59, -30, -15, 15, 30, 59, 74]) treeSpots.push([s + 2.5, 50.8], [s - 2.5, -50.8]);
   for (const s of [-118, -103, -74, -59, -30, -15, 15, 30, 59, 74, 103, 118]) treeSpots.push([s + 2.5, 94.8], [s - 2.5, -94.8], [94.8, s - 2.5], [-94.8, s + 2.5]);
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeSpots.length);
-  const leaves = new THREE.InstancedMesh(leafGeo, leafMat, treeSpots.length * 3);
+  const leaves = new THREE.InstancedMesh(leafGeo, leafMat, treeSpots.length * 6);
   let li = 0; const c = new THREE.Color();
   treeSpots.forEach(([x, z], i) => {
     if (i < 22 && x < 22 && z > -23) { x += 14; } // keep clear of the corner shop
     const s = 0.8 + r() * 0.5;
     m4.compose(new THREE.Vector3(x, 0.1, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6), new THREE.Vector3(s, s, s));
     trunks.setMatrixAt(i, m4);
-    for (let k = 0; k < 3; k++) {
-      const ls = s * (1.3 + r() * 0.8);
-      m4.compose(new THREE.Vector3(x + (r() - 0.5) * 1.6 * s, (3.6 + r() * 1.6) * s, z + (r() - 0.5) * 1.6 * s), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 3, r() * 3, 0)), new THREE.Vector3(ls, ls * 0.85, ls));
+    // a crown of six clumps: a big core and smaller ones around and on top
+    const hue = 0.2 + r() * 0.08;
+    for (let k = 0; k < 6; k++) {
+      const core = k === 0, a = k * 1.25 + r(), rr = core ? 0 : (0.9 + r() * 0.6) * s;
+      const ls = s * (core ? 1.55 + r() * 0.4 : 0.85 + r() * 0.5);
+      m4.compose(new THREE.Vector3(x + Math.cos(a) * rr, (core ? 4.3 : 3.7 + r() * 2.2) * s, z + Math.sin(a) * rr), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 3, r() * 3, 0)), new THREE.Vector3(ls, ls * 0.85, ls));
       leaves.setMatrixAt(li, m4);
-      c.setHSL(0.22 + r() * 0.06, 0.45 + r() * 0.15, 0.22 + r() * 0.08); leaves.setColorAt(li, c);
+      c.setHSL(hue + (r() - 0.5) * 0.03, 0.45 + r() * 0.15, 0.2 + r() * 0.08 + (k > 3 ? 0.03 : 0)); leaves.setColorAt(li, c);
       li++;
     }
   });
@@ -785,5 +819,5 @@ export function buildScenery(scene, renderer) {
   }
 
   scene.add(group);
-  return { group, lampLights, traffic, wetMats, lampMats: { bulb: bulbMat, pool: poolMat } };
+  return { group, lampLights, traffic, wetMats, leafTime, lampMats: { bulb: bulbMat, pool: poolMat } };
 }

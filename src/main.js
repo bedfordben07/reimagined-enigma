@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
 import { VoxelWorld, VS } from './voxels.js?v=1796163982';
 import { DebrisSystem } from './debris.js?v=1796163982';
 import { Dummy, VARIANTS } from './dummy.js?v=1796163982';
@@ -49,7 +50,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.AgXToneMapping; // filmic: rich highlights that roll off instead of clipping
 renderer.toneMappingExposure = 1.15;
 $('app').appendChild(renderer.domElement);
 
@@ -63,7 +64,7 @@ const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.deg
 function makeSky() {
   const s = new Sky();
   const u = s.material.uniforms;
-  u.turbidity.value = 4.5; u.rayleigh.value = 1.6; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.82;
+  u.turbidity.value = 3.6; u.rayleigh.value = 1.9; u.mieCoefficient.value = 0.0045; u.mieDirectionalG.value = 0.86;
   u.sunPosition.value.copy(sunDir);
   // scale the sky's radiance down so only the sun disc reaches bloom range
   s.material.fragmentShader = s.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * 0.42, 1.0 );');
@@ -135,7 +136,7 @@ for (let i = 0; i < 6; i++) {
 const matDefs = makeVoxelMaterials();
 const vox = new VoxelWorld(scene, matDefs);
 buildVoxelTown(vox);
-const { lampLights, traffic, wetMats, lampMats } = buildScenery(scene, renderer);
+const { lampLights, traffic, wetMats, lampMats, leafTime } = buildScenery(scene, renderer);
 const world = buildWorld(scene);
 const MACH = 343;
 const debris = new DebrisSystem(scene, vox, matDefs, 4500);
@@ -1965,10 +1966,10 @@ function superLanding(vy) {
 
 // ---------------------------------------------------------------- post-processing + quality
 const QUALITY = [
-  { name: 'Low', pr: 0.75, shadow: 2048, ao: false, smaa: true },
-  { name: 'Medium', pr: 1, shadow: 2048, ao: true, smaa: true },
-  { name: 'High', pr: 1.25, shadow: 4096, ao: true, smaa: true },
-  { name: 'Ultra', pr: 2, shadow: 4096, ao: true, smaa: true },
+  { name: 'Low', pr: 0.75, shadow: 2048, ao: false, smaa: true, shafts: false, sharpen: 0, flare: false, aoSamples: 8 },
+  { name: 'Medium', pr: 1, shadow: 2048, ao: true, smaa: true, shafts: true, sharpen: 0.15, flare: true, aoSamples: 12 },
+  { name: 'High', pr: 1.25, shadow: 4096, ao: true, smaa: true, shafts: true, sharpen: 0.25, flare: true, aoSamples: 16 },
+  { name: 'Ultra', pr: 2, shadow: 4096, ao: true, smaa: true, shafts: true, sharpen: 0.3, flare: true, aoSamples: 24 },
 ];
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
@@ -1978,19 +1979,57 @@ gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings
 gtao.blendIntensity = 0.9;
 {
   const ov = gtao.overrideVisibility.bind(gtao);
-  gtao.overrideVisibility = () => { ov(); fx.fx.visible = false; fx.scorch.visible = false; sky.visible = false; clouds.visible = false; };
+  gtao.overrideVisibility = () => { ov(); fx.fx.visible = false; fx.scorch.visible = false; sky.visible = false; clouds.visible = false; if (typeof flare !== 'undefined') flare.visible = false; };
 }
 composer.addPass(gtao);
 // threshold above 1: only HDR emissives (eyes, lasers, sparks, bulbs) bloom, never lit surfaces
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.4, 1.1);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.55, 1.0);
 composer.addPass(bloom);
+// sun shafts: light from the sun's disc smeared toward the camera, broken up by whatever stands in front of it
+const shafts = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.5) }, uK: { value: 0 }, uCol: { value: new THREE.Color(1.0, 0.86, 0.66) }, uAspect: { value: 1.7 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uSun; uniform float uK; uniform vec3 uCol; uniform float uAspect; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
+    void main(){
+      vec4 base = texture2D(tDiffuse, vUv);
+      if (uK <= 0.001) { gl_FragColor = base; return; }
+      vec2 delta = (uSun - vUv) / 32.0;
+      vec2 uv = vUv + delta * h(vUv * 731.0);       // jitter hides the banding
+      float acc = 0.0, w = 1.0;
+      for (int i = 0; i < 32; i++) {
+        uv += delta;
+        vec3 c = texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb;
+        float l = max(max(c.r, c.g), c.b);
+        acc += smoothstep(1.1, 3.0, l) * w;      // only the sun's disc and its glare are bright enough to count
+        w *= 0.955;
+      }
+      float r = length((vUv - uSun) * vec2(uAspect, 1.0));
+      float shaft = acc / 32.0 * uK * (1.0 / (1.0 + r * 2.5));
+      gl_FragColor = vec4(base.rgb + uCol * shaft * 2.2, base.a);
+    }`,
+});
+composer.addPass(shafts);
 const smaa = new SMAAPass(innerWidth, innerHeight);
 composer.addPass(smaa);
 composer.addPass(new OutputPass());
 const finish = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.28 }, uTime: { value: 0 }, uAb: { value: 0 }, uFreeze: { value: 0 }, uRipple: { value: -1 }, uAspect: { value: 1.7 }, uHole: { value: new THREE.Vector4(0, 0, 0, 0) } },
+  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.28 }, uTime: { value: 0 }, uAb: { value: 0 }, uFreeze: { value: 0 }, uRipple: { value: -1 }, uAspect: { value: 1.7 }, uHole: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uSharp: { value: 0.25 }, uTexel: { value: new THREE.Vector2(1 / 1920, 1 / 1080) }, uBlur: { value: 0 }, uGrade: { value: 1 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig; uniform float uTime; uniform float uAb; uniform float uFreeze; uniform float uRipple; uniform float uAspect; uniform vec4 uHole; varying vec2 vUv;
+    uniform float uSharp; uniform vec2 uTexel; uniform float uBlur; uniform float uGrade;
+    // colour grade: a gentle S-curve, a touch more saturation, cool shadows and warm highlights
+    vec3 grade(vec3 c) {
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, 1.0 + 0.16 * uGrade);
+      vec3 sc = c * c * (3.0 - 2.0 * c);
+      c = mix(c, sc, 0.22 * uGrade);
+      float lift = smoothstep(0.55, 0.0, l), gain = smoothstep(0.45, 1.0, l);
+      c *= mix(vec3(1.0), vec3(0.95, 0.99, 1.05), lift * uGrade);
+      c *= mix(vec3(1.0), vec3(1.045, 1.0, 0.94), gain * uGrade);
+      return clamp(c, 0.0, 1.0);
+    }
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
     void main(){
       vec2 d=vUv-.5; float r=dot(d,d);
@@ -2012,6 +2051,22 @@ const finish = new ShaderPass({
       float ab = uAb + uFreeze * 0.006;
       vec3 c;
       c.r=texture2D(tDiffuse, uv - d*ab*r*4.0).r; c.g=texture2D(tDiffuse, uv).g; c.b=texture2D(tDiffuse, uv + d*ab*r*4.0).b;
+      // contrast-adaptive sharpening: crisper edges without halos
+      if (uSharp > 0.0) {
+        vec3 n = texture2D(tDiffuse, uv + vec2(0.0, uTexel.y)).rgb, s = texture2D(tDiffuse, uv - vec2(0.0, uTexel.y)).rgb;
+        vec3 e = texture2D(tDiffuse, uv + vec2(uTexel.x, 0.0)).rgb, w = texture2D(tDiffuse, uv - vec2(uTexel.x, 0.0)).rgb;
+        vec3 mn = min(c, min(min(n, s), min(e, w))), mx = max(c, max(max(n, s), max(e, w)));
+        vec3 amp = clamp(min(mn, 1.0 - mx) / max(mx, 1e-3), 0.0, 1.0);
+        vec3 k = -sqrt(amp) * uSharp * 0.2;
+        c = clamp((c + (n + s + e + w) * k) / (1.0 + 4.0 * k), 0.0, 1.0);
+      }
+      // speed: a radial blur that streaks the edges of the screen at high speed
+      if (uBlur > 0.001) {
+        vec3 acc = c; float tot = 1.0;
+        for (int i = 1; i <= 8; i++) { float f = float(i) / 8.0; vec2 o = d * f * uBlur * 0.08 * smoothstep(0.02, 0.25, r); acc += texture2D(tDiffuse, uv - o).rgb; tot += 1.0; }
+        c = acc / tot;
+      }
+      c = grade(c);
       // frozen time: drain the colour, push it cold, frost the edges, add a faint shimmer
       if (uFreeze > 0.001) {
         float lum = dot(c, vec3(0.299, 0.587, 0.114));
@@ -2028,8 +2083,42 @@ const finish = new ShaderPass({
     }`,
 });
 composer.addPass(finish);
-addEventListener('resize', () => { finish.uniforms.uAspect.value = innerWidth / innerHeight; });
-finish.uniforms.uAspect.value = innerWidth / innerHeight;
+const setTexel = () => { const pr = renderer.getPixelRatio(); finish.uniforms.uTexel.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); finish.uniforms.uAspect.value = shafts.uniforms.uAspect.value = innerWidth / innerHeight; };
+addEventListener('resize', setTexel); setTexel();
+// a lens flare off the sun (hidden whenever something blocks the sun)
+const flare = (() => {
+  const tex = (draw, n = 128) => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); draw(x, n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const glow = tex((x, n) => { const g = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); g.addColorStop(0, 'rgba(255,250,235,1)'); g.addColorStop(0.12, 'rgba(255,230,190,0.7)'); g.addColorStop(0.4, 'rgba(255,190,120,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, n, n);
+    x.globalCompositeOperation = 'lighter'; x.strokeStyle = 'rgba(255,240,210,0.35)'; for (let i = 0; i < 6; i++) { x.save(); x.translate(n / 2, n / 2); x.rotate(i * Math.PI / 3 + 0.3); x.lineWidth = 1.2; x.beginPath(); x.moveTo(-n / 2, 0); x.lineTo(n / 2, 0); x.stroke(); x.restore(); } }, 256);
+  const hex = tex((x, n) => { x.translate(n / 2, n / 2); x.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * n * 0.45, Math.sin(a) * n * 0.45); } x.closePath(); const g = x.createRadialGradient(0, 0, 0, 0, 0, n * 0.45); g.addColorStop(0, 'rgba(255,255,255,0.05)'); g.addColorStop(0.85, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0.05)'); x.fillStyle = g; x.fill(); });
+  const ring = tex((x, n) => { const g = x.createRadialGradient(n / 2, n / 2, n * 0.36, n / 2, n / 2, n / 2); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.6, 'rgba(255,255,255,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, n, n); });
+  const lf = new Lensflare();
+  lf.addElement(new LensflareElement(glow, 420, 0, new THREE.Color(1.0, 0.95, 0.85)));
+  lf.addElement(new LensflareElement(hex, 60, 0.35, new THREE.Color(0.45, 0.8, 0.55)));
+  lf.addElement(new LensflareElement(hex, 90, 0.55, new THREE.Color(0.5, 0.6, 1.0)));
+  lf.addElement(new LensflareElement(ring, 160, 0.75, new THREE.Color(1.0, 0.7, 0.45)));
+  lf.addElement(new LensflareElement(hex, 45, 0.9, new THREE.Color(0.9, 0.5, 0.9)));
+  lf.addElement(new LensflareElement(hex, 120, 1.15, new THREE.Color(0.55, 0.75, 1.0)));
+  lf.frustumCulled = false; scene.add(lf);
+  return lf;
+})();
+// where the sun is on screen, for the shafts and the flare
+const sunScr = new THREE.Vector3();
+function updateSunFx() {
+  const Q = QUALITY[quality];
+  const out = pocket?.inside || player.pos.y < -0.4;
+  flare.visible = Q.flare && !out && (atmo.rain ?? 0) < 0.4 && (atmo.fog ?? 0) < 0.4;
+  flare.position.copy(camera.position).addScaledVector(sunDir, 8000);
+  sunScr.copy(camera.position).addScaledVector(sunDir, 1000).project(camera);
+  const facing = camera.getWorldDirection(tmp).dot(sunDir);
+  const onScreen = sunScr.z < 1 && facing > 0;
+  const edge = Math.max(Math.abs(sunScr.x), Math.abs(sunScr.y));
+  const k = !Q.shafts || out || !onScreen ? 0 : (1 - smooth(0.9, 1.6, edge)) * (1 - (atmo.rain ?? 0) * 0.9) * (1 - (atmo.fog ?? 0) * 0.8);
+  shafts.enabled = k > 0.01; shafts.uniforms.uK.value = k * 0.9;
+  shafts.uniforms.uSun.value.set(sunScr.x * 0.5 + 0.5, sunScr.y * 0.5 + 0.5);
+  // the faster you go, the more the edges streak
+  finish.uniforms.uBlur.value = Math.min(1, Math.max(0, player.vel.length() - 60) / 260);
+}
 
 let quality = Math.min(3, Math.max(0, parseInt(params.get('q') ?? '2', 10)));
 let autoQuality = !params.has('q');
@@ -2044,6 +2133,8 @@ function setQuality(q, manual = false) {
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }
   gtao.enabled = Q.ao; smaa.enabled = Q.smaa;
+  gtao.updateGtaoMaterial({ samples: Q.aoSamples });
+  finish.uniforms.uSharp.value = Q.sharpen; setTexel?.();
   $('qual').textContent = Q.name;
 }
 setQuality(quality);
@@ -2123,7 +2214,7 @@ const rain = (() => {
 const sky_bolt = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(400 * 3), 3)), new THREE.LineBasicMaterial({ color: new THREE.Color(4, 4.5, 6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
 sky_bolt.frustumCulled = false; sky_bolt.visible = false; scene.add(sky_bolt);
 const C = (h) => new THREE.Color(h);
-const FOG = { day: C(0xb3b4b0), dusk: C(0xc9a088), night: C(0x0c1018), rain: C(0x7d858c) };
+const FOG = { day: C(0xb0bcc6), dusk: C(0xc9a088), night: C(0x0c1018), rain: C(0x7d858c) };
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const tc = new THREE.Color(), tc2 = new THREE.Color();
 
@@ -2203,7 +2294,7 @@ function updateAtmo(dt) {
   scene.fog.color.lerp(tc.set(0xc4c8ca), atmo.fog * 0.85);
   scene.fog.density = (0.0021 + 0.0045 * R + 0.0008 * (1 - dayK) + 0.028 * atmo.fog * (1 - Math.min(1, Math.max(0, camera.position.y - 30) / 80))) * (atmo.fog > 0.05 ? 1 : (camState.fogK ?? 1));
   world.towers.uNight.value = 1 - dayK; world.cloudMat.emissiveIntensity = 0.1 + 0.3 * dayK; world.cloudMat.color.setScalar(0.25 + 0.75 * dayK);
-  renderer.toneMappingExposure = 1.15 + 0.35 * (1 - dayK) + atmo.flash * 0.7;
+  renderer.toneMappingExposure = 1.55 + 0.35 * (1 - dayK) + atmo.flash * 0.7;
   stars.material.opacity = (1 - dayK) * (1 - R) * 0.9;
   stars.position.copy(camera.position);
   clouds.material.uniforms.uDay.value = 0.08 + 0.92 * dayK; clouds.material.uniforms.uCover.value = R; clouds.material.uniforms.uSun.value.copy(sunPos);
@@ -2538,6 +2629,7 @@ function tick(rdt) {
     sfx.set(player.vel.length(), player.laser, { day: atmo.dayK ?? 1, fire: Math.min(1, fk), combat: ck });
   }
   updateSunShadow();
+  updateSunFx(); leafTime.value = time;
   finish.uniforms.uTime.value = time % 100;
   clouds.position.copy(camera.position); clouds.material.uniforms.uTime.value = time;
   updateGame(rdt);
