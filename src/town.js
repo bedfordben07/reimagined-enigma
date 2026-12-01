@@ -1,7 +1,7 @@
 // Town layout: voxel buildings plus static scenery (roads, sidewalks, lamps, trees).
 import * as THREE from 'three';
-import { VS } from './voxels.js?v=1796163982';
-import * as T from './textures.js?v=1796163982';
+import { VS } from './voxels.js?v=1796167018';
+import * as T from './textures.js?v=1796167018';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const MAT = { BRICK: 1, BRICK_TAN: 2, PLASTER: 3, PLASTER_BLUE: 4, CONCRETE: 5, TRIM: 6, GLASS: 7, ROOF: 8, SLAB: 9, TILE: 10, TRIM_DARK: 11, GLASS_LIT: 12, AWN_RED: 13, AWN_GREEN: 14, AWN_BLUE: 15, SIGN_WARM: 16, SIGN_CYAN: 17, SIGN_PINK: 18, WOOD: 19, FABRIC: 20, PLANT: 21, SCREEN: 22 };
@@ -758,7 +758,7 @@ export function buildScenery(scene, renderer) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // sun through the leaves at the canopy's rim
         float rim = pow(1.0 - abs(dot(normalize(vNormal), vec3(0.0, 0.0, 1.0))), 2.0);
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.55, 0.7, 0.2) * rim * 0.35;`);
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.55, 0.7, 0.2) * rim * 0.22;`);
   };
   const trunkGeo = new THREE.CylinderGeometry(0.14, 0.24, 3.2, 8); trunkGeo.translate(0, 1.6, 0);
   let leafGeo = new THREE.IcosahedronGeometry(1, 4);
@@ -801,7 +801,7 @@ export function buildScenery(scene, renderer) {
       const ls = s * (core ? 1.55 + r() * 0.4 : 0.85 + r() * 0.5);
       m4.compose(new THREE.Vector3(x + Math.cos(a) * rr, (core ? 4.3 : 3.7 + r() * 2.2) * s, z + Math.sin(a) * rr), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 3, r() * 3, 0)), new THREE.Vector3(ls, ls * 0.85, ls));
       leaves.setMatrixAt(li, m4);
-      c.setHSL(hue + (r() - 0.5) * 0.03, 0.45 + r() * 0.15, 0.2 + r() * 0.08 + (k > 3 ? 0.03 : 0)); leaves.setColorAt(li, c);
+      c.setHSL(hue + (r() - 0.5) * 0.03, 0.5 + r() * 0.15, 0.14 + r() * 0.06 + (k > 3 ? 0.025 : 0)); leaves.setColorAt(li, c);
       li++;
     }
   });
