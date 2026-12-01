@@ -7,37 +7,38 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { VoxelWorld, VS } from './voxels.js?v=1796050285';
-import { DebrisSystem } from './debris.js?v=1796050285';
-import { Dummy, VARIANTS } from './dummy.js?v=1796050285';
-import { Robot } from './robot.js?v=1796050285';
-import { Spectre } from './spectre.js?v=1796050285';
-import { Volt, Titan, Regent, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796050285';
-import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1796050285';
-import { Relays } from './relays.js?v=1796050285';
-import { Overmind } from './mind.js?v=1796050285';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796050285';
-import { ConstructionSite } from './site.js?v=1796050285';
-import { Underground } from './under.js?v=1796050285';
-import { VoxelTrain } from './train.js?v=1796050285';
-import { Life } from './life.js?v=1796050285';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796050285';
-import { newStats, rollUpgrades } from './upgrades.js?v=1796050285';
+import { VoxelWorld, VS } from './voxels.js?v=1796163982';
+import { DebrisSystem } from './debris.js?v=1796163982';
+import { Dummy, VARIANTS } from './dummy.js?v=1796163982';
+import { Robot } from './robot.js?v=1796163982';
+import { Spectre } from './spectre.js?v=1796163982';
+import { Volt, Titan, Regent, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796163982';
+import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1796163982';
+import { Relays } from './relays.js?v=1796163982';
+import { Overmind } from './mind.js?v=1796163982';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796163982';
+import { ConstructionSite } from './site.js?v=1796163982';
+import { Underground } from './under.js?v=1796163982';
+import { VoxelTrain } from './train.js?v=1796163982';
+import { Life } from './life.js?v=1796163982';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796163982';
+import { newStats, rollUpgrades } from './upgrades.js?v=1796163982';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1796050285';
-import { Effects } from './effects.js?v=1796050285';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796050285';
-import { CarSystem } from './cars.js?v=1796050285';
-import { Powers } from './powers.js?v=1796050285';
-import { PropSystem } from './props.js?v=1796050285';
-import { Birds } from './birds.js?v=1796050285';
-import { FireSystem } from './fire.js?v=1796050285';
-import { Sfx } from './audio.js?v=1796050285';
-import { Collapses } from './collapse.js?v=1796050285';
+import { addOutline } from './outline.js?v=1796163982';
+import { Effects } from './effects.js?v=1796163982';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796163982';
+import { CarSystem } from './cars.js?v=1796163982';
+import { Powers } from './powers.js?v=1796163982';
+import { PropSystem } from './props.js?v=1796163982';
+import { Birds } from './birds.js?v=1796163982';
+import { FireSystem } from './fire.js?v=1796163982';
+import { Sfx } from './audio.js?v=1796163982';
+import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796163982';
+import { Collapses } from './collapse.js?v=1796163982';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -610,6 +611,23 @@ heroP = new HeroPowers({
   },
 });
 life.g.wardOn = () => heroP.wardOn;
+// Regent's pocket dimension
+const pocket = new Pocket({
+  scene, fx, sfx, get player() { return player; },
+  banner: (a, b, t) => banner(a, b, t), shake: (k) => { shake = Math.min(1, shake + k); }, flash: () => { atmo.flash = 1.6; hitstop = Math.max(hitstop, 0.08); },
+  score: (n, label) => { game.score += n; banner(label, `+${n.toLocaleString()}`, 1.2); },
+  onEnter: () => { if (player.holding) releaseThrow(); if (mind?.met) mind.say(['Where did you go? I cannot... see you.', 'Signal lost. Where are you?'][Math.floor(Math.random() * 2)], 1); },
+  onLeave: () => { if (mind?.met) mind.say(['There you are.', 'You came back. Unwise.'][Math.floor(Math.random() * 2)], 1); },
+  pullTargets: () => {
+    const out = [], entryOf = (r) => enemies.find((e) => e.ref === r);
+    for (const d of dummies) if (d.active && !d.ko && !d.variant?.invulnerable && !(player.holding && focusD === d)) out.push({ pos: d.chest(new THREE.Vector3()), label: 'dummy', pull: (dir, k) => d.push(dir.clone().multiplyScalar(k * 0.25).add(new THREE.Vector3(0, k * 0.08, 0))), banish: () => { const e = entryOf(d); if (e) despawn(e); else parkDummy(d); return true; } });
+    for (const b of liveBosses()) if (b instanceof FlyerFoe && b.canTumble && b.state !== 'held') out.push({ pos: b.pos.clone(), label: b.kind, pull: (dir, k, dd) => { b.pos.addScaledVector(dir, Math.min(dd, k * 0.12)); if (b.vel) b.vel.multiplyScalar(0.5); }, banish: () => { const e = entryOf(b); if (e) despawn(e); else { b.active = false; b.dead = true; scene.remove(b.robot.root); } return true; } });
+    for (const d of hounds.dogs) if (!d.dead) out.push({ pos: d.p.clone(), label: 'hound', pull: (dir, k) => d.v.addScaledVector(dir, k), banish: () => { hounds.damage(d, 9999); return true; } });
+    for (const b of swarm.bots) if (!b.dead) out.push({ pos: b.p.clone(), label: 'swarm', pull: (dir, k) => b.v.addScaledVector(dir, k), banish: () => { swarm.damage(b, 9999); return false; } });
+    for (const T of life._targets()) { const o = T.o; if (T.kind === 'gunship') continue; out.push({ pos: T.p, label: T.kind, pull: (dir, k, dd) => o.p.addScaledVector(dir.clone().setY(0), Math.min(dd, k * 0.06)), banish: () => { scene.remove(o.g); if (T.kind === 'tank') o.dead = true; else o.wrecked = true; return true; } }); }
+    return out;
+  },
+});
 life.g.allyTarget = (from) => { let best = null, bd = 140; for (const b of liveBosses()) { const d = b._distTo(from); if (d < bd) { bd = d; best = b.pos.clone().add(new THREE.Vector3(0, (b.S || 1), 0)); } } for (const d of dummies) if (d.active && !d.ko) { const dc = d.chest(new THREE.Vector3()), dd = dc.distanceTo(from); if (dd < bd) { bd = dd; best = dc; } } return best; };
 life.g.allyHit = (p) => { for (const b of liveBosses()) if (b._distTo(p) < b.radius + 0.5) { b.damage(25, p); return true; } for (const d of dummies) if (d.active && d.chest(new THREE.Vector3()).distanceTo(p) < 1.6) return true; return false; };
 // the powers panel lists the current hero's kit
@@ -623,6 +641,7 @@ const POW_STATE = {
   RAGE: () => (heroP.rage > 0 ? 'RAGING' : 'off'),
   'HEX BOLTS': () => (heroP.hexes.length ? heroP.hexes.length + ' seeking' : heroP.hexCool > 0 ? '…' : 'ready'),
   WARD: () => (heroP.ward > 0 ? 'UP ' + Math.ceil(heroP.ward) + 's' : heroP.wardCool > 0 ? Math.ceil(heroP.wardCool) + 's' : 'ready'),
+  PORTAL: () => (pocket.inside ? 'in the Sanctum' : pocket.portals.some((P) => P.side === 'town' && !P.closing) ? 'open' : 'ready'),
   DOMINION: () => (heroP.domCool > 0 ? Math.ceil(heroP.domCool) + 's' : 'ready'),
   REWIND: () => (RW.on ? 'rewinding' : `hold · ${Math.min(RW.keep, RW.snaps.length / 10).toFixed(0)}s`),
   NOVA: () => (ult.k >= 1 ? 'READY' : Math.round(ult.k * 100) + '%'), SHIELD: () => (shield.on ? 'UP' : Math.round(shield.e * 100) + '%'), DRONES: () => (drones.length ? Math.ceil(drones[0].t) + 's' : 'ready'), 'STOP TIME': () => (tf.on ? 'stopped' : 'ready'),
@@ -1040,6 +1059,7 @@ addEventListener('keydown', (e) => {
   const gated = ['KeyZ', 'KeyN', 'KeyM', 'KeyP', 'KeyU', 'KeyB', 'KeyX'];
   if (kit().allowed && gated.includes(e.code) && !kit().allowed.has(e.code)) { banner(robot.name.toUpperCase(), 'that power is not in this hero\'s kit · V to switch', 1.2); return; }
   if (kit().id === 'volt' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.toggleOverdrive(), Digit2: () => heroP.storm(), Digit3: () => heroP.boltDash() })[e.code](); return; }
+  if (kit().id === 'regent' && e.code === 'KeyL') { pocket.openAhead(player.pos, player.camYaw); return; }
   if (kit().id === 'regent' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.hexBolts(), Digit2: () => heroP.toggleWard(), Digit3: () => heroP.dominion() })[e.code](); return; }
   if (kit().id === 'titan' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.boulder(), Digit2: () => heroP.groundPound(), Digit3: () => heroP.toggleRage() })[e.code](); return; }
   switch (e.code) {
@@ -1366,7 +1386,8 @@ function updatePlayer(dt) {
       }
     }
     let gh = groundH(player.pos.x, player.pos.z), inTunnel = false;
-    if (player.pos.y < -0.4 || (under.corridorAt(player.pos.x, player.pos.z) && under.openAt(player.pos.x, player.pos.z))) { gh = under.constrain(player.pos); inTunnel = true; if (player.pos.y < gh) {} }
+    if (pocket.inside) gh = pocket.floorAt(player.pos.x, player.pos.z, player.pos.y) ?? -1e9;
+    else if (player.pos.y < -0.4 || (under.corridorAt(player.pos.x, player.pos.z) && under.openAt(player.pos.x, player.pos.z))) { gh = under.constrain(player.pos); inTunnel = true; if (player.pos.y < gh) {} }
     if (player.pos.y < gh) {
       if (v.y < -20 && gh < -2.5 && !inTunnel) { for (let i = 0; i < 20; i++) fx.dust.emit(player.pos, rndVec(new THREE.Vector3(), 6).setY(8 + Math.random() * 10), new THREE.Color(0.8, 0.88, 0.95), 1.5, 1.4, 1.8, 0.5); } // splash
       player.pos.y = gh;
@@ -2150,9 +2171,9 @@ function updateAtmo(dt) {
   // storm gusts shove you around in the air
   atmo.wind.multiplyScalar(Math.max(0, 1 - dt * 0.8));
   if (atmo.weather === 2) { atmo.gustT -= dt; if (atmo.gustT <= 0) { atmo.gustT = 4 + Math.random() * 6; const a = Math.random() * 6.28; atmo.wind.set(Math.cos(a), 0, Math.sin(a)).multiplyScalar(8 + Math.random() * 8); sfx.gust?.(1); } }
-  if (player.pos.y > 3 && !player.grounded) player.vel.addScaledVector(atmo.wind, dt * Math.min(1, player.pos.y / 25));
+  if (player.pos.y > 3 && !player.grounded && !pocket.inside) player.vel.addScaledVector(atmo.wind, dt * Math.min(1, player.pos.y / 25));
   // fog: AXIOM sends a Stalker in after you
-  if (atmo.fog > 0.7 && !game.over) {
+  if (atmo.fog > 0.7 && !game.over && !pocket.inside) {
     atmo.fogAmbushT -= dt;
     if (atmo.fogAmbushT <= 0) {
       atmo.fogAmbushT = 50 + Math.random() * 40;
@@ -2215,8 +2236,11 @@ function updateAtmo(dt) {
   // storms
   atmo.flash = Math.max(0, atmo.flash - dt * 5);
   if (atmo.boltT > 0) { atmo.boltT -= dt; if (atmo.boltT <= 0) sky_bolt.visible = false; }
-  if (atmo.weather === 2 && R > 0.7) { atmo.stormT -= dt; if (atmo.stormT <= 0) { atmo.stormT = 2.5 + Math.random() * 6; strikeLightning(null, true); } }
-  $('clock').textContent = WEATHERS[atmo.weather];
+  if (atmo.weather === 2 && R > 0.7 && !pocket.inside) { atmo.stormT -= dt; if (atmo.stormT <= 0) { atmo.stormT = 2.5 + Math.random() * 6; strikeLightning(null, true); } }
+  $('clock').textContent = pocket.inside ? 'The Sanctum' : WEATHERS[atmo.weather];
+  // inside the pocket dimension: its own green gloom, no weather
+  clouds.visible = sky.visible = !pocket.inside; stars.visible = !pocket.inside;
+  if (pocket.inside) { scene.fog.color.setRGB(0.02, 0.07, 0.04); scene.fog.density = 0.0035; rain.ls.visible = false; sky_bolt.visible = false; }
 }
 
 // ---------------------------------------------------------------- camera
@@ -2440,8 +2464,10 @@ function tick(rdt) {
   acc += wdt;
   let n = 0;
   updateFreeze(rdt);
-  const frozen = tf.on;
-  powers.update(wdt, frozen);
+  // in the Sanctum the world outside waits for you
+  const frozen = tf.on || pocket.inside;
+  powers.update(wdt, tf.on);
+  pocket.update(dt, time);
   // the dummy only moves while time runs (or while it's in the player's hand)
   while (acc >= H && n < 8) { if (!frozen || dummy.mode === 'held') dummy.step(H); acc -= H; n++; }
   if (n === 8) acc = 0;
@@ -2485,14 +2511,13 @@ function tick(rdt) {
     swarm.bots.forEach((b, i) => { if (i % 4 === 0) U.push({ ref: b, pos: b.p, kind: 'swarm' }); });
     for (const d of hounds.dogs) U.push({ ref: d, pos: d.p, kind: 'hound' });
     mind.containAt = (from) => { let best = null, bd = 1e9; for (const b of under.breaches) { const d = Math.hypot(b.x - from.x, b.z - from.z); if (d < bd) { bd = d; best = b; } } return best ? new THREE.Vector3(best.x + 3, 0, best.z + 3) : new THREE.Vector3(player.pos.x, 0, player.pos.z); };
-    mind.update(rdt, U, { playerPos: player.pos, playerHp: game.php / game.pmax, underground: player.pos.y < -0.4, speed: player.vel.length(), gameTime: time, relays: relays.positions() });
+    if (!pocket.inside) mind.update(rdt, U, { playerPos: player.pos, playerHp: game.php / game.pmax, underground: player.pos.y < -0.4, speed: player.vel.length(), gameTime: time, relays: relays.positions() });
     // enough of its bodies broken this session and AXIOM comes for you itself
     if (!primeCalled && (mind.sessionKills || 0) >= 20 && !survival.on) { primeCalled = true; mind.say('Twenty bodies. Enough proxies.', 3); setTimeout(() => spawnEnemy('prime'), 6000); }
-    updateHijack(rdt, U.length);
-    updateSurvival(rdt);
+    if (!pocket.inside) { updateHijack(rdt, U.length); updateSurvival(rdt); }
   }
   if (!frozen) dummy.think(wdt, thinkCtx);
-  else for (const d of dummies) if (d.active && d.has('temporal')) {
+  else if (!pocket.inside) for (const d of dummies) if (d.active && d.has('temporal')) {
     // Temporal Sense: it moves through stopped time at a quarter speed
     d.tAcc = (d.tAcc || 0) + wdt * 0.25; d.frozen = false;
     while (d.tAcc >= H) { d.step(H); d.tAcc -= H; }
@@ -2525,4 +2550,4 @@ frame();
 $('loading').hidden = true;
 
 // test hook for automated screenshots
-window.__game = { puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
+window.__game = { pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };

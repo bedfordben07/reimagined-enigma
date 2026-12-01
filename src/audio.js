@@ -114,6 +114,13 @@ export class Sfx {
     for (let i = 0; i < 3; i++) this._tone(t + i * 0.35, { type: 'sawtooth', f0: 70 + Math.random() * 40, f1: 38 + Math.random() * 15, gain: 0.1 + 0.12 * k, dur: 0.9, attack: 0.2, verb: 0.7 });
     this._burst(t, { buf: this.brown, f0: 200, f1: 60, gain: 0.3 + 0.5 * k, dur: 2.5, attack: 0.6, verb: 0.6 });
   }
+  // a portal tearing open (or snapping shut)
+  portal(open = true) {
+    if (!this.ctx || this._throttle('pt', 150)) return; const t = this.ctx.currentTime;
+    this._tone(t, { type: 'sawtooth', f0: open ? 60 : 400, f1: open ? 320 : 50, gain: 0.18, dur: open ? 0.9 : 0.5, attack: 0.05, verb: 0.8 });
+    this._tone(t, { type: 'sine', f0: open ? 900 : 1600, f1: open ? 1600 : 300, gain: 0.08, dur: 0.7, verb: 0.9 });
+    this._burst(t, { buf: this.brown, type: 'bandpass', f0: 200, f1: open ? 900 : 120, q: 1.2, gain: 0.35, dur: 1.0, attack: 0.1, verb: 0.6 });
+  }
   gunshot() {
     if (!this.ctx || this._throttle('gs', 45)) return; const t = this.ctx.currentTime;
     this._burst(t, { type: 'bandpass', f0: 2200, f1: 400, q: 0.9, gain: 0.16, dur: 0.12, verb: 0.5 });

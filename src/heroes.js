@@ -9,8 +9,8 @@
 //           Dominion: a pulse that seizes every machine nearby (tanks and gunships fight for you).
 // Sentinel (all the original powers) and Spectre are unchanged.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1796050285';
-import { brushedMetalTex, pbr } from './textures.js?v=1796050285';
+import { Robot } from './robot.js?v=1796163982';
+import { brushedMetalTex, pbr } from './textures.js?v=1796163982';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
@@ -126,7 +126,7 @@ export class Regent extends Robot {
     this.kit = {
       id: 'regent', canFly: true, fly: 24, boost: 115, mach: 3, walk: 7.5, sprint: 15, jump: 12, punch: 1.35, charge: 1, armor: 0.6,
       allowed: new Set(['KeyX', 'KeyN', 'KeyB', 'KeyM']),
-      hud: [['1', 'HEX BOLTS'], ['2', 'WARD'], ['3', 'DOMINION'], ['N', 'CLAP'], ['B', 'LIFT'], ['M', 'METEOR'], ['X', 'STOP TIME']],
+      hud: [['1', 'HEX BOLTS'], ['2', 'WARD'], ['3', 'DOMINION'], ['L', 'PORTAL'], ['N', 'CLAP'], ['B', 'LIFT'], ['M', 'METEOR'], ['X', 'STOP TIME']],
     };
   }
   _physique() { super._physique({ chest: 1.16, shoulders: 1.14, arms: 1.1, hands: 1.08, waist: 0.95, thigh: 1.08, calf: 1.05 }); }
