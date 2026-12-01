@@ -2006,7 +2006,7 @@ const shafts = new ShaderPass({
       }
       float r = length((vUv - uSun) * vec2(uAspect, 1.0));
       float shaft = acc / 32.0 * uK * (1.0 / (1.0 + r * 2.5));
-      gl_FragColor = vec4(base.rgb + uCol * shaft * 2.2, base.a);
+      gl_FragColor = vec4(base.rgb + uCol * shaft * 1.4, base.a);
     }`,
 });
 composer.addPass(shafts);
@@ -2093,7 +2093,7 @@ const flare = (() => {
   const hex = tex((x, n) => { x.translate(n / 2, n / 2); x.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * n * 0.45, Math.sin(a) * n * 0.45); } x.closePath(); const g = x.createRadialGradient(0, 0, 0, 0, 0, n * 0.45); g.addColorStop(0, 'rgba(255,255,255,0.05)'); g.addColorStop(0.85, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0.05)'); x.fillStyle = g; x.fill(); });
   const ring = tex((x, n) => { const g = x.createRadialGradient(n / 2, n / 2, n * 0.36, n / 2, n / 2, n / 2); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.6, 'rgba(255,255,255,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, n, n); });
   const lf = new Lensflare();
-  lf.addElement(new LensflareElement(glow, 420, 0, new THREE.Color(1.0, 0.95, 0.85)));
+  lf.addElement(new LensflareElement(glow, 300, 0, new THREE.Color(1.0, 0.95, 0.85)));
   lf.addElement(new LensflareElement(hex, 60, 0.35, new THREE.Color(0.45, 0.8, 0.55)));
   lf.addElement(new LensflareElement(hex, 90, 0.55, new THREE.Color(0.5, 0.6, 1.0)));
   lf.addElement(new LensflareElement(ring, 160, 0.75, new THREE.Color(1.0, 0.7, 0.45)));
