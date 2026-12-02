@@ -2,7 +2,7 @@
 // it tips over the blocks that are left (the hinge), swings down, crushes through anything in its way and
 // shatters into rubble when it hits the ground.
 import * as THREE from 'three';
-import { VS } from './voxels.js?v=1796167018';
+import { VS } from './voxels.js?v=1796218477';
 
 const G = 20;
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -19,7 +19,7 @@ export class Collapses {
   _dispose(C) { this.g.scene.remove(C.group); for (const m of C.meshes) m.dispose(); }
 
   // cells: [{x,y,z,m,color}] already removed from the voxel world; info.hinge: world points it pivots on
-  add(cells, info, hint) {
+  add(cells, info, hint, opts = {}) {
     const { vox, matDefs } = this.g;
     if (!cells.length) return;
     // centre of mass and the hinge
@@ -67,11 +67,12 @@ export class Collapses {
       phase: axis ? 'tip' : 'fall', theta: 0, omega: 0.05, height,
       theta0: Math.max(0.04, Math.atan2(off.clone().setY(0).dot(lean), height)),
       v: new THREE.Vector3(), w: new THREE.Vector3((Math.random() - 0.5) * 0.3, 0, (Math.random() - 0.5) * 0.3), t: 0, crushT: 0, hingeY,
-      size: cells.length,
+      size: cells.length, grace: opts.grace || 0, quiet: !!opts.quiet,
     };
+    if (opts.v) C.v.copy(opts.v);
+    if (opts.w) C.w.copy(opts.w);
     this.list.push(C);
-    this.g.sfx.creak?.(Math.min(1, cells.length / 3000));
-    this.g.onStart?.(C);
+    if (!C.quiet) { this.g.sfx.creak?.(Math.min(1, cells.length / 3000)); this.g.onStart?.(C); }
     return C;
   }
 
@@ -88,6 +89,7 @@ export class Collapses {
   _world(C, l, out) { return out.copy(l).applyQuaternion(C.group.quaternion).add(C.group.position); }
 
   update(dt) {
+    this.crushBudget = 14; // smashes through other buildings per frame, shared by every falling piece
     for (const C of this.list) this._step(C, Math.min(dt, 1 / 30));
     for (const C of this.list) if (C.done) this._dispose(C);
     this.list = this.list.filter((C) => !C.done);
@@ -131,10 +133,11 @@ export class Collapses {
           if (ahead > 0.3) { this._repivot(C, p.clone().setY(0.3)); C.grounded = true; C.omega *= 0.8; g.smash(p.clone().setY(0.6), 2, { outward: 5, up: 3 }); g.sfx.crumble?.(200); }
           continue;
         }
+        if (C.t < C.grace) continue;
         ground = p.clone(); break;
       }
-      if (C.t > 0.25 && crushes < 2 && g.vox.solidAt(p.x, p.y, p.z)) {
-        crushes++;
+      if (C.t > 0.25 && crushes < 2 && this.crushBudget > 0 && g.vox.solidAt(p.x, p.y, p.z)) {
+        crushes++; this.crushBudget--;
         g.smash(p.clone(), 1.4 + Math.min(1.6, speed * 0.08), { outward: 4 + speed * 0.3, up: 2, noDust: Math.random() < 0.5 });
         if (C.phase === 'fall') C.v.multiplyScalar(0.96); else C.omega *= 0.97;
       }

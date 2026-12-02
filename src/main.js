@@ -8,38 +8,38 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { VoxelWorld, VS } from './voxels.js?v=1796167018';
-import { DebrisSystem } from './debris.js?v=1796167018';
-import { Dummy, VARIANTS } from './dummy.js?v=1796167018';
-import { Robot } from './robot.js?v=1796167018';
-import { Spectre } from './spectre.js?v=1796167018';
-import { Volt, Titan, Regent, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796167018';
-import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1796167018';
-import { Relays } from './relays.js?v=1796167018';
-import { Overmind } from './mind.js?v=1796167018';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796167018';
-import { ConstructionSite } from './site.js?v=1796167018';
-import { Underground } from './under.js?v=1796167018';
-import { VoxelTrain } from './train.js?v=1796167018';
-import { Life } from './life.js?v=1796167018';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796167018';
-import { newStats, rollUpgrades } from './upgrades.js?v=1796167018';
+import { VoxelWorld, VS } from './voxels.js?v=1796218477';
+import { DebrisSystem } from './debris.js?v=1796218477';
+import { Dummy, VARIANTS } from './dummy.js?v=1796218477';
+import { Robot } from './robot.js?v=1796218477';
+import { Spectre } from './spectre.js?v=1796218477';
+import { Volt, Titan, Regent, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796218477';
+import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1796218477';
+import { Relays } from './relays.js?v=1796218477';
+import { Overmind } from './mind.js?v=1796218477';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796218477';
+import { ConstructionSite } from './site.js?v=1796218477';
+import { Underground } from './under.js?v=1796218477';
+import { VoxelTrain } from './train.js?v=1796218477';
+import { Life } from './life.js?v=1796218477';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796218477';
+import { newStats, rollUpgrades } from './upgrades.js?v=1796218477';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1796167018';
-import { Effects } from './effects.js?v=1796167018';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796167018';
-import { CarSystem } from './cars.js?v=1796167018';
-import { Powers } from './powers.js?v=1796167018';
-import { PropSystem } from './props.js?v=1796167018';
-import { Birds } from './birds.js?v=1796167018';
-import { FireSystem } from './fire.js?v=1796167018';
-import { Sfx } from './audio.js?v=1796167018';
-import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796167018';
-import { Collapses } from './collapse.js?v=1796167018';
+import { addOutline } from './outline.js?v=1796218477';
+import { Effects } from './effects.js?v=1796218477';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796218477';
+import { CarSystem } from './cars.js?v=1796218477';
+import { Powers } from './powers.js?v=1796218477';
+import { PropSystem } from './props.js?v=1796218477';
+import { Birds } from './birds.js?v=1796218477';
+import { FireSystem } from './fire.js?v=1796218477';
+import { Sfx } from './audio.js?v=1796218477';
+import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796218477';
+import { Collapses } from './collapse.js?v=1796218477';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -643,6 +643,7 @@ const POW_STATE = {
   'HEX BOLTS': () => (heroP.hexes.length ? heroP.hexes.length + ' seeking' : heroP.hexCool > 0 ? '…' : 'ready'),
   WARD: () => (heroP.ward > 0 ? 'UP ' + Math.ceil(heroP.ward) + 's' : heroP.wardCool > 0 ? Math.ceil(heroP.wardCool) + 's' : 'ready'),
   PORTAL: () => (pocket.inside ? 'in the Sanctum' : pocket.portals.some((P) => P.side === 'town' && !P.closing) ? 'open' : 'ready'),
+  CATACLYSM: () => (cata.on ? (cata.boom ? 'ENDING' : 'charging') : cata.cool > 0 ? Math.ceil(cata.cool) + 's' : 'READY'),
   DOMINION: () => (heroP.domCool > 0 ? Math.ceil(heroP.domCool) + 's' : 'ready'),
   REWIND: () => (RW.on ? 'rewinding' : `hold · ${Math.min(RW.keep, RW.snaps.length / 10).toFixed(0)}s`),
   NOVA: () => (ult.k >= 1 ? 'READY' : Math.round(ult.k * 100) + '%'), SHIELD: () => (shield.on ? 'UP' : Math.round(shield.e * 100) + '%'), DRONES: () => (drones.length ? Math.ceil(drones[0].t) + 's' : 'ready'), 'STOP TIME': () => (tf.on ? 'stopped' : 'ready'),
@@ -650,7 +651,7 @@ const POW_STATE = {
 let powCells = [];
 function buildPowerHud() {
   const el = $('powers'); el.textContent = '';
-  powCells = [...robot.kit.hud, ['4', 'NOVA'], ['5', 'SHIELD'], ['6', 'DRONES'], ['7', 'REWIND']].map(([k, name]) => {
+  powCells = [...robot.kit.hud, ['4', 'NOVA'], ['5', 'SHIELD'], ['6', 'DRONES'], ['7', 'REWIND'], ['9', 'CATACLYSM']].map(([k, name]) => {
     const s = document.createElement('span'); s.textContent = `${k} ${name} `;
     const b = document.createElement('b'); b.textContent = 'ready'; s.appendChild(b); el.appendChild(s);
     return [b, POW_STATE[name] || (() => 'ready')];
@@ -1056,6 +1057,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Digit4') { if (ult.k >= 1) { ult.k = 0; nuke(chestPos(new THREE.Vector3())); } else banner('NOVA', `charging · ${Math.round(ult.k * 100)}%`, 0.8); return; }
   if (e.code === 'Digit5') { if (shield.on) shield.on = false; else if (shield.e > 0.1) { shield.on = true; for (const d of dummies) if (d.active) d.observe('shield'); if (enemies.length) mind.observe('shield'); sfx.freeze(true); setTimeout(() => sfx.freeze(false), 60); } return; }
   if (e.code === 'Digit6') { spawnDrones(); return; }
+  if (e.code === 'Digit9') { cataclysm(); return; }
   if (e.code === 'KeyI') { gravitySlam(); return; }
   const gated = ['KeyZ', 'KeyN', 'KeyM', 'KeyP', 'KeyU', 'KeyB', 'KeyX'];
   if (kit().allowed && gated.includes(e.code) && !kit().allowed.has(e.code)) { banner(robot.name.toUpperCase(), 'that power is not in this hero\'s kit · V to switch', 1.2); return; }
@@ -1109,7 +1111,7 @@ function respawnDummy() {
   game.nextWaveT = -1;
 }
 function rebuildTown() {
-  debris.clear(); collapses.clear(); puddles.clear(); life.reset(); buildVoxelTown(vox); fx.clearScorch(); relays.build(); mind.setRelays(relays.alive, relays.total, true); under.clear(); train.newTrain(); RW.snaps.length = 0; RW.log.length = 0;
+  debris.clear(); collapses.clear(); puddles.clear(); life.reset(); cata.on = false; cata.queue.length = 0; buildVoxelTown(vox); fx.clearScorch(); relays.build(); mind.setRelays(relays.alive, relays.total, true); under.clear(); train.newTrain(); RW.snaps.length = 0; RW.log.length = 0;
   player.holding = false; player.throwWind = 0; if (player.holdingCar) { cars.release(player.holdingCar, new THREE.Vector3(), null); player.holdingCar = null; }
 }
 
@@ -1595,6 +1597,93 @@ function nuke(p) {
   sfx.boom(2); sfx.thunder?.(0, 1); sfx.thunder?.(0.6, 1); sfx.duck?.(1); setTimeout(() => sfx.boom(2), 250); setTimeout(() => sfx.boom(1.6), 700);
   birds.scare(p, 1000);
   banner('NOVA', 'ground zero', 2);
+}
+// ---------------------------------------------------------------- CATACLYSM (9)
+// The end of the town. You rise, the sky goes dark and the ground starts to shake; then a white-hot
+// shockwave rolls out across the whole map. Every building it reaches is torn off its foundations and
+// thrown outward in one piece, every enemy, vehicle and car is wrecked, and fires break out everywhere.
+const cata = { on: false, t: 0, c: null, r: 0, done: new Set(), queue: [], cool: 0, blastT: 0, boom: false };
+function cataclysm() {
+  if (cata.on) return;
+  if (pocket.inside) { banner('CATACLYSM', 'not in here', 0.8); return; }
+  if (cata.cool > 0) { banner('CATACLYSM', `recharging · ${Math.ceil(cata.cool)}s`, 0.8); return; }
+  cata.on = true; cata.t = 0; cata.r = 0; cata.boom = false; cata.done.clear(); cata.queue.length = 0; cata.cool = 45;
+  cata.c = new THREE.Vector3(player.pos.x, 0, player.pos.z);
+  game.invuln = Math.max(game.invuln, 14);
+  banner('CATACLYSM', 'everything ends', 2.6);
+  sfx.duck?.(1); sfx.creak?.(1); sfx.thunder?.(0, 1);
+  if (mind?.met) mind.say(['What are you doing. WHAT ARE YOU DOING.', 'You would destroy everything to stop me?', 'Even I would not go this far.'][Math.floor(Math.random() * 3)], 2);
+  lastPower = { name: 'cataclysm', t: time };
+}
+function toppleBuilding(b) {
+  const B = vox.buildings[b]; if (!B) return;
+  const cx = vox.ox + ((B.x0 + B.x1) / 2 + 0.5) * VS, cz = vox.oz + ((B.z0 + B.z1) / 2 + 0.5) * VS;
+  const w = Math.max(B.x1 - B.x0, B.z1 - B.z0) * VS;
+  // the ground floor is blown to rubble...
+  smash(new THREE.Vector3(cx, 1.2, cz), Math.min(7, 2 + w * 0.3), { outward: 24, up: 10, max: 2500, noDust: false });
+  // ...and everything above goes flying in one piece, away from the blast
+  const cells = [], color = new THREE.Color();
+  const yStart = B.y0 + 4;
+  for (let y = yStart; y <= B.y1; y++) for (let z = B.z0; z <= B.z1; z++) for (let x = B.x0; x <= B.x1; x++) {
+    const i = vox.idx(x, y, z);
+    if (!vox.occ[i] || vox.bcol[i % vox.nxz] !== b) continue;
+    const m = vox.remove(i, color); cells.push({ x, y, z, m, color: color.clone() });
+  }
+  vox.dirty.delete(b);
+  if (cells.length < 40) return;
+  const out = new THREE.Vector3(cx - cata.c.x, 0, cz - cata.c.z); const d = out.length(); out.divideScalar(Math.max(1, d));
+  const k = Math.max(0.35, 1 - d / 320);
+  const v = out.clone().multiplyScalar(12 + 26 * k).add(new THREE.Vector3(0, 7 + 12 * k, 0));
+  const spinAxis = new THREE.Vector3().crossVectors(UP, out).normalize();
+  const wv = spinAxis.multiplyScalar(0.5 + Math.random() * 0.9).add(new THREE.Vector3((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.4));
+  collapses.add(cells, { hinge: [], building: b }, cata.c, { v, w: wv, quiet: true, grace: 0.6 });
+}
+function updateCataclysm(dt) {
+  cata.cool = Math.max(0, cata.cool - dt);
+  if (!cata.on) return;
+  cata.t += dt;
+  const c = cata.c;
+  if (!cata.boom) {
+    // charging: you rise, the light drains, the ground cracks and shakes harder and harder
+    const k = Math.min(1, cata.t / 2.6);
+    player.vel.y = Math.max(player.vel.y, player.pos.y < 30 ? 9 : 0); player.flying = true;
+    shake = Math.min(1, shake + dt * (0.3 + k));
+    atmo.dim = k;
+    for (let i = 0; i < 6; i++) { const a = Math.random() * Math.PI * 2, rr = 4 + Math.random() * 60 * k; fx.sparks.emit(tmp.set(c.x + Math.cos(a) * rr, 0.3, c.z + Math.sin(a) * rr), tmp2.set(0, 20 + Math.random() * 40, 0), new THREE.Color(5, 3, 1.4), 0.6 + Math.random() * 0.8, 0.1, 0.06); }
+    if (Math.random() < dt * 6) { const a = Math.random() * Math.PI * 2, rr = Math.random() * 90 * k; fx.addScorch(tmp.set(c.x + Math.cos(a) * rr, 0.05, c.z + Math.sin(a) * rr), 2 + Math.random() * 3); sfx.crumble(60); }
+    if (cata.t >= 2.6) {
+      cata.boom = true; atmo.dim = 0;
+      // the detonation
+      atmo.flash = 4; fx.punchLight.position.copy(c).y += 20; fx.punchLight.intensity = 6000; hitstop = Math.max(hitstop, 0.25); shake = 1;
+      fx.wave(c, 120, 1.2, new THREE.Color(7, 6, 5)); fx.wave(c, 320, 4.5, new THREE.Color(4, 2.4, 1.1)); fx.ring(c, 320);
+      sfx.boom(2); sfx.thunder?.(0, 1); setTimeout(() => sfx.boom(2), 300); setTimeout(() => sfx.boom(2), 900); setTimeout(() => sfx.thunder?.(0, 1), 1500);
+      for (let i = 0; i < 300; i++) fx.sparks.emit(tmp.copy(c).setY(2), rndVec(tmp2, 2).normalize().multiplyScalar(60 + Math.random() * 160).setY(Math.abs(tmp2.y) + 20), new THREE.Color(6, 3.6, 1.4), 1 + Math.random() * 1.4, 0.3, 0.06);
+      // everything alive in it
+      for (const d of dummies) if (d.active) { const dc = d.chest(new THREE.Vector3()); d.takeDamage?.(1e6); d.hit(dc, 3, dc.clone().sub(c).setY(0).normalize().multiplyScalar(70).add(new THREE.Vector3(0, 40, 0)), 1); }
+      for (const b of liveBosses()) b.damage((b.max || 5000) * 3, c);
+      swarm.blast(c, 9999, 999); hounds.blast(c, 9999, 999);
+      life.heat = 0;
+      life.blast(c, 9999, 80);
+      cars.blast(c, 400, 90, null, 1.4); props.blast(c, 400, 90, null, 1.4); debris.blast(c, 400, 60, null, 1);
+      relays.blast(c, 9999, 999); site.blast(c, 9999, 999, null);
+      birds.scare(c, 2000);
+      // queue every building, nearest first
+      cata.queue = [];
+      for (let b = 1; b < vox.buildings.length; b++) { const B = vox.buildings[b]; if (!B) continue; const x = vox.ox + ((B.x0 + B.x1) / 2) * VS, z = vox.oz + ((B.z0 + B.z1) / 2) * VS; cata.queue.push([Math.hypot(x - c.x, z - c.z), b]); }
+      cata.queue.sort((a, b) => a[0] - b[0]);
+      for (let i = 0; i < 30; i++) { const a = Math.random() * Math.PI * 2, rr = Math.random() * 170; fire.ignite(new THREE.Vector3(c.x + Math.cos(a) * rr, 0.4, c.z + Math.sin(a) * rr), { life: 25, size: 1.8 }); }
+      fx.addScorch(c, 90);
+      game.score += 50000; banner('CATACLYSM', '+50,000 · T rebuilds the town', 3);
+    }
+    return;
+  }
+  // the shockwave front rolls out across the town, taking each building as it arrives
+  cata.r += dt * 75;
+  let n = 0;
+  while (cata.queue.length && cata.queue[0][0] <= cata.r && n < 3) { const [, b] = cata.queue.shift(); toppleBuilding(b); n++; }
+  if ((cata.blastT -= dt) <= 0) { cata.blastT = 0.25; blastAll(c, cata.r, 30, null, 1); }
+  for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2; fx.dust.emit(tmp.set(c.x + Math.cos(a) * cata.r, 1.5, c.z + Math.sin(a) * cata.r), tmp2.set(Math.cos(a) * 20, 6, Math.sin(a) * 20), new THREE.Color(0.5, 0.46, 0.42), 10 + Math.random() * 8, 3, 2.5, 0.5); }
+  if (!cata.queue.length && cata.r > 300) cata.on = false;
 }
 function updateNukes(dt) {
   for (let i = 0; i < 3 && craterQ.length; i++) { const q = craterQ.shift(); smash(q, 9 + Math.random() * 4, { outward: 22, up: 14, max: 9000, noDust: Math.random() < 0.5 }); if (Math.random() < 0.3) fire.ignite(q.clone().setY(0.4), { life: 10, size: 1.6 }); }
@@ -2294,7 +2383,7 @@ function updateAtmo(dt) {
   scene.fog.color.lerp(tc.set(0xc4c8ca), atmo.fog * 0.85);
   scene.fog.density = (0.0021 + 0.0045 * R + 0.0008 * (1 - dayK) + 0.028 * atmo.fog * (1 - Math.min(1, Math.max(0, camera.position.y - 30) / 80))) * (atmo.fog > 0.05 ? 1 : (camState.fogK ?? 1));
   world.towers.uNight.value = 1 - dayK; world.cloudMat.emissiveIntensity = 0.1 + 0.3 * dayK; world.cloudMat.color.setScalar(0.25 + 0.75 * dayK);
-  renderer.toneMappingExposure = 1.55 + 0.35 * (1 - dayK) + atmo.flash * 0.7;
+  renderer.toneMappingExposure = (1.55 + 0.35 * (1 - dayK) + atmo.flash * 0.7) * (1 - 0.55 * (atmo.dim || 0));
   stars.material.opacity = (1 - dayK) * (1 - R) * 0.9;
   stars.position.copy(camera.position);
   clouds.material.uniforms.uDay.value = 0.08 + 0.92 * dayK; clouds.material.uniforms.uCover.value = R; clouds.material.uniforms.uSun.value.copy(sunPos);
@@ -2584,6 +2673,7 @@ function tick(rdt) {
     updateAmbush(wdt);
     updateGravitySlam(wdt);
     updateNukes(wdt);
+    updateCataclysm(wdt);
   }
   updateShield(dt);
   under.update(player.pos, player.pos.y < -0.4);
@@ -2642,4 +2732,4 @@ frame();
 $('loading').hidden = true;
 
 // test hook for automated screenshots
-window.__game = { pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
+window.__game = { cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
