@@ -2,7 +2,7 @@
 // destruction gets serious, a train on a line through the countryside, and container ships at sea.
 // All of them can be wrecked: hit them hard and they become tumbling wrecks that crash and burn.
 import * as THREE from 'three';
-import { groundH, terrainH, SEA_LEVEL } from './world.js?v=1796218477';
+import { groundH, terrainH, SEA_LEVEL } from './world.js?v=1796239521';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _q = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -57,7 +57,14 @@ function tankModel() {
   const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 4.2, 10), dark); tube.rotation.x = Math.PI / 2; tube.position.z = 2.1; tube.castShadow = true; barrel.add(tube);
   return { g, turret, barrel };
 }
-const WANTED = [250, 900, 2000, 3500, 5500];
+const WANTED = [1200, 4000, 9000, 16000, 26000];
+// how the police and army behave: 'off' never come, 'calm' (default) take a lot of destruction to rouse and
+// hold their fire longer, 'full' escalates quickly
+const MODES = {
+  off: { gain: 0, decay: 50, shootAt: 9, tankAt: 9, gunAt: 9, dmg: 0, burst: 0, wait: 9 },
+  calm: { gain: 0.3, decay: 22, shootAt: 3, tankAt: 4, gunAt: 5, dmg: 1.2, burst: 2, wait: 3.2, tankFire: 7, grace: 8 },
+  full: { gain: 1, decay: 8, shootAt: 2, tankAt: 3, gunAt: 4, dmg: 2.5, burst: 3, wait: 1.6, tankFire: 4, grace: 3 },
+};
 const WANTED_MSG = ['', 'the police are on their way', 'the police are shooting', 'the army is rolling in · grab a tank with E', 'gunships inbound · swat them', 'they\'re sending everything'];
 const shotGeo = new THREE.BoxGeometry(0.08, 0.08, 1.4), shotMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 4.5, 1.5) });
 const rocketGeo = new THREE.CylinderGeometry(0.12, 0.12, 1.1, 8).rotateX(Math.PI / 2), rocketMat = std(0xdddddd, 0.4, 0.5, 0x331100);
@@ -104,6 +111,8 @@ export class Life {
   }
 
   // ---------------------------------------------------------------- wanted level
+  get M() { return MODES[this.g.policeMode?.() || 'calm'] || MODES.calm; }
+  addHeat(n) { this.heat += n * this.M.gain; }
   _wantedFrom(heat) { let w = 0; for (const t of WANTED) if (heat >= t) w++; return w; }
   reset() {
     this.heat = 0; this.wanted = 0;
@@ -145,12 +154,12 @@ export class Life {
   _killTank(T, v) {
     if (T.dead) return; T.dead = true;
     this._wreck(T.g, T.p, v, new THREE.Vector3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3), { score: 2000, label: 'TANK DESTROYED' });
-    this.g.fire.explode(T.p.clone().setY(1.5)); this.heat += 150;
+    this.g.fire.explode(T.p.clone().setY(1.5)); this.addHeat(150);
   }
   _killGunship(H, v) {
     if (H.dead) return; H.dead = true;
     this._wreck(H.g, H.p, v.clone().multiplyScalar(0.6), new THREE.Vector3((Math.random() - 0.5) * 3, 6 + Math.random() * 4, (Math.random() - 0.5) * 3), { score: 2500, label: 'GUNSHIP DOWN' });
-    this.g.fx.wave(H.p, 8, 0.35, new THREE.Color(3, 2, 1)); this.g.sfx.boom(1.2); this.heat += 150;
+    this.g.fx.wave(H.p, 8, 0.35, new THREE.Color(3, 2, 1)); this.g.sfx.boom(1.2); this.addHeat(150);
   }
   // Regent's Dominion: every vehicle in range fights for you for a while
   dominate(c, r, t = 15) {
@@ -179,7 +188,7 @@ export class Life {
   throwHeld(T, vel) {
     T.held = false; T.dead = true;
     this._wreck(T.g, T.p, vel, new THREE.Vector3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4), { score: 2000, label: 'TANK THROWN' });
-    this.heat += 100;
+    this.addHeat(100);
   }
 
   _fire(kind, from, dir, speed, owner, ally = false) {
@@ -218,7 +227,7 @@ export class Life {
         continue;
       }
       if (S.kind === 'bullet') {
-        if (dP < 0.9) { g.hurtPlayer(2.5); g.knockPlayer(S.v.clone().normalize(), 2); S.dead = true; }
+        if (dP < 0.9) { g.hurtPlayer(this.M.dmg); g.knockPlayer(S.v.clone().normalize(), 2); S.dead = true; }
         else if (hitWorld) { g.fx.sparks.emit(S.p, _v.set(0, 3, 0), new THREE.Color(4, 3, 1.5), 0.15, 0.4, 0.02); S.dead = true; }
       } else if (dP < 1.8 || hitWorld) { S.dead = true; g.fire.explode(S.p.clone().setY(Math.max(0.6, S.p.y))); }
       if (S.t > 5) S.dead = true;
@@ -240,18 +249,20 @@ export class Life {
     if (w !== this.wanted) { const up = w > this.wanted; this.wanted = w; g.onWanted?.(w, up ? WANTED_MSG[w] : ''); }
     // tanks from three stars, gunships from four
     this.tankT -= dt; this.gunT -= dt;
-    const wantT = town ? [0, 0, 0, 1, 2, 3][this.wanted] : 0, wantG = town ? [0, 0, 0, 0, 1, 2][this.wanted] : 0;
+    const M = this.M, wv = this.wanted;
+    const wantT = town && wv >= M.tankAt ? 1 + wv - M.tankAt : 0, wantG = town && wv >= M.gunAt ? 1 + wv - M.gunAt : 0;
     if (this.tanks.filter((T) => !T.dead).length < wantT && this.tankT <= 0) { this.tankT = 8; this._spawnTank(playerPos); }
     if (this.gunships.filter((H) => !H.dead).length < wantG && this.gunT <= 0) { this.gunT = 10; this._spawnGunship(playerPos); }
     // police shoot from two stars
-    if (this.wanted >= 2) for (const P of this.police) {
+    if (this.wanted >= M.shootAt) for (const P of this.police) {
       if (P.wrecked || !P.parked) continue;
+      P.age = (P.age || 0) + dt; if (P.age < M.grace) continue; // they size you up before opening fire
       this._mark(P, _v.copy(P.p).setY(2.2), dt); if (P.ally > 0) continue;
       P.fireT = (P.fireT ?? 1 + Math.random()) - dt;
       if (P.fireT <= 0 && P.p.distanceTo(playerPos) < 75) {
-        P.fireT = 1.6 + Math.random() * 1.2; P.burst = 3;
+        P.fireT = M.wait + Math.random() * 1.5; P.burst = M.burst;
       }
-      if (P.burst > 0) { P.burstT = (P.burstT ?? 0) - dt; if (P.burstT <= 0) { P.burst--; P.burstT = 0.12; const from = _v.copy(P.p).add(_a.set(Math.sin(P.yaw) * 1.5, 1.4, Math.cos(P.yaw) * 1.5)).clone(); this._fire('bullet', from, this._aimAt(from, 140, 0.06, playerVel), 140); } }
+      if (P.burst > 0) { P.burstT = (P.burstT ?? 0) - dt; if (P.burstT <= 0) { P.burst--; P.burstT = 0.12; const from = _v.copy(P.p).add(_a.set(Math.sin(P.yaw) * 1.5, 1.4, Math.cos(P.yaw) * 1.5)).clone(); this._fire('bullet', from, this._aimAt(from, 140, M.burst < 3 ? 0.11 : 0.06, playerVel), 140); } }
     }
     for (const T of this.tanks) {
       if (T.dead || T.held) continue;
@@ -279,7 +290,7 @@ export class Life {
       T.barrel.rotation.x = -Math.min(0.9, Math.max(-0.1, Math.atan2(c.y - 2.5, hz) + hz * 0.004));
       T.fireT -= dt;
       if (T.fireT <= 0 && (allyT ? allyT.distanceTo(T.p) < 140 : !(T.ally > 0) && dist < 140)) {
-        T.fireT = allyT ? 2.2 : 3.5 + Math.random() * 2;
+        T.fireT = allyT ? 2.2 : M.tankFire + Math.random() * 2.5;
         const muzzle = new THREE.Vector3(0, 0, 4.4); T.barrel.localToWorld(muzzle);
         const dir = allyT ? allyT.clone().sub(muzzle).normalize() : this._aimAt(muzzle, 90, 0.03, playerVel);
         { const tt = hz / 90; dir.y += 10 * tt * tt / Math.max(10, hz); }
@@ -313,7 +324,7 @@ export class Life {
       if (H.salvo > 0) { H.salvoT = (H.salvoT ?? 0) - dt; if (H.salvoT <= 0) { H.salvo--; H.salvoT = 0.35; const side = H.salvo ? 2.3 : -2.3; const from = new THREE.Vector3(side, -0.65, 1.5); H.g.localToWorld(from); this._fire('rocket', from, this._aimAt(from, 70, 0.08, playerVel), 70, H); } }
       // chin gun
       H.gunT = (H.gunT ?? 0) - dt;
-      if (H.gunT <= 0 && H.p.distanceTo(playerPos) < 90) { H.gunT = 0.18; if (Math.random() < 0.5) { const from = new THREE.Vector3(0, -1.3, 3.2); H.g.localToWorld(from); this._fire('bullet', from, this._aimAt(from, 160, 0.09, playerVel), 160); } }
+      if (H.gunT <= 0 && H.p.distanceTo(playerPos) < 90) { H.gunT = M.burst < 3 ? 0.35 : 0.18; if (Math.random() < 0.5) { const from = new THREE.Vector3(0, -1.3, 3.2); H.g.localToWorld(from); this._fire('bullet', from, this._aimAt(from, 160, 0.09, playerVel), 160); } }
     }
     this.tanks = this.tanks.filter((T) => !(T.dead && !T.held && !this.wrecks.some((W) => W.obj === T.g)));
     this.gunships = this.gunships.filter((H) => !(H.dead && !this.wrecks.some((W) => W.obj === H.g)));
@@ -445,7 +456,7 @@ export class Life {
   _wreckPolice(P, v) {
     P.wrecked = true;
     this._wreck(P.g, P.p, v, new THREE.Vector3((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 8), { explode: Math.random() < 0.6, score: 500, label: 'COP CAR TRASHED' });
-    this.g.sfx.crunch?.(); this.heat += 80;
+    this.g.sfx.crunch?.(); this.addHeat(80);
   }
   _derail(i, v) {
     if (!this.trainAlive) return;
@@ -470,7 +481,8 @@ export class Life {
   update(dt, { playerPos, playerVel, night }) {
     const g = this.g;
     this.night = night;
-    this.heat = Math.max(0, this.heat - dt * 6);
+    this.heat = Math.max(0, this.heat - dt * this.M.decay);
+    if (this.g.policeMode?.() === 'off' && (this.police.length || this.tanks.length || this.gunships.length)) this.reset();
     // helicopters circle the player when there's something to film (in town), else the town centre
     let nearHeli = 1e9;
     for (const H of this.helis) {
@@ -492,7 +504,7 @@ export class Life {
     g.sfx.heli?.(nearHeli < 400 ? nearHeli : 0);
     // police respond to serious destruction in town
     this.polT -= dt;
-    const want = Math.min(8, Math.floor(this.heat / 250)) * (inTown(playerPos.x, playerPos.z) ? 1 : 0);
+    const want = Math.min(6, this.wanted) * (inTown(playerPos.x, playerPos.z) ? 1 : 0);
     const live = this.police.filter((P) => !P.wrecked).length;
     if (want > live && this.polT <= 0 && this.police.length < 14) { this.polT = 2.5; this._spawnPolice(playerPos); }
     let nearPol = 1e9;

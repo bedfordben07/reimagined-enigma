@@ -8,38 +8,38 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { VoxelWorld, VS } from './voxels.js?v=1796218477';
-import { DebrisSystem } from './debris.js?v=1796218477';
-import { Dummy, VARIANTS } from './dummy.js?v=1796218477';
-import { Robot } from './robot.js?v=1796218477';
-import { Spectre } from './spectre.js?v=1796218477';
-import { Volt, Titan, Regent, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796218477';
-import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1796218477';
-import { Relays } from './relays.js?v=1796218477';
-import { Overmind } from './mind.js?v=1796218477';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796218477';
-import { ConstructionSite } from './site.js?v=1796218477';
-import { Underground } from './under.js?v=1796218477';
-import { VoxelTrain } from './train.js?v=1796218477';
-import { Life } from './life.js?v=1796218477';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796218477';
-import { newStats, rollUpgrades } from './upgrades.js?v=1796218477';
+import { VoxelWorld, VS } from './voxels.js?v=1796239521';
+import { DebrisSystem } from './debris.js?v=1796239521';
+import { Dummy, VARIANTS } from './dummy.js?v=1796239521';
+import { Robot } from './robot.js?v=1796239521';
+import { Spectre } from './spectre.js?v=1796239521';
+import { Volt, Titan, Regent, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796239521';
+import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1796239521';
+import { Relays } from './relays.js?v=1796239521';
+import { Overmind } from './mind.js?v=1796239521';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796239521';
+import { ConstructionSite } from './site.js?v=1796239521';
+import { Underground } from './under.js?v=1796239521';
+import { VoxelTrain } from './train.js?v=1796239521';
+import { Life } from './life.js?v=1796239521';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796239521';
+import { newStats, rollUpgrades } from './upgrades.js?v=1796239521';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1796218477';
-import { Effects } from './effects.js?v=1796218477';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796218477';
-import { CarSystem } from './cars.js?v=1796218477';
-import { Powers } from './powers.js?v=1796218477';
-import { PropSystem } from './props.js?v=1796218477';
-import { Birds } from './birds.js?v=1796218477';
-import { FireSystem } from './fire.js?v=1796218477';
-import { Sfx } from './audio.js?v=1796218477';
-import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796218477';
-import { Collapses } from './collapse.js?v=1796218477';
+import { addOutline } from './outline.js?v=1796239521';
+import { Effects } from './effects.js?v=1796239521';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796239521';
+import { CarSystem } from './cars.js?v=1796239521';
+import { Powers } from './powers.js?v=1796239521';
+import { PropSystem } from './props.js?v=1796239521';
+import { Birds } from './birds.js?v=1796239521';
+import { FireSystem } from './fire.js?v=1796239521';
+import { Sfx } from './audio.js?v=1796239521';
+import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796239521';
+import { Collapses } from './collapse.js?v=1796239521';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -197,7 +197,7 @@ function smash(center, radius, o = {}) {
   const removed = vox.breakSphere(center, radius, [], o.max ?? 700);
   const tn = train ? train.smash(center, radius, o) : 0;
   if (!removed.length) return tn;
-  if (life) life.heat += removed.length * 0.35;
+  if (life) life.addHeat(removed.length * 0.35);
   if (typeof game !== 'undefined') game.score += removed.length;
   const inherit = o.inherit ?? 0.5, outward = o.outward ?? 5, up = o.up ?? 2;
   let glass = 0;
@@ -303,7 +303,7 @@ const collapses = new Collapses({
     sfx.boom(1 + k); sfx.crumble(400); game.score += Math.round(n * 0.8);
     const d = at.distanceTo(player.pos); shake = Math.min(1, shake + (0.4 + 0.6 * k) * Math.max(0, 1 - d / 140));
     if (n > 600) banner('TOWER DOWN', `+${Math.round(n * 0.8)}`, 1.6);
-    if (life) life.heat += n * 0.5;
+    if (life) life.addHeat(n * 0.5);
   },
 });
 vox.onCollapse = (cells, info) => collapses.add(cells, info, lastSmashAt);
@@ -403,6 +403,7 @@ life = new Life({
   scene, fx, sfx, vox, smash, blastAll, cars, dummy, get fire() { return fire; },
   score: (n, label) => { game.score += n; banner(label, `+${n.toLocaleString()}`, 1.4); },
   hurtPlayer: (d) => hurtPlayer(d), knockPlayer: (d, p) => knockPlayer(d, p, 'blast'), playerChest: () => chestPos(new THREE.Vector3()),
+  policeMode: () => settings.police,
   onWanted: (w, msg) => {
     $('wanted').textContent = w ? '★'.repeat(w) + '☆'.repeat(5 - w) : '—';
     if (msg) { banner('WANTED ' + '★'.repeat(w), msg, 2.2); sfx.policeSiren && w >= 3 && sfx.alarm?.(); if (w >= 3 && mind?.met) mind.say(['Your own kind are turning on you. How human.', 'The humans have sent their machines. Primitive. Loud.', 'Let them try. I will watch.'][w - 3] || 'Everything they have.', 1); }
@@ -976,7 +977,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 document.addEventListener('pointerlockerror', enableFallback);
 // ---------------------------------------------------------------- settings (Esc pauses and shows them)
-const settings = { music: 0.8, fx: 1, sens: 1, invert: false, diff: 1 };
+const settings = { music: 0.8, fx: 1, sens: 1, invert: false, diff: 1, police: 'calm' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('rubble-settings') || '{}')); } catch (e) { /* defaults */ }
 const DIFF = [{ name: 'Easy', taken: 0.55 }, { name: 'Normal', taken: 1 }, { name: 'Hard', taken: 1.6 }];
 function applySettings() {
@@ -984,9 +985,10 @@ function applySettings() {
   for (const [id, k] of [['setMusic', 'music'], ['setFx', 'fx'], ['setSens', 'sens']]) { const el = $(id); if (el) el.value = settings[k]; }
   if ($('setInvert')) $('setInvert').checked = settings.invert;
   if ($('setDiff')) $('setDiff').value = settings.diff;
+  if ($('setPolice')) $('setPolice').value = settings.police;
   try { localStorage.setItem('rubble-settings', JSON.stringify(settings)); } catch (e) { /* ignore */ }
 }
-for (const [id, k, num] of [['setMusic', 'music', 1], ['setFx', 'fx', 1], ['setSens', 'sens', 1], ['setDiff', 'diff', 1]]) {
+for (const [id, k, num] of [['setMusic', 'music', 1], ['setFx', 'fx', 1], ['setSens', 'sens', 1], ['setDiff', 'diff', 1], ['setPolice', 'police', 0]]) {
   $(id)?.addEventListener('input', (e) => { settings[k] = num ? +e.target.value : e.target.value; applySettings(); });
 }
 $('setInvert')?.addEventListener('change', (e) => { settings.invert = e.target.checked; applySettings(); });
