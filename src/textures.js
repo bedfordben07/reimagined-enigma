@@ -438,3 +438,17 @@ export function woodTex(seed) {
     return [base[0] * k, base[1] * k, base[2] * k, lx < 2 ? 0.1 : 0.7 + g * 0.3, 0.85, 0];
   }, { normalStrength: 2.5 });
 }
+
+// Corrugated painted steel (shipping containers): vertical ribs, chipped paint and a little rust.
+export function ribbedTex(seed, baseHex) {
+  const n = 128, base = hexRGB(baseHex);
+  const nz = noise2D(n, seed, 4, 4), fine = noise2D(n, seed + 3, 64, 2);
+  return build(n, (x, y) => {
+    const rib = 0.5 + 0.5 * Math.sin((x / n) * Math.PI * 2 * 4);
+    const v = nz[y * n + x], f = fine[y * n + x];
+    const rust = f > 0.82 && v > 0.55 ? 1 : 0;
+    const k = (0.8 + rib * 0.22 + (v - 0.5) * 0.12) * edge(x, y, n, 3);
+    const c = rust ? [0.42, 0.22, 0.12] : base;
+    return [c[0] * k, c[1] * k, c[2] * k, rib * 0.8 + v * 0.1, 0.55 + f * 0.2, rust ? 0 : 0.35];
+  }, { normalStrength: 2.4 });
+}

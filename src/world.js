@@ -60,14 +60,24 @@ function rawH(x, z) {
   return h * k;
 }
 
+// the river east of town: a canal between concrete quays, dammed at the north end into a reservoir
+export const RIVER = { x0: 244, x1: 284, z0: -560, bed: -3.2, water: -1.0 };
+export function riverK(x, z) {
+  if (z < RIVER.z0 - 2) return 0;
+  const e = Math.min(x - RIVER.x0, RIVER.x1 - x);
+  return e <= -0.5 ? 0 : sstep(-0.5, 1.5, e);
+}
 export function terrainH(x, z) {
-  if (!BIG) return 0;
+  if (!BIG) return riverK(x, z) * RIVER.bed;
   let h = rawH(x, z);
+  const rk = riverK(x, z);
+  if (rk > 0) h = h * (1 - rk) + Math.min(h, RIVER.bed) * rk;
   for (let i = 0; i < CITIES.length; i++) {
     const c = CITIES[i], d = Math.hypot(x - c.x, z - c.z);
     const k = sstep(c.r + 400, c.r * 0.9, d);
     if (k > 0) h = h * (1 - k) + CITY_BASE[i] * k;
   }
+  if (rk > 0) h = Math.min(h, h * (1 - rk) + RIVER.bed * rk);
   return h;
 }
 // where something can stand: the land, or the sea surface
@@ -95,11 +105,12 @@ export function buildWorld(scene) {
     const x = warp(pos.getX(i) / WORLD_HALF) * WORLD_HALF, z = warp(pos.getZ(i) / WORLD_HALF) * WORLD_HALF;
     const h = terrainH(x, z);
     const r = Math.hypot(x, z);
-    pos.setXYZ(i, x, r < FLAT_R + 40 ? -0.35 : h - 0.35, z);
+    pos.setXYZ(i, x, r < FLAT_R + 40 ? Math.min(-0.35, h - 0.35) : h - 0.35, z);
     // colour by height and slope (slope from neighbouring samples)
     const sl = Math.hypot(terrainH(x + 30, z) - h, terrainH(x, z + 30) - h) / 30;
     const n = fbm(x / 300, z / 300, 3);
-    if (h < SEA_LEVEL + 2.5 && r > FLAT_R) c.setRGB(0.76, 0.7, 0.52);               // beach / seabed
+    if (riverK(x, z) > 0.3) c.setRGB(0.26, 0.24, 0.19);                              // river mud
+    else if (h < SEA_LEVEL + 2.5 && r > FLAT_R) c.setRGB(0.76, 0.7, 0.52);               // beach / seabed
     else if (h > CFG.ridgeH * 0.55 + n * CFG.ridgeH * 0.12) c.setRGB(0.93, 0.95, 0.98);                       // snow
     else if (sl > 0.55 || h > CFG.ridgeH * 0.38) c.setRGB(0.42 + n * 0.1, 0.4 + n * 0.08, 0.37);   // rock
     else c.setRGB(0.2 + n * 0.08, 0.3 + n * 0.1, 0.13 + n * 0.04);                 // grass

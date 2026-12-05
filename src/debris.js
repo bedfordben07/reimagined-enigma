@@ -191,7 +191,8 @@ export class DebrisSystem {
       _r.copy(k).multiplyScalar(hs).applyQuaternion(it.q);
       _c.addVectors(it.p, _r);
       let pen = 0, vi = -1;
-      if (_c.y < 0) { _n.set(0, 1, 0); pen = -_c.y; }
+      const fl = this.floorAt ? this.floorAt(_c.x, _c.z) : 0;
+      if (_c.y < fl) { _n.set(0, 1, 0); pen = fl - _c.y; }
       else {
         const x = vox.cx(_c.x), y = vox.cy(_c.y), z = vox.cz(_c.z);
         if (!vox.inb(x, y, z)) continue;

@@ -12,7 +12,7 @@ export class VoxelWorld {
     this.scene = scene;
     this.matDefs = matDefs; // index = material id (1..n), {material, dust, glass}
     this.ox = -180; this.oz = -180;
-    this.nx = 720; this.nz = 720; this.ny = 130; // 360 m square, 65 m tall
+    this.nx = 1120; this.nz = 720; this.ny = 130; // 560 x 360 m (the town plus the waterfront to the east), 65 m tall
     this.occ = new Uint8Array(this.nx * this.ny * this.nz);
     // buildings never share a column, so the owner is stored per (x, z) column instead of per cell
     this.nxz = this.nx * this.nz;
@@ -66,7 +66,7 @@ export class VoxelWorld {
 
   _key(m, i) {
     const x = i % this.nx, z = Math.floor(i / this.nx) % this.nz;
-    return m * 64 + (z >> 7) * 8 + (x >> 7); // 64 m chunks
+    return m * 256 + (z >> 7) * 16 + (x >> 7); // 64 m chunks
   }
 
   finalize() {
@@ -96,7 +96,7 @@ export class VoxelWorld {
     const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
     this.total = 0;
     for (const [key, list] of lists) {
-      const m = Math.floor(key / 64);
+      const m = Math.floor(key / 256);
       counts[m] += list.length;
       const def = this.matDefs[m];
       const mesh = new THREE.InstancedMesh(this.geo, def.material, list.length);
@@ -278,6 +278,7 @@ export class VoxelWorld {
       const lidx = (x, y, z) => ((y - B.y0) * D + (z - B.z0)) * W + (x - B.x0);
       const yb = B.y0;
       for (let z = B.z0; z <= B.z1; z++) for (let x = B.x0; x <= B.x1; x++) {
+        if (B.anchor && !B.anchor(x, z)) continue; // e.g. a bridge only rests on its banks
         const i = this.idx(x, yb, z);
         if (this.occ[i] && this.bcol[i % this.nxz] === b) { const l = lidx(x, yb, z); vis[l] = 1; q[qt++] = l; }
       }

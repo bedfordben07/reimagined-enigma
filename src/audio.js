@@ -203,6 +203,58 @@ export class Sfx {
     }
     this.hl.g.gain.setTargetAtTime(d > 0 ? Math.min(0.35, 18 / (d + 30)) : 0, t, 0.3);
   }
+  // rushing water (a dam breach, the flood), k 0..1
+  water(k) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
+    if (!this.wt) {
+      const n = this._src(this.noise, true), b = this._src(this.brown, true);
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400;
+      const g = c.createGain(); g.gain.value = 0; n.connect(f); b.connect(f); f.connect(g); g.connect(this.master); n.start(0, 0.4); b.start(0, 1.3);
+      this.wt = { g, f, k: 0 };
+    }
+    if (Math.abs(k - this.wt.k) > 0.01) { this.wt.k = k; this.wt.g.gain.setTargetAtTime(Math.min(0.5, k * 0.5), t, 0.4); this.wt.f.frequency.setTargetAtTime(500 + k * 2200, t, 0.4); }
+  }
+  // car alarms: a whooping two-tone at the distance of the nearest one (0 = none)
+  carAlarm(d) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
+    if (!this.ca) {
+      const o = c.createOscillator(); o.type = 'square'; o.frequency.value = 900;
+      const lfo = c.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 2.2; const lg = c.createGain(); lg.gain.value = 420; lfo.connect(lg); lg.connect(o.frequency);
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = 0.8;
+      const g = c.createGain(); g.gain.value = 0; o.connect(f); f.connect(g); g.connect(this.master); o.start(); lfo.start(); this.ca = { g };
+    }
+    this.ca.g.gain.setTargetAtTime(d > 0 ? Math.min(0.05, 2.2 / (d + 25)) : 0, t, 0.15);
+  }
+  // the civil-defence siren: a slow rising and falling wail over the whole town (k 0..1)
+  raidSiren(k) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
+    if (!this.rs) {
+      const o = c.createOscillator(), o2 = c.createOscillator(); o.type = 'sawtooth'; o2.type = 'sawtooth';
+      const lfo = c.createOscillator(); lfo.frequency.value = 0.09; const lg = c.createGain(); lg.gain.value = 170; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+      o.frequency.value = 420; o2.frequency.value = 422.5;
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1100;
+      const g = c.createGain(); g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(this.master);
+      const s = c.createGain(); s.gain.value = 0.9; g.connect(s); s.connect(this.verbIn);
+      o.start(); o2.start(); lfo.start(); this.rs = { g, k: 0 };
+    }
+    if (Math.abs(k - this.rs.k) > 0.01) { this.rs.k = k; this.rs.g.gain.setTargetAtTime(k * 0.035, t, 1.2); }
+  }
+  // a frightened crowd: a few short shrieks and shouts (k = how many)
+  scream(k = 1) {
+    if (!this.ctx || this._throttle('scream', 700)) return; const t = this.ctx.currentTime;
+    const n = 1 + Math.floor(Math.random() * Math.min(4, 1 + k));
+    for (let i = 0; i < n; i++) {
+      const t0 = t + Math.random() * 0.6, f = 700 + Math.random() * 600;
+      this._tone(t0, { type: 'sawtooth', f0: f, f1: f * (0.6 + Math.random() * 0.3), gain: 0.012 + Math.random() * 0.01, dur: 0.35 + Math.random() * 0.3, attack: 0.04, verb: 0.7 });
+      this._burst(t0, { type: 'bandpass', f0: f * 1.6, f1: f, q: 4, gain: 0.03, dur: 0.3, attack: 0.03, verb: 0.6 });
+    }
+  }
+  // the giant: a deep, grinding mechanical roar
+  roar(k = 1) {
+    if (!this.ctx) return; const t = this.ctx.currentTime;
+    for (const [f, g] of [[38, 0.3], [57, 0.2], [76.5, 0.12], [114, 0.06]]) this._tone(t, { type: 'sawtooth', f0: f * 1.2, f1: f * 0.8, gain: g * k, dur: 2.8, attack: 0.25, verb: 0.9 });
+    this._burst(t, { buf: this.brown, f0: 600, f1: 60, gain: 0.8 * k, dur: 3, attack: 0.3, verb: 0.9 });
+  }
   // AXIOM speaking: a low, detuned chord with a digital edge
   mind() {
     if (!this.ctx || this._throttle('mind', 400)) return; const t = this.ctx.currentTime;

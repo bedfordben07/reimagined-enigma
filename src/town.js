@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { VS } from './voxels.js?v=1796239521';
 import * as T from './textures.js?v=1796239521';
+import { RIVER } from './world.js?v=1796239521';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const MAT = { BRICK: 1, BRICK_TAN: 2, PLASTER: 3, PLASTER_BLUE: 4, CONCRETE: 5, TRIM: 6, GLASS: 7, ROOF: 8, SLAB: 9, TILE: 10, TRIM_DARK: 11, GLASS_LIT: 12, AWN_RED: 13, AWN_GREEN: 14, AWN_BLUE: 15, SIGN_WARM: 16, SIGN_CYAN: 17, SIGN_PINK: 18, WOOD: 19, FABRIC: 20, PLANT: 21, SCREEN: 22 };
+export const MAT = { BRICK: 1, BRICK_TAN: 2, PLASTER: 3, PLASTER_BLUE: 4, CONCRETE: 5, TRIM: 6, GLASS: 7, ROOF: 8, SLAB: 9, TILE: 10, TRIM_DARK: 11, GLASS_LIT: 12, AWN_RED: 13, AWN_GREEN: 14, AWN_BLUE: 15, SIGN_WARM: 16, SIGN_CYAN: 17, SIGN_PINK: 18, WOOD: 19, FABRIC: 20, PLANT: 21, SCREEN: 22, STEEL: 23, CONT_R: 24, CONT_B: 25, CONT_O: 26, CONT_G: 27, HULL: 28, BRIDGE: 29 };
 
 export function makeVoxelMaterials() {
   const std = (tex, extra = {}) => T.pbr(tex, { metalness: extra.metalness ?? 0, ...extra });
@@ -35,6 +36,14 @@ export function makeVoxelMaterials() {
   defs[MAT.FABRIC] = { material: new THREE.MeshStandardMaterial({ color: 0x9a5a48, roughness: 0.95 }), dust: 0x8a6a5a };
   defs[MAT.PLANT] = { material: new THREE.MeshStandardMaterial({ color: 0x3f7a35, roughness: 0.8 }), dust: 0x4a7a40, noTint: true };
   defs[MAT.SCREEN] = { material: new THREE.MeshStandardMaterial({ color: 0x0c1218, emissive: 0x3fa8ff, emissiveIntensity: 1.2, roughness: 0.2 }), dust: 0x555555, noTint: true };
+  // the waterfront: painted steel (takes the tint: yellow cranes), containers, a ship's hull, the bridge
+  defs[MAT.STEEL] = { material: std(T.brushedMetalTex(35, '#d8d8d4', 0.5), { metalness: 0.6 }), dust: 0x9a9a90 };
+  defs[MAT.CONT_R] = { material: std(T.ribbedTex(36, '#a8321f')), dust: 0x8a5040, noTint: true };
+  defs[MAT.CONT_B] = { material: std(T.ribbedTex(37, '#24508a')), dust: 0x506080, noTint: true };
+  defs[MAT.CONT_O] = { material: std(T.ribbedTex(38, '#d6781e')), dust: 0xa08060, noTint: true };
+  defs[MAT.CONT_G] = { material: std(T.ribbedTex(39, '#2f7048')), dust: 0x60806a, noTint: true };
+  defs[MAT.HULL] = { material: std(T.brushedMetalTex(40, '#1f2a36', 0.55), { metalness: 0.5 }), dust: 0x4a5058, noTint: true };
+  defs[MAT.BRIDGE] = { material: std(T.brushedMetalTex(41, '#3d6e68', 0.5), { metalness: 0.5 }), dust: 0x5a7a74, noTint: true };
   return defs;
 }
 
@@ -48,7 +57,7 @@ function litHash(b, st, w, side) {
 }
 
 // Rectangular block with windows, a shopfront, floor slabs and a parapet.
-function block(vox, o) {
+export function block(vox, o) {
   const x0 = vox.cx(o.x), z0 = vox.cz(o.z);
   const W = Math.round(o.w / VS), D = Math.round(o.d / VS);
   const floors = Math.min(21, o.floors); // the voxel world is 65 m tall
@@ -549,8 +558,9 @@ export const CAR_SPOTS = (() => {
   return spots;
 })();
 
-export function buildVoxelTown(vox) {
+export function buildVoxelTown(vox, extra = null) {
   vox.reset();
+  extra?.(vox);
   stadium(vox, 110, -154); clockTower(vox, -22, -110); petrol(vox, 154, 22); constructionSite(vox, -110, 66);
   for (const o of [...LAYOUT, ...OUTER, ...RING, ...EDGE]) {
     if (o.t === 'house') house(vox, o);
@@ -570,7 +580,11 @@ export function buildScenery(scene, renderer) {
   const gSize = 1200;
   setRep(grass, [gSize / 6, gSize / 6]);
   const wetMats = []; // surfaces that turn glossy in the rain
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(gSize, gSize), new THREE.MeshStandardMaterial({ map: grass.map, normalMap: grass.normalMap, aoMap: grass.ormMap, roughnessMap: grass.ormMap, roughness: 1 }));
+  // the river cuts through it (shape y = -world z once laid flat)
+  const gShape = new THREE.Shape([new THREE.Vector2(-gSize / 2, -gSize / 2), new THREE.Vector2(gSize / 2, -gSize / 2), new THREE.Vector2(gSize / 2, gSize / 2), new THREE.Vector2(-gSize / 2, gSize / 2)]);
+  gShape.holes.push(new THREE.Path([new THREE.Vector2(RIVER.x0, -(gSize / 2 - 1)), new THREE.Vector2(RIVER.x1, -(gSize / 2 - 1)), new THREE.Vector2(RIVER.x1, -RIVER.z0), new THREE.Vector2(RIVER.x0, -RIVER.z0)]));
+  setRep(grass, [1 / 6, 1 / 6]);
+  const ground = new THREE.Mesh(new THREE.ShapeGeometry(gShape), new THREE.MeshStandardMaterial({ map: grass.map, normalMap: grass.normalMap, aoMap: grass.ormMap, roughnessMap: grass.ormMap, roughness: 1 }));
   wetMats.push(ground.material);
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; group.add(ground);
 
@@ -585,6 +599,7 @@ export function buildScenery(scene, renderer) {
   };
   const roads = [ // [cx, cz, along x?, length]
     ...[-176, -132, -88, -44, 0, 44, 88, 132, 176].flatMap((c) => [[c, 0, false, 362], [0, c, true, 362]]),
+    [212.5, 0, true, 63], [332, 0, true, 96], [301, 0, false, 362], // out over the bridge to the docks
   ];
   for (const [x, z, alongX, len] of roads) {
     const r = new THREE.Mesh(new THREE.PlaneGeometry(10, len), roadMat(len));

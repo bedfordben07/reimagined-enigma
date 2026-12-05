@@ -98,7 +98,7 @@ const ID = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 const G = -20;
 // how far from the town centre it can roam (the flat ground around the town)
 export const DUMMY_BOUND = WORLD_HALF - 300; // it follows you anywhere
-const inTown = (x, z) => Math.abs(x) < 182 && Math.abs(z) < 182;
+const inTown = (x, z) => x > -182 && x < 382 && Math.abs(z) < 182; // the voxel town and the waterfront
 const clampB = (x) => Math.max(-DUMMY_BOUND, Math.min(DUMMY_BOUND, x));
 const BREAK_SPEED = 17;
 

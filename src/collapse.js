@@ -125,12 +125,12 @@ export class Collapses {
     let ground = null, crushes = 0;
     const speed = C.phase === 'tip' ? C.omega * C.height : C.v.length();
     for (let pi = 0; pi < C.probes.length; pi++) {
-      const l = C.probes[pi], p = this._world(C, l, _v);
-      if (p.y < 0.3) {
+      const l = C.probes[pi], p = this._world(C, l, _v), fl = g.floorAt ? g.floorAt(p.x, p.z) : 0;
+      if (p.y < fl + 0.3) {
         // while it's still tipping, touching the ground just moves the hinge out to that edge and it keeps going over
         if (C.phase === 'tip' && C.theta < 0.75) {
           const ahead = (p.x - C.group.position.x) * C.lean.x + (p.z - C.group.position.z) * C.lean.z;
-          if (ahead > 0.3) { this._repivot(C, p.clone().setY(0.3)); C.grounded = true; C.omega *= 0.8; g.smash(p.clone().setY(0.6), 2, { outward: 5, up: 3 }); g.sfx.crumble?.(200); }
+          if (ahead > 0.3) { this._repivot(C, p.clone().setY(fl + 0.3)); C.grounded = true; C.omega *= 0.8; g.smash(p.clone().setY(0.6), 2, { outward: 5, up: 3 }); g.sfx.crumble?.(200); }
           continue;
         }
         if (C.t < C.grace) continue;
@@ -156,7 +156,7 @@ export class Collapses {
     let n = 0;
     for (let k = 0; k < C.cells.length; k++) {
       this._world(C, C.local[k], p);
-      if (p.y < 0.25) p.y = 0.3;
+      { const fl = g.floorAt ? g.floorAt(p.x, p.z) : 0; if (p.y < fl + 0.25) p.y = fl + 0.3; }
       if (k % every) { if (k % (every * 25) === 0) g.fx.dust.emit(p, _a.set(0, 3, 0), new THREE.Color(0.55, 0.52, 0.48), 4, 4, 2.2, 0.45); continue; }
       r.subVectors(p, C.group.position);
       vel.crossVectors(w, r).add(lin).multiplyScalar(0.45).add(_a.set((Math.random() - 0.5) * 6, Math.random() * 5, (Math.random() - 0.5) * 6));

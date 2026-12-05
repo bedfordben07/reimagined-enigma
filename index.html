@@ -122,6 +122,25 @@
   #bubble { position: fixed; left: 0; top: 0; max-width: 220px; padding: 7px 11px; border-radius: 12px; background: #fffdf6; color: #1c1a14; font: 600 14px/1.25 var(--display); box-shadow: 0 3px 10px rgba(0,0,0,0.35); pointer-events: none; white-space: nowrap; transform-origin: 50% 100%; will-change: transform; }
   #bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #fffdf6; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #0d0f10; font-size: 14px; letter-spacing: 0.3em; color: var(--amber); }
+  #raidBar { position: fixed; left: 50%; top: calc(118px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+  #raidBar[hidden] { display: none; }
+  #raidBar .rn { font-size: 13px; letter-spacing: 0.22em; color: #ffb070; }
+  #raidBar .rn b { color: #ff7a2a; font-size: 15px; margin-right: 8px; }
+  #raidBar .rb { position: relative; width: min(520px, 80vw); height: 11px; border-radius: 3px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,140,60,0.55); overflow: hidden; }
+  #raidBar .rb i { position: absolute; inset: 0; background: linear-gradient(90deg, #ff3a10, #ffa030); transform-origin: 0 50%; }
+  #raidBar .rb u { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(0,0,0,0.7); text-decoration: none; }
+  #raidBar.crit .rb { border-color: #fff; box-shadow: 0 0 12px #ff9a40; }
+  #news { position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; width: min(680px, calc(100vw - 660px)); display: flex; align-items: center; height: 30px; background: rgba(12,14,18,0.86); border: 1px solid rgba(255,255,255,0.14); border-radius: 3px; overflow: hidden; pointer-events: none; font: 600 14px var(--display); }
+  #news[hidden] { display: none; }
+  #news .live { flex: none; height: 100%; display: grid; place-items: center; padding: 0 10px; background: #c8221a; color: #fff; letter-spacing: 0.16em; font-size: 12px; }
+  #news .live::before { content: '● '; animation: blink 1s steps(2) infinite; }
+  #news .chan { flex: none; padding: 0 10px; color: var(--amber); letter-spacing: 0.14em; font-size: 12px; border-right: 1px solid rgba(255,255,255,0.15); }
+  #news .crawl { flex: 1; overflow: hidden; white-space: nowrap; position: relative; height: 100%; }
+  #newsText { position: absolute; top: 50%; left: 100%; transform: translateY(-50%); white-space: nowrap; color: var(--ink); animation: crawl 11s linear forwards; }
+  @keyframes crawl { from { left: 100%; transform: translate(0, -50%); } to { left: 0; transform: translate(-100%, -50%); } }
+  @keyframes blink { 50% { opacity: 0.2; } }
+  @media (max-width: 1180px) { #news { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 32px); } }
+  @media (prefers-reduced-motion: reduce) { #newsText { animation: none; left: 8px; } }
   @media (max-width: 640px) { #help { display: none; } #hudR { font-size: 11px; } }
 </style>
 <!-- polyfills import maps for older Safari/Chrome so the three.js modules still load -->
@@ -146,6 +165,8 @@
 </div>
 <div id="wheel" hidden></div>
 <div id="mindBox"><span class="who">AXIOM ›</span> <span id="mindVoice"></span><div id="mindStatus">DORMANT</div></div>
+<div id="raidBar" hidden><div class="rn"><b>BEHEMOTH</b><span id="raidPhase">PHASE 1</span></div><div class="rb"><i id="raidFill"></i><u style="left:33%"></u><u style="left:66%"></u></div></div>
+<div id="news" hidden><span class="live">LIVE</span><span class="chan">RTN NEWS</span><span class="crawl"><span id="newsText"></span></span></div>
 <div id="banner" hidden><b id="bannerText">WAVE 1</b><span id="bannerSub">ROOKIE</span></div>
 
 <div id="hudL" class="panel">
@@ -171,6 +192,7 @@
   <button type="button" data-spawn="C"><kbd>C</kbd> Stalker <em>cloaked assassin</em></button>
   <button type="button" data-spawn="B"><kbd>B</kbd> Builder <em>repairs relays, heals units</em></button>
   <button type="button" data-spawn="A"><kbd>A</kbd> AXIOM PRIME <em>the hive mind in person</em></button>
+  <button type="button" data-spawn="G"><kbd>G</kbd> GIANT RAID <em>a 37 m giant marches on the town · 3 phases</em></button>
   <button type="button" data-spawn="S"><kbd>S</kbd> Survival <em>endless waves · how long can you last?</em></button>
   <button type="button" data-spawn="9"><kbd>9</kbd> Purge AXIOM's memory <em>it forgets you</em></button>
   <button type="button" data-spawn="0"><kbd>0</kbd> Clear all</button>
@@ -205,6 +227,8 @@
   <div class="row"><span>Right click <kbd>K</kbd></span><span>laser eyes</span></div>
   <div class="row"><span><kbd>E</kbd></span><span>grab · throw (dummies, Mimics, tanks, cars)</span></div>
   <div class="row"><span><kbd>R</kbd></span><span>spawn menu: dummy, champion, Colossus, Warlord (max 2)</span></div>
+  <div class="row"><span><kbd>R</kbd> <kbd>G</kbd></span><span>giant raid: hit the glowing weak points</span></div>
+  <div class="row"><span>East of town</span><span>river, bridge, docks · break the dam to flood the streets</span></div>
   <div class="row"><span><kbd>T</kbd></span><span>rebuild town</span></div>
   <div class="row"><span><kbd>V</kbd></span><span>switch character</span></div>
   <div class="row"><span><kbd>O</kbd></span><span>ink outlines on/off</span></div>

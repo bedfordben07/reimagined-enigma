@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { groundH } from './world.js?v=1796239521';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
-const inTown = (x, z) => Math.abs(x) < 182 && Math.abs(z) < 182;
+const inTown = (x, z) => x > -182 && x < 382 && Math.abs(z) < 182; // the voxel town and the waterfront
 const floorAt = (x, z) => (inTown(x, z) ? 0 : groundH(x, z));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 

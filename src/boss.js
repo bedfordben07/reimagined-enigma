@@ -9,7 +9,7 @@ import { brushedMetalTex, pbr } from './textures.js?v=1796239521';
 import { groundH } from './world.js?v=1796239521';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _r1 = new THREE.Vector3(), _r2 = new THREE.Vector3();
-const inTown = (x, z) => Math.abs(x) < 182 && Math.abs(z) < 182;
+const inTown = (x, z) => x > -182 && x < 382 && Math.abs(z) < 182; // the voxel town and the waterfront
 // pick a move by weight, making the last couple of moves much less likely
 function weighted(w, recent = []) {
   const ww = { ...w }; for (const r of recent || []) if (ww[r]) ww[r] *= 0.2;
@@ -245,7 +245,7 @@ export class Colossus {
         K.fired = true; A.charge = 0;
         const p = this.pos.clone().addScaledVector(fw, 0.9 * this.S).add(_b.set(0, 1.2 * this.S, 0));
         g.fx.wave(p, 3 * this.S, 0.4, new THREE.Color(3, 1.4, 0.6)); g.sfx.boom(2); g.shake(0.6);
-        for (let k = 1; k <= 5; k++) { const q = p.clone().addScaledVector(fw, k * 5).setY(Math.max(1, p.y - k * 2)); if (Math.abs(q.x) < 182 && Math.abs(q.z) < 182) g.smash(q, 3, { vel: fw.clone().multiplyScalar(30), outward: 10, up: 3, max: 900 }); g.blastAll(q, 8, 30, fw, 0.6); }
+        for (let k = 1; k <= 5; k++) { const q = p.clone().addScaledVector(fw, k * 5).setY(Math.max(1, p.y - k * 2)); if (inTown(q.x, q.z)) g.smash(q, 3, { vel: fw.clone().multiplyScalar(30), outward: 10, up: 3, max: 900 }); g.blastAll(q, 8, 30, fw, 0.6); }
         const pc = g.chest(), toP = pc.clone().sub(p); const dist = toP.length();
         if (dist < 32 && toP.normalize().dot(fw) > 0.5) { g.knockPlayer(fw.clone().add(_b.set(0, 0.3, 0)), 65, 'blast'); g.hurtPlayer(32 * (1 - dist / 36)); }
       }
@@ -253,12 +253,12 @@ export class Colossus {
     } else if (K.k === 'march') {
       // three thundering stomps as it strides at you
       this.pos.addScaledVector(fw, this.walkSpeed * 1.4 * dt);
-      this.pos.y = Math.abs(this.pos.x) < 182 && Math.abs(this.pos.z) < 182 ? 0 : groundH(this.pos.x, this.pos.z);
+      this.pos.y = inTown(this.pos.x, this.pos.z) ? 0 : groundH(this.pos.x, this.pos.z);
       if (K.t > 0.55 * (K.n + 1) && K.n < 3) {
         K.n++;
         const p = this.pos.clone().addScaledVector(fw, 0.3 * this.S);
         g.fx.ring(p, 3 * this.S); g.sfx.boom(1.4); g.shake(0.5); g.blastAll(p, 2.5 * this.S, 30, null, 1);
-        if (Math.abs(p.x) < 182 && Math.abs(p.z) < 182) g.smash(p.clone().add(_b.set(0, 0.4, 0)), 0.45 * this.S, { outward: 10, up: 6, max: 1200 });
+        if (inTown(p.x, p.z)) g.smash(p.clone().add(_b.set(0, 0.4, 0)), 0.45 * this.S, { outward: 10, up: 6, max: 1200 });
         const pc = g.chest(), pd = Math.hypot(pc.x - p.x, pc.z - p.z); if (pd < 2.5 * this.S && pc.y - p.y < 6) { g.knockPlayer(_b.set(pc.x - p.x, 0, pc.z - p.z), 40, 'slam'); g.hurtPlayer(22); }
       }
       if (K.n >= 3 && K.t > 2) this.atk = null;
@@ -441,7 +441,7 @@ export class Warlord extends Colossus {
         K.fired = true; A.charge = 0; A.punchT = 1;
         const p = this.pos.clone().addScaledVector(fw, 1.5);
         g.fx.ring(p, 26); g.fx.wave(p.clone().add(_b.set(0, 0.5, 0)), 14, 0.45, new THREE.Color(3, 1, 5)); g.sfx.boom(1.8); g.shake(0.6);
-        if (Math.abs(p.x) < 182 && Math.abs(p.z) < 182) g.smash(p.clone().add(_b.set(0, 0.3, 0)), 3, { outward: 12, up: 8, max: 1500 });
+        if (inTown(p.x, p.z)) g.smash(p.clone().add(_b.set(0, 0.3, 0)), 3, { outward: 12, up: 8, max: 1500 });
         g.blastAll(p, 22, 34, null, 1.3);
         const pc = g.chest(), pd = Math.hypot(pc.x - p.x, pc.z - p.z); if (pd < 22 && pc.y - p.y < 5) { g.knockPlayer(_b.set(pc.x - p.x, 0, pc.z - p.z), 30 + 30 * (1 - pd / 22), 'slam'); g.hurtPlayer(26 * (1 - pd / 24)); }
       }

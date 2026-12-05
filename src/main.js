@@ -14,7 +14,10 @@ import { Dummy, VARIANTS } from './dummy.js?v=1796239521';
 import { Robot } from './robot.js?v=1796239521';
 import { Spectre } from './spectre.js?v=1796239521';
 import { Volt, Titan, Regent, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796239521';
-import { buildWorld, groundH, WORLD_HALF } from './world.js?v=1796239521';
+import { buildWorld, groundH, WORLD_HALF, RIVER, riverK } from './world.js?v=1796239521';
+import { buildWaterfront, Waterfront } from './waterfront.js?v=1796239521';
+import { Crowd } from './crowd.js?v=1796239521';
+import { Behemoth, Raid, PHASES } from './raid.js?v=1796239521';
 import { Relays } from './relays.js?v=1796239521';
 import { Overmind } from './mind.js?v=1796239521';
 import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796239521';
@@ -135,11 +138,15 @@ for (let i = 0; i < 6; i++) {
 // ---------------------------------------------------------------- world
 const matDefs = makeVoxelMaterials();
 const vox = new VoxelWorld(scene, matDefs);
-buildVoxelTown(vox);
+let wfIds = null;
+buildVoxelTown(vox, (v) => { wfIds = buildWaterfront(v); });
+// below street level but in the river (not the tunnels)
+function isUnder() { return player.pos.y < -0.4 && riverK(player.pos.x, player.pos.z) <= 0; }
 const { lampLights, traffic, wetMats, lampMats, leafTime } = buildScenery(scene, renderer);
 const world = buildWorld(scene);
 const MACH = 343;
 const debris = new DebrisSystem(scene, vox, matDefs, 4500);
+debris.floorAt = (x, z) => (x > RIVER.x0 + 0.5 && x < RIVER.x1 - 0.5 && z > RIVER.z0 ? RIVER.bed : 0);
 const fx = new Effects(scene);
 const sfx = new Sfx();
 // heroes are built the first time they're picked (each carries its own set of armour textures)
@@ -219,6 +226,7 @@ function smash(center, radius, o = {}) {
   }
   sfx.crumble(removed.length);
   if (glass) sfx.glass();
+  if (typeof crowd !== 'undefined') { if (radius > 0.9) crowd.alarm(center, 14 + radius * 9, radius / 2.5); addHot(center, removed.length); }
   birds.scare(center, 18 + radius * 4);
   debris.blast(center, radius * 2, outward * 0.5);
   return removed.length;
@@ -286,12 +294,20 @@ const fire = new FireSystem({
   playerChest: () => chestPos(new THREE.Vector3()), shake: (k) => { shake = Math.min(1, shake + k); },
 });
 cars.onWreck = (c) => fire.igniteCar(c);
+const waterfront = new Waterfront({
+  scene, vox, fx, sfx, cars, props, fire, banner: (a, b, t) => banner(a, b, t), news: (t, k) => news?.(t, k),
+  score: (n, label) => { game.score += n; }, shake: (k) => { shake = Math.min(1, shake + k); },
+}, wfIds);
+const crowd = new Crowd({
+  scene, vox, sfx, water: (x, z) => waterfront.floodAt(x, z), current: (x, z, o) => waterfront.current(x, z, o),
+  onPanic: (n) => { if (n > 6 && life) life.addHeat(n * 6); },
+});
 // whole storeys giving way: the top of a building comes down in one piece
 let crushHurtT = 0;
 const collapses = new Collapses({
   scene, vox, matDefs, fx, sfx, smash, spawnPiece, blastAll: (...a) => blastAll(...a),
-  debrisRoom: () => debris.cap - debris.count,
-  onStart: (C) => { if (C.size > 400) { banner('IT\'S COMING DOWN', '', 1.4); mind?.event?.('destruction'); } shake = Math.min(1, shake + 0.25); },
+  debrisRoom: () => debris.cap - debris.count, floorAt: (x, z) => debris.floorAt(x, z),
+  onStart: (C) => { crowd?.alarm(C.group.position, 110, 3); if (C.size > 400) { banner('IT\'S COMING DOWN', '', 1.4); mind?.event?.('destruction'); } shake = Math.min(1, shake + 0.25); },
   hitThings: (p, r, vel) => {
     const pc = chestPos(tmp3);
     if (crushHurtT <= 0 && pc.distanceTo(p) < r + 0.8) { crushHurtT = 0.6; knockPlayer(vel.clone().setY(-2), 26, 'blast'); hurtPlayer(18); }
@@ -303,6 +319,8 @@ const collapses = new Collapses({
     sfx.boom(1 + k); sfx.crumble(400); game.score += Math.round(n * 0.8);
     const d = at.distanceTo(player.pos); shake = Math.min(1, shake + (0.4 + 0.6 * k) * Math.max(0, 1 - d / 140));
     if (n > 600) banner('TOWER DOWN', `+${Math.round(n * 0.8)}`, 1.6);
+    crowd?.alarm(at, 120, 3); addHot(at, n * 2);
+    if (n > 900) news(`BREAKING: Building collapses ${placeName(at)}`, 'collapse');
     if (life) life.addHeat(n * 0.5);
   },
 });
@@ -316,6 +334,7 @@ function blastAll(center, radius, strength, dir = null, up) {
   if (!dummyA.ctx.src && strength >= 14 && (dummies.some((d) => d.active && d.chest(tmp3).distanceTo(center) < radius) || liveBosses().some((b) => b._distTo(center) < radius))) mind?.observe('blast');
   if (!dummyA.ctx.src && strength >= 14) for (const d of dummies) if (d.active && d.adapt && d.chest(tmp3).distanceTo(center) < radius) d.observe('blast');
   birds.scare(center, radius * 3 + 10);
+  crowd?.blast(center, radius, strength);
 }
 
 
@@ -400,12 +419,14 @@ const powers = new Powers({
   },
 });
 life = new Life({
+  hotspot: () => (hot.k > 250 ? hot.p : null),
   scene, fx, sfx, vox, smash, blastAll, cars, dummy, get fire() { return fire; },
   score: (n, label) => { game.score += n; banner(label, `+${n.toLocaleString()}`, 1.4); },
   hurtPlayer: (d) => hurtPlayer(d), knockPlayer: (d, p) => knockPlayer(d, p, 'blast'), playerChest: () => chestPos(new THREE.Vector3()),
   policeMode: () => settings.police,
   onWanted: (w, msg) => {
     $('wanted').textContent = w ? '★'.repeat(w) + '☆'.repeat(5 - w) : '—';
+    if (msg && w >= 3) news(w >= 5 ? 'Military in full assault on the town · gunships over the rooftops' : w >= 4 ? 'Army tanks roll into town as the rampage continues' : `Police respond in force to destruction ${placeName(player.pos)}`, 'wanted' + w);
     if (msg) { banner('WANTED ' + '★'.repeat(w), msg, 2.2); sfx.policeSiren && w >= 3 && sfx.alarm?.(); if (w >= 3 && mind?.met) mind.say(['Your own kind are turning on you. How human.', 'The humans have sent their machines. Primitive. Loud.', 'Let them try. I will watch.'][w - 3] || 'Everything they have.', 1); }
   },
 });
@@ -505,7 +526,7 @@ function despawn(e) {
 const enemyCap = () => (survival.on ? 5 : 2);
 function spawnEnemy(type, opt = {}) {
   for (const e of [...enemies]) if (!e.ref.active) enemies.splice(enemies.indexOf(e), 1);
-  if (!opt.summoned && enemies.length >= enemyCap()) despawn(enemies.find((e) => !(e.ref instanceof AxiomPrime)) || enemies[0]);
+  if (!opt.summoned && enemies.length >= enemyCap()) despawn(enemies.find((e) => !(e.ref instanceof AxiomPrime) && !e.ref.isRaid) || enemies[0]);
   const f = fwdH(new THREE.Vector3());
   if (type === 'dummy' || type === 'champion') {
     const d = dummies.find((x) => !x.active && !x.isHelper) || (opt.summoned ? null : dummies[0]);
@@ -556,10 +577,111 @@ function spawnEnemy(type, opt = {}) {
     banner(b.name, type === 'warlord' ? '"Kneel."' : 'boss incoming', 2.5);
   }
 }
+// ---------------------------------------------------------------- the raid
+const raidCtx = Object.assign(Object.create(bossCtx), {
+  banner: (a, b, t) => banner(a, b, t),
+  onCrit: (at) => { sfx.clang(); fx.wave(at.clone(), 5, 0.25, new THREE.Color(6, 2.4, 0.4)); critT = 0.6; },
+  onPhase: (b, p) => { banner(`PHASE ${p + 1} · ${PHASES[p].name}`, PHASES[p].sub, 3); news(p === 1 ? 'The giant has been brought to its knees · but something is opening in its chest' : 'The giant is back on its feet and it is ANGRY', 'raidphase' + p); },
+  onTakedown: () => { slowT = 2.8; },
+});
+let critT = 0, slowT = 0;
+const raid = new Raid({
+  get player() { return player; }, sfx, banner: (a, b, t) => banner(a, b, t), news: (t, k) => news(t, k),
+  shake: (k) => { shake = Math.min(1, shake + k); },
+  startBoss: (at) => {
+    let b = bossPool.find((x) => x instanceof Behemoth && !x.active);
+    if (!b) { b = new Behemoth(raidCtx); bossPool.push(b); }
+    b.spawn(player.pos, 0, at);
+    enemies.push({ kind: 'boss', ref: b });
+    return b;
+  },
+});
+
+// ---------------------------------------------------------------- the town reacts
+// where the most damage has been done lately (the news helicopters go there)
+const hot = { p: new THREE.Vector3(), k: 0, blocks: 0, money: 0 };
+function addHot(p, w) {
+  hot.blocks += w;
+  if (hot.k < 1 || p.distanceTo(hot.p) < 70) { hot.p.lerp(p, w / (hot.k + w)); hot.k += w; }
+  else if (w > hot.k * 0.4) { hot.p.copy(p); hot.k = w + hot.k * 0.3; }
+}
+// a name for where something happened, for the news
+const PLACES = [[-22, -110, 'at the clock tower'], [110, -154, 'by the stadium'], [154, 22, 'at the petrol station'], [-110, 66, 'at the construction site'], [264, 0, 'on the River Bridge'], [264, -175, 'at the dam'], [275, 65, 'at the docks'], [0, 0, 'in the town square']];
+function placeName(p) {
+  for (const [x, z, n] of PLACES) if (Math.hypot(p.x - x, p.z - z) < 28) return n;
+  if (p.x > RIVER.x1) return 'at the docks';
+  if (p.x > 190) return 'by the river';
+  if (Math.abs(p.x) < 90 && Math.abs(p.z) < 90) return 'in the old town';
+  if ((p.x > 0) === (p.z > 0)) return 'downtown';
+  return p.z > 0 ? 'on the south side' : 'on the north side';
+}
+// the news ticker: breaking headlines scroll along the bottom of the screen
+const newsQ = [], newsSeen = new Map();
+let newsT = 0;
+function news(text, kind = text) {
+  const now = performance.now();
+  if (newsSeen.has(kind) && now - newsSeen.get(kind) < 25000) return;
+  newsSeen.set(kind, now);
+  if (newsQ.length > 4) newsQ.shift();
+  newsQ.push(text);
+}
+function updateNews(dt) {
+  newsT -= dt;
+  const el = $('news');
+  if (newsT <= 0) {
+    if (newsQ.length) {
+      const t = newsQ.shift(); el.hidden = false; $('newsText').textContent = t;
+      const n = $('newsText'); n.style.animation = 'none'; void n.offsetWidth; n.style.animation = '';
+      newsT = 11;
+    } else el.hidden = true;
+  }
+  // damage estimate milestones
+  const money = hot.blocks * 2600;
+  for (const [m, label] of [[5e6, '$5 million'], [25e6, '$25 million'], [1e8, '$100 million'], [2.5e8, '$250 million'], [5e8, '$500 million'], [1e9, '$1 BILLION']]) {
+    if (money >= m && hot.money < m) { hot.money = m; news(`Damage to the town now estimated at over ${label}`, 'money' + m); break; }
+  }
+  // landmarks
+  for (const L of landmarks) if (!L.gone && L.total && L.rem / L.total > 0.45) { L.gone = true; news(L.line, 'lm' + L.name); game.score += 5000; }
+}
+// landmark buildings, found by the block standing at their footprint
+const bRemoved = new Map();
+const landmarks = [];
+function findBuilding(x, z) {
+  for (let r = 0; r < 8; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { const cx = vox.cx(x + dx), cz = vox.cz(z + dz); if (cx < 0 || cz < 0 || cx >= vox.nx || cz >= vox.nz) continue; const b = vox.bcol[cz * vox.nx + cx]; if (b) return b; }
+  return 0;
+}
+for (const [name, b, line] of [
+  ['clock', findBuilding(-22, -110), 'The town clock tower has been destroyed'], ['stadium', findBuilding(110 - 13, -154), 'BREAKING: The stadium lies in ruins'],
+  ['bridge', wfIds.bridge, 'The River Bridge is gone · the town is cut off from the docks'], ['ship', wfIds.ship, 'Cargo ship torn apart at its moorings'],
+  ['dam', wfIds.dam, 'Dam crumbling · engineers fear a total failure'], ['office', findBuilding(359, 19), 'Harbour office tower reduced to rubble'],
+]) if (b) { const B = vox.buildings[b]; landmarks.push({ name, b, line, rem: 0, total: B.layer0 ? B.layer0.reduce((a, c) => a + c, 0) : 0 }); }
+const lmByB = new Map(landmarks.map((L) => [L.b, L]));
+// car alarms: anything that knocks a parked car about sets it off; the indicators flash with it
+const alarmLights = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.12, 0.08), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 2.6, 0.3) }), 160);
+alarmLights.frustumCulled = false; alarmLights.userData.noOutline = true; scene.add(alarmLights);
+const ALARM_OFF = [[-0.86, 0.05, 2.15], [0.86, 0.05, 2.15], [-0.86, 0.1, -2.15], [0.86, 0.1, -2.15]].map(([x, y, z]) => new THREE.Vector3(x, y, z));
+const _am = new THREE.Matrix4();
+function updateAlarms(dt) {
+  let n = 0, near = 1e9;
+  const on = (time % 0.7) < 0.35;
+  for (const c of cars.cars) {
+    if (c.burnt || c.burning) { c.alarmT = 0; continue; }
+    if (c.asleep && !(c.alarmT > 0)) c.alarmDone = false;
+    if (!(c.alarmT > 0) && !c.alarmDone && !c.asleep && c.v.lengthSq() > 6) c.alarmT = 22 + Math.random() * 18;
+    if (!(c.alarmT > 0)) continue;
+    c.alarmT -= dt; if (c.alarmT <= 0) { c.alarmDone = true; continue; }
+    near = Math.min(near, c.p.distanceTo(player.pos));
+    if (on && n + 4 <= 160) for (const o of ALARM_OFF) { tmp.copy(o).applyQuaternion(c.q).add(c.p); alarmLights.setMatrixAt(n++, _am.makeRotationFromQuaternion(c.q).setPosition(tmp)); }
+  }
+  alarmLights.count = n; alarmLights.instanceMatrix.needsUpdate = true;
+  sfx.carAlarm?.(near < 250 ? near : 0);
+}
+
 const spawnMenu = { open: false };
 function toggleSpawnMenu(v = !spawnMenu.open) { spawnMenu.open = v; $('spawnMenu').hidden = !v; }
 function spawnChoice(k) {
-  if (k === 0) { for (const e of [...enemies]) despawn(e); banner('CLEARED', '', 0.8); }
+  if (k === 0) { for (const e of [...enemies]) despawn(e); raid.stop(); banner('CLEARED', '', 0.8); }
+  else if (k === 'G') raid.start();
   else if (k === 9) mind.purge();
   else if (k === 'A') spawnEnemy('prime');
   else if (k === 'N') spawnEnemy('sniper');
@@ -584,6 +706,7 @@ heroP = new HeroPowers({
   targets: () => {
     const c = chestPos(new THREE.Vector3()), list = [];
     for (const d of dummies) if (d.active && !d.ko) list.push({ pos: () => (d.active && !d.ko ? d.chest(new THREE.Vector3()) : null) });
+    for (const b of liveBosses()) if (b.weakPoints) b.weakPoints().forEach((_, k) => list.push({ hit: (p) => { const w = b.weakPoints()[k]; return !!w && w.distanceTo(p) < 4; }, pos: () => b.weakPoints()[k] || null }));
     for (const b of liveBosses()) list.push({ hit: (p) => b.active && !b.dead && b._distTo(p) < (b.radius || 1) + 0.7, pos: () => (b.active && !b.dead ? b.pos.clone().add(new THREE.Vector3(0, b.chestY ?? (b.S || 1) * 1.2, 0)) : null) });
     for (const T of life._targets()) if (!(T.o.ally > 0)) { const o = T.o, y = T.kind === 'gunship' ? 0 : 1.2; list.push({ pos: () => (o.dead || o.wrecked ? null : o.p.clone().add(new THREE.Vector3(0, y, 0))) }); }
     for (const d of hounds.dogs || []) if (!d.dead) list.push({ pos: () => (d.dead ? null : d.p.clone().add(new THREE.Vector3(0, 0.8, 0))) });
@@ -817,6 +940,9 @@ function updateGame(dt) {
   let tgtName = 'PRESS R TO SPAWN AN ENEMY', tgtK = 0, bestD = 1e9;
   for (const d of dummies) if (d.active && !d.ko) { const dd = d.chest(tmp).distanceTo(player.pos); if (dd < bestD) { bestD = dd; tgtName = d.v.name.toUpperCase() + (d.adapt ? `${d.adapt.level ? ` · ADAPTED ×${d.adapt.level}` : ''}${helpers.alive && !d.isHelper ? ` · ${helpers.alive} ECHO${helpers.alive > 1 ? 'ES' : ''}` : ''}` : d.v.invulnerable ? ' · INDESTRUCTIBLE' : ''); tgtK = d.hp / d.v.hp; } }
   for (const b of liveBosses()) { const dd = b._distTo(player.pos); if (dd < bestD) { bestD = dd; tgtName = b.name; tgtK = b.hp / b.max; } }
+  const rb = raid.boss && raid.boss.active && !raid.boss.dead ? raid.boss : null;
+  $('raidBar').hidden = !rb;
+  if (rb) { $('raidPhase').textContent = `PHASE ${rb.phase + 1} · ${PHASES[rb.phase].name}`; $('raidFill').style.transform = `scaleX(${Math.max(0, rb.hp / rb.max)})`; $('raidBar').classList.toggle('crit', critT > 0); }
   $('waveName').textContent = (survival.on ? `SURVIVAL · WAVE ${survival.wave} · ` : '') + tgtName;
   $('dhpFill').style.transform = `scaleX(${Math.max(0, tgtK)})`;
   $('scoreVal').textContent = Math.round(game.score).toLocaleString();
@@ -1054,7 +1180,7 @@ addEventListener('keydown', (e) => {
       Digit1: kid === 'titan' ? 'boulder' : kid === 'volt' ? 'overdrive' : kid === 'regent' ? 'hex' : 'missiles', Digit2: kid === 'titan' ? 'pound' : kid === 'volt' ? 'storm' : kid === 'regent' ? 'ward' : 'quake', Digit3: kid === 'titan' ? 'rage' : kid === 'regent' ? 'dominion' : 'dash' }[e.code];
     if (P && !spawnMenu.open && !picker.open) { lastPower = { name: P, t: time }; if (enemies.length) mind.power(P); }
   }
-  if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S', KeyN: 'N', KeyC: 'C', KeyB: 'B', KeyD: 'D' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
+  if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S', KeyN: 'N', KeyC: 'C', KeyB: 'B', KeyD: 'D', KeyG: 'G' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
   if (picker.open) { const k = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]; if (k != null) pickUpgrade(k); return; }
   if (e.code === 'Digit4') { if (ult.k >= 1) { ult.k = 0; nuke(chestPos(new THREE.Vector3())); } else banner('NOVA', `charging · ${Math.round(ult.k * 100)}%`, 0.8); return; }
   if (e.code === 'Digit5') { if (shield.on) shield.on = false; else if (shield.e > 0.1) { shield.on = true; for (const d of dummies) if (d.active) d.observe('shield'); if (enemies.length) mind.observe('shield'); sfx.freeze(true); setTimeout(() => sfx.freeze(false), 60); } return; }
@@ -1113,7 +1239,7 @@ function respawnDummy() {
   game.nextWaveT = -1;
 }
 function rebuildTown() {
-  debris.clear(); collapses.clear(); puddles.clear(); life.reset(); cata.on = false; cata.queue.length = 0; buildVoxelTown(vox); fx.clearScorch(); relays.build(); mind.setRelays(relays.alive, relays.total, true); under.clear(); train.newTrain(); RW.snaps.length = 0; RW.log.length = 0;
+  debris.clear(); collapses.clear(); puddles.clear(); life.reset(); cata.on = false; cata.queue.length = 0; buildVoxelTown(vox, (v) => { buildWaterfront(v); }); waterfront.reset(); crowd.reset(); for (const L of landmarks) { L.rem = 0; L.gone = false; } hot.k = 0; fx.clearScorch(); relays.build(); mind.setRelays(relays.alive, relays.total, true); under.clear(); train.newTrain(); RW.snaps.length = 0; RW.log.length = 0;
   player.holding = false; player.throwWind = 0; if (player.holdingCar) { cars.release(player.holdingCar, new THREE.Vector3(), null); player.holdingCar = null; }
 }
 
@@ -1392,7 +1518,7 @@ function updatePlayer(dt) {
     }
     let gh = groundH(player.pos.x, player.pos.z), inTunnel = false;
     if (pocket.inside) gh = pocket.floorAt(player.pos.x, player.pos.z, player.pos.y) ?? -1e9;
-    else if (player.pos.y < -0.4 || (under.corridorAt(player.pos.x, player.pos.z) && under.openAt(player.pos.x, player.pos.z))) { gh = under.constrain(player.pos); inTunnel = true; if (player.pos.y < gh) {} }
+    else if (isUnder() || (under.corridorAt(player.pos.x, player.pos.z) && under.openAt(player.pos.x, player.pos.z))) { gh = under.constrain(player.pos); inTunnel = true; if (player.pos.y < gh) {} }
     if (player.pos.y < gh) {
       if (v.y < -20 && gh < -2.5 && !inTunnel) { for (let i = 0; i < 20; i++) fx.dust.emit(player.pos, rndVec(new THREE.Vector3(), 6).setY(8 + Math.random() * 10), new THREE.Color(0.8, 0.88, 0.95), 1.5, 1.4, 1.8, 0.5); } // splash
       player.pos.y = gh;
@@ -1785,7 +1911,7 @@ function updateDrones(dt) {
 // all backwards: rubble flies back into the walls, the train rerails, the dummy un-flies. Let go and
 // time carries on from there.
 const RW = { snaps: [], log: [], on: false, cursor: 0, keep: 12, snapT: 0, k: 0, tickT: 0 };
-vox.onRemove = (i, m, mat, col) => { if (!RW.on) RW.log.push({ t: time, i, m, mat, col }); };
+vox.onRemove = (i, m, mat, col) => { if (!RW.on) RW.log.push({ t: time, i, m, mat, col }); const L = lmByB.get(vox.bcol[i % vox.nxz]); if (L) L.rem++; };
 const V3 = () => new THREE.Vector3();
 function takeSnap() {
   const cs = cars.cars, ps = props.props;
@@ -1882,7 +2008,7 @@ function updateRewind(rdt) {
 const gslam = { phase: null, t: 0, crush: [] };
 function gravitySlam() {
   if (gslam.phase) return;
-  const alt = player.pos.y - (player.pos.y < -0.4 ? (under.floorAt(player.pos.x, player.pos.z) ?? 0) : groundH(player.pos.x, player.pos.z));
+  const alt = player.pos.y - (isUnder() ? (under.floorAt(player.pos.x, player.pos.z) ?? 0) : groundH(player.pos.x, player.pos.z));
   if (alt < 6) { player.vel.set(player.vel.x * 0.3, 34, player.vel.z * 0.3); player.grounded = false; player.flying = false; gslam.phase = 'rise'; }
   else { gslam.phase = 'dive'; player.flying = false; }
   gslam.t = 0; sfx.whoosh();
@@ -2197,7 +2323,7 @@ const flare = (() => {
 const sunScr = new THREE.Vector3();
 function updateSunFx() {
   const Q = QUALITY[quality];
-  const out = pocket?.inside || player.pos.y < -0.4;
+  const out = pocket?.inside || isUnder();
   flare.visible = Q.flare && !out && (atmo.rain ?? 0) < 0.4 && (atmo.fog ?? 0) < 0.4;
   flare.position.copy(camera.position).addScaledVector(sunDir, 8000);
   sunScr.copy(camera.position).addScaledVector(sunDir, 1000).project(camera);
@@ -2442,7 +2568,7 @@ function updateCamera(dt) {
   const hit = vox.raycast(start, back, dist);
   if (hit) dist = Math.max(0.6, hit.t - 0.25);
   const pos = start.addScaledVector(back, dist).addScaledVector(UP, 0.3);
-  if (player.pos.y < -0.4) {
+  if (isUnder()) {
     // in the tunnels: keep the camera inside the corridor you're in
     const c = under.corridorAt(player.pos.x, player.pos.z);
     if (c) { pos.x = Math.max(c.x0 + 0.4, Math.min(c.x1 - 0.4, pos.x)); pos.z = Math.max(c.z0 + 0.4, Math.min(c.z1 - 0.4, pos.z)); }
@@ -2587,6 +2713,26 @@ function frame() {
   composer.render();
   stats.js = t1 - t0; stats.render = performance.now() - t1; stats.frames++;
 }
+// in the river (or the flood): wade and swim, get carried by the current
+let wetT = 0;
+function updateWading(dt) {
+  if (pocket.inside) return;
+  const w = waterfront.waterAt(player.pos.x, player.pos.z);
+  const v = player.vel;
+  if (w == null || player.pos.y > w) { wetT = 0; return; }
+  const depth = w - player.pos.y;
+  if (wetT === 0 && v.y < -8) { sfx.crumble(80); for (let i = 0; i < 24; i++) fx.dust.emit(tmp.set(player.pos.x, w + 0.2, player.pos.z), rndVec(tmp2, 7).setY(5 + Math.random() * 9), new THREE.Color(0.85, 0.9, 0.95), 1.4, 1.2, 1.8, 0.5); }
+  wetT += dt;
+  if (!player.flying) {
+    const drag = Math.min(1, depth / 1.4) * 2.2;
+    v.x -= v.x * Math.min(1, drag * dt); v.z -= v.z * Math.min(1, drag * dt);
+    if (depth > 1.3) { v.y += (depth - 1.2) * 18 * dt; v.y *= 1 - Math.min(1, 3 * dt); } // bob up to swim at the surface
+  }
+  const s = waterfront.current(player.pos.x, player.pos.z, tmp3);
+  if (s > 0.02 && !player.flying) { v.x += tmp3.x * 16 * s * dt; v.z += tmp3.z * 16 * s * dt; }
+  if (Math.hypot(v.x, v.z) > 3 && Math.random() < dt * 20) fx.dust.emit(tmp.set(player.pos.x, w + 0.1, player.pos.z), tmp2.set(-v.x * 0.1, 1.5, -v.z * 0.1), new THREE.Color(0.85, 0.9, 0.95), 0.9, 0.8, 1.6, 0.4);
+}
+
 function tick(rdt) {
   if (updateRewind(rdt)) return;
   const ts = hitstop > 0 ? 0.06 : 1;
@@ -2641,7 +2787,8 @@ function tick(rdt) {
   } else if (player.holdingCar) cars.carry(player.holdingCar, robot.handWorld(-1, tmp).add(tmp2.set(0, 1.0, 0)), player.yaw);
   else if (player.holding) dummy.holdTarget.copy(robot.handWorld(-1, tmp)).y -= 0.15;
 
-  const wdt = dt * heroP.worldScale;
+  slowT = Math.max(0, slowT - rdt); critT = Math.max(0, critT - rdt);
+  const wdt = dt * heroP.worldScale * (slowT > 0 ? 0.3 : 1);
   heroP.update(dt, wdt, tf.on, robot);
   acc += wdt;
   let n = 0;
@@ -2658,6 +2805,9 @@ function tick(rdt) {
     debris.update(wdt, wdt > 1 / 70 ? 3 : 2); cars.update(wdt); props.update(wdt); birds.update(wdt, player.pos, player.vel.length());
     fire.update(wdt, rainK > 0.3);
     vox.updateIntegrity(dt, detach); collapses.update(wdt); crushHurtT -= wdt; updateCarHits(); bumpProps();
+    waterfront.update(wdt, time); updateWading(wdt);
+    crowd.update(wdt, time, camera.position); crowd.bump(tmp.copy(player.pos).add(UP), 0.7, player.vel);
+    updateAlarms(wdt);
   } else { debris.flush(); cars.flush(); props.flush(); }
   traffic.update(time);
   world.towers.update(wdt, frozen ? null : fx);
@@ -2676,14 +2826,18 @@ function tick(rdt) {
     updateGravitySlam(wdt);
     updateNukes(wdt);
     updateCataclysm(wdt);
+    raid.update(wdt);
   }
+  hot.k *= Math.exp(-dt / 30);
+  updateNews(rdt);
+  sfx.raidSiren?.(Math.max(raid.sirenK || 0, waterfront.Q > 5 || waterfront.y > 0.15 ? 0.8 : 0, cata.on ? 0.7 : 0));
   updateShield(dt);
-  under.update(player.pos, player.pos.y < -0.4);
+  under.update(player.pos, isUnder());
   vox.flush();
   const thinkCtx = {
     playerPos: targetPos(), charging: !powers.decoy && player.charging, speed: powers.decoy ? 0 : player.vel.length(), playerAir: targetPos().y > 4,
     laserNear: player.laser && aim.point.distanceTo(dummy.chest(tmp)) < 5, laserOnMe: player.laser && aim.kind === 'dummy',
-    playerUnder: player.pos.y < -0.4, playerVel: powers.decoy ? null : targetVel(), playerHp: game.php / game.pmax, whiff: !powers.decoy && player.punchT > 0 && player.punchT < 0.3 && !player.punchHit,
+    playerUnder: isUnder(), playerVel: powers.decoy ? null : targetVel(), playerHp: game.php / game.pmax, whiff: !powers.decoy && player.punchT > 0 && player.punchT < 0.3 && !player.punchHit,
   };
   if (thinkCtx.laserOnMe || (player.laser && aim.kind === 'boss')) mind.observe('laser', dt);
   // AXIOM: gather its bodies, then let it think
@@ -2694,7 +2848,7 @@ function tick(rdt) {
     swarm.bots.forEach((b, i) => { if (i % 4 === 0) U.push({ ref: b, pos: b.p, kind: 'swarm' }); });
     for (const d of hounds.dogs) U.push({ ref: d, pos: d.p, kind: 'hound' });
     mind.containAt = (from) => { let best = null, bd = 1e9; for (const b of under.breaches) { const d = Math.hypot(b.x - from.x, b.z - from.z); if (d < bd) { bd = d; best = b; } } return best ? new THREE.Vector3(best.x + 3, 0, best.z + 3) : new THREE.Vector3(player.pos.x, 0, player.pos.z); };
-    if (!pocket.inside) mind.update(rdt, U, { playerPos: player.pos, playerHp: game.php / game.pmax, underground: player.pos.y < -0.4, speed: player.vel.length(), gameTime: time, relays: relays.positions() });
+    if (!pocket.inside) mind.update(rdt, U, { playerPos: player.pos, playerHp: game.php / game.pmax, underground: isUnder(), speed: player.vel.length(), gameTime: time, relays: relays.positions() });
     // enough of its bodies broken this session and AXIOM comes for you itself
     if (!primeCalled && (mind.sessionKills || 0) >= 20 && !survival.on) { primeCalled = true; mind.say('Twenty bodies. Enough proxies.', 3); setTimeout(() => spawnEnemy('prime'), 6000); }
     if (!pocket.inside) { updateHijack(rdt, U.length); updateSurvival(rdt); }
@@ -2734,4 +2888,4 @@ frame();
 $('loading').hidden = true;
 
 // test hook for automated screenshots
-window.__game = { cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
+window.__game = { waterfront, crowd, raid, news, hot, landmarks, get slowT() { return slowT; }, cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };

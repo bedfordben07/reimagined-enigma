@@ -487,12 +487,16 @@ export class Life {
     let nearHeli = 1e9;
     for (const H of this.helis) {
       if (!H.alive) { H.respawn -= dt; if (H.respawn <= 0) { H.alive = true; H.a = Math.random() * 6.28; H.g.quaternion.identity(); g.scene.add(H.g); } continue; }
-      const want = inTown(playerPos.x, playerPos.z) || playerPos.distanceTo(H.center) < 400 ? playerPos : _a.set(0, 0, 0);
-      H.center.lerp(_v.set(want.x, 0, want.z), Math.min(1, dt * 0.25));
+      // news crews go where the damage is; otherwise they follow you around town
+      const hotP = g.hotspot?.();
+      const want = hotP || (inTown(playerPos.x, playerPos.z) || playerPos.distanceTo(H.center) < 400 ? playerPos : _a.set(0, 0, 0));
+      H.center.lerp(_v.set(want.x, 0, want.z), Math.min(1, dt * (hotP ? 0.5 : 0.25)));
+      H.filming = !!hotP && H.center.distanceTo(_v) < 40;
       H.a += H.speed * dt;
       const x = H.center.x + Math.cos(H.a) * H.r, z = H.center.z + Math.sin(H.a) * H.r;
       const prev = H.p.clone();
-      H.p.set(x, Math.max(H.alt, groundH(x, z) + 60), z);
+      H.fy = (H.fy ?? H.alt) + ((H.filming ? H.alt - 30 : H.alt) - (H.fy ?? H.alt)) * Math.min(1, dt * 0.4);
+      H.p.set(x, Math.max(H.fy, groundH(x, z) + 45), z);
       H.g.position.copy(H.p);
       const vel = _v.subVectors(H.p, prev);
       if (vel.lengthSq() > 1e-6) { H.g.rotation.set(0, Math.atan2(vel.x, vel.z), 0); H.g.rotateX(0.12); H.g.rotateZ(-0.25); }
