@@ -182,7 +182,7 @@ export class Zenith extends Robot {
     const rim = new THREE.Mesh(bgeo, this.rimMat); rim.scale.set(1.06, 0.5, 1.035); rim.position.y = -0.03; rim.userData.noOutline = true; board.add(rim);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, L * 1.5), this.rimMat); stripe.position.set(0, 0.004, -0.05); stripe.userData.noOutline = true; board.add(stripe);
     this.underGlow = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.4, 2.4), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
-    this.underGlow.rotation.x = -Math.PI / 2; this.underGlow.scale.set(0.75, 1.75, 1); this.underGlow.position.y = -0.09; this.underGlow.userData.noOutline = true; board.add(this.underGlow);
+    this.underGlow.rotation.x = -Math.PI / 2; this.underGlow.scale.set(0.5, 1.35, 1); this.underGlow.position.y = -0.09; this.underGlow.userData.noOutline = true; board.add(this.underGlow);
     this.boardTail = new THREE.Object3D(); this.boardTail.position.set(0, 0, -L * 0.95); board.add(this.boardTail);
     this.board = board; this.surfG.add(board);
     board.visible = false; board.scale.setScalar(0.01);
@@ -273,9 +273,9 @@ export class HeroPowers {
     // Zenith: the cosmic-blast beam (a hot core inside a soft sheath), comet runs and rolling waves
     const add = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const cyl = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true); cyl.translate(0, 0.5, 0);
-    this.beamCore = new THREE.Mesh(cyl, add(new THREE.Color(6, 5, 9), 1)); this.beamSheath = new THREE.Mesh(cyl, add(new THREE.Color(1.4, 0.6, 3.6), 0.55));
+    this.beamCore = new THREE.Mesh(cyl, add(new THREE.Color(6, 5, 9), 1)); this.beamSheath = new THREE.Mesh(cyl, add(new THREE.Color(1.8, 0.8, 4.5), 0.6));
     this.beamFlare = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), add(new THREE.Color(3, 2, 6), 0.8));
-    this.beamHit = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), add(new THREE.Color(2.5, 1.4, 5), 0.7));
+    this.beamHit = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), add(new THREE.Color(2.5, 1.4, 5), 0.45));
     for (const m of [this.beamCore, this.beamSheath, this.beamFlare, this.beamHit]) { m.visible = false; m.frustumCulled = false; g.scene.add(m); }
     this.zBeam = null; this.zBeamCool = 0; this.comet = null; this.cometCool = 0; this.waves = []; this.waveCool = 0;
   }
@@ -489,9 +489,9 @@ export class HeroPowers {
     for (let d = 1; d < 170; d += 0.7) { const q = _a.copy(from).addScaledVector(dir, d); if (q.y < (g.floorAt ? g.floorAt(q.x, q.z) : 0) || g.vox.solidAt(q.x, q.y, q.z)) { len = d; break; } }
     const end = _b.copy(from).addScaledVector(dir, len);
     const q = new THREE.Quaternion().setFromUnitVectors(UPV, dir), fl = 0.85 + Math.random() * 0.3, w = Math.min(1, (1.6 - B.t) * 6) * Math.min(1, B.t * 6);
-    for (const [m, r] of [[this.beamCore, 0.16], [this.beamSheath, 0.5]]) { m.position.copy(from); m.quaternion.copy(q); m.scale.set(r * fl * w, len, r * fl * w); }
+    for (const [m, r] of [[this.beamCore, 0.2], [this.beamSheath, 0.65]]) { m.position.copy(from); m.quaternion.copy(q); m.scale.set(r * fl * w, len, r * fl * w); }
     this.beamFlare.position.copy(from); this.beamFlare.scale.setScalar(0.45 * fl * w);
-    this.beamHit.position.copy(end); this.beamHit.scale.setScalar((1.2 + Math.random() * 0.5) * w);
+    this.beamHit.position.copy(end); this.beamHit.scale.setScalar((0.6 + Math.random() * 0.35) * w * Math.min(1, len / 8));
     if (frozen) return;
     for (let i = 0; i < 4; i++) g.fx.sparks.emit(end, _v.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(22).addScaledVector(dir, -8), new THREE.Color(2.5, 1.5, 6), 0.3 + Math.random() * 0.3, 0.9, 0.035);
     B.tick -= wdt;
