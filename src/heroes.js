@@ -13,8 +13,8 @@
 //           that rolls down the street).
 // Sentinel (all the original powers) and Spectre are unchanged.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1796468986';
-import { brushedMetalTex, pbr } from './textures.js?v=1796468986';
+import { Robot } from './robot.js?v=1796486500';
+import { brushedMetalTex, pbr } from './textures.js?v=1796486500';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
@@ -554,7 +554,7 @@ export class HeroPowers {
     m.position.copy(o); m.rotation.y = Math.atan2(dir.x, dir.z); m.scale.set(0.3, 0.3, 1); g.scene.add(m);
     this.waves.push({ m, o, dir, d: 2, t: 0, tick: 0, W, R, y0, hitBoss: new Set() });
     g.sfx.boom(1); g.sfx.whoosh(); g.sfx.water?.(1); g.shake(0.35);
-    g.fx.wave(g.chest(), 6, 0.35, new THREE.Color(1.5, 0.7, 4));
+    g.fx.wave(g.chest(), 2.5, 0.25, new THREE.Color(1.5, 0.7, 4));
   }
   _updateWaves(dt, wdt, frozen) {
     const g = this.g;
