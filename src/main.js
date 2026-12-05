@@ -13,7 +13,7 @@ import { DebrisSystem } from './debris.js?v=1796468986';
 import { Dummy, VARIANTS } from './dummy.js?v=1796468986';
 import { Robot } from './robot.js?v=1796468986';
 import { Spectre } from './spectre.js?v=1796468986';
-import { Volt, Titan, Regent, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796468986';
+import { Volt, Titan, Regent, Zenith, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796468986';
 import { buildWorld, groundH, WORLD_HALF, RIVER, riverK } from './world.js?v=1796468986';
 import { buildWaterfront, Waterfront } from './waterfront.js?v=1796468986';
 import { Crowd } from './crowd.js?v=1796468986';
@@ -150,7 +150,7 @@ debris.floorAt = (x, z) => (x > RIVER.x0 + 0.5 && x < RIVER.x1 - 0.5 && z > RIVE
 const fx = new Effects(scene);
 const sfx = new Sfx();
 // heroes are built the first time they're picked (each carries its own set of armour textures)
-const CHAR_TYPES = [Robot, Spectre, Volt, Titan, Regent];
+const CHAR_TYPES = [Robot, Spectre, Volt, Titan, Regent, Zenith];
 const chars = [];
 let onNewChar = null;
 function getChar(i) {
@@ -730,6 +730,28 @@ heroP = new HeroPowers({
     banner('DOMINION', n ? `${n} machine${n > 1 ? 's' : ''} now serve you` : 'every machine nearby kneels', 1.8);
     if (mind?.met) mind.say(['You reach into MY machines? Insolent.', 'My units... are not yours to command.', 'That is my signal you are drowning out.'][Math.floor(Math.random() * 3)], 1);
   },
+  floorAt: (x, z) => debris.floorAt(x, z),
+  // Zenith: what the cosmic blast, comet run and cosmic wave do to whatever they touch. With from/len
+  // (the beam) everything along the line is hit too, and the beam stops at the first boss it meets.
+  cosmicHit: (p, dir, r, dmg, from = null, len = 0, light = false, once = null) => {
+    if (!light) { smash(p, r, { vel: dir.clone().multiplyScalar(22), inherit: 0.8, outward: 7, up: 3, max: 320 }); blastAll(p, r + 3, 22, dir, 0.5); }
+    const near = (c, extra) => {
+      if (!from) return c.distanceTo(p) < r + extra ? p : null;
+      const t = Math.max(0, Math.min(len, new THREE.Vector3().subVectors(c, from).dot(dir)));
+      const q = from.clone().addScaledVector(dir, t); return q.distanceTo(c) < extra + 0.8 ? q : null;
+    };
+    for (const b of liveBosses()) {
+      if (once?.has(b)) continue;
+      const c = b.pos.clone().add(new THREE.Vector3(0, b.chestY ?? (b.S || 1) * 1.2, 0));
+      let q = null;
+      for (const w of b.weakPoints?.() || []) if ((q = near(w, 2.5))) break;
+      if (!q) q = from ? near(c, (b.radius || 1) + (b.S || 1) * 0.6) : (b._distTo(p) < (b.radius || 1) + r ? p : null);
+      if (q) { b.damage(dmg, q); once?.add(b); }
+    }
+    for (const d of dummies) if (d.active) { const dc = d.chest(new THREE.Vector3()); if (near(dc, 2.2)) { dummyA.ctx.src = 'laser'; d.hit(dc, 2.2, dir.clone().multiplyScalar(30).add(new THREE.Vector3(0, 9, 0)), 0.8); dummyA.ctx.src = null; } }
+    if (from) for (let t = 6; t < len; t += 6) life.hitAt(from.clone().addScaledVector(dir, t), 2, dmg * 0.6, dir);
+    life.hitAt(p, r, dmg, dir);
+  },
   wardPush: (c, r) => {
     for (const d of dummies) if (d.active) { const dc = d.chest(new THREE.Vector3()); if (dc.distanceTo(c) < r) d.push?.(dc.clone().sub(c).setY(0.2).normalize().multiplyScalar(6)); }
     for (const b of liveBosses()) if (b._distTo(c) < r && b.vel) b.vel.addScaledVector(b.pos.clone().sub(c).normalize(), 2);
@@ -768,6 +790,9 @@ const POW_STATE = {
   WARD: () => (heroP.ward > 0 ? 'UP ' + Math.ceil(heroP.ward) + 's' : heroP.wardCool > 0 ? Math.ceil(heroP.wardCool) + 's' : 'ready'),
   PORTAL: () => (pocket.inside ? 'in the Sanctum' : pocket.portals.some((P) => P.side === 'town' && !P.closing) ? 'open' : 'ready'),
   CATACLYSM: () => (cata.on ? (cata.boom ? 'ENDING' : 'charging') : cata.cool > 0 ? Math.ceil(cata.cool) + 's' : 'READY'),
+  'COSMIC BLAST': () => (heroP.zBeam ? 'FIRING' : heroP.zBeamCool > 0 ? Math.ceil(heroP.zBeamCool) + 's' : 'ready'),
+  'COMET RUN': () => (heroP.comet ? 'GO' : heroP.cometCool > 0 ? Math.ceil(heroP.cometCool) + 's' : 'ready'),
+  'COSMIC WAVE': () => (heroP.waves.length ? 'rolling' : heroP.waveCool > 0 ? Math.ceil(heroP.waveCool) + 's' : 'ready'),
   DOMINION: () => (heroP.domCool > 0 ? Math.ceil(heroP.domCool) + 's' : 'ready'),
   REWIND: () => (RW.on ? 'rewinding' : `hold · ${Math.min(RW.keep, RW.snaps.length / 10).toFixed(0)}s`),
   NOVA: () => (ult.k >= 1 ? 'READY' : Math.round(ult.k * 100) + '%'), SHIELD: () => (shield.on ? 'UP' : Math.round(shield.e * 100) + '%'), DRONES: () => (drones.length ? Math.ceil(drones[0].t) + 's' : 'ready'), 'STOP TIME': () => (tf.on ? 'stopped' : 'ready'),
@@ -1192,6 +1217,7 @@ addEventListener('keydown', (e) => {
   if (kit().id === 'volt' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.toggleOverdrive(), Digit2: () => heroP.storm(), Digit3: () => heroP.boltDash() })[e.code](); return; }
   if (kit().id === 'regent' && e.code === 'KeyL') { pocket.openAhead(player.pos, player.camYaw); return; }
   if (kit().id === 'regent' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.hexBolts(), Digit2: () => heroP.toggleWard(), Digit3: () => heroP.dominion() })[e.code](); return; }
+  if (kit().id === 'zenith' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.cosmicBlast(), Digit2: () => heroP.cometRun(), Digit3: () => heroP.cosmicWave() })[e.code](); return; }
   if (kit().id === 'titan' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.boulder(), Digit2: () => heroP.groundPound(), Digit3: () => heroP.toggleRage() })[e.code](); return; }
   switch (e.code) {
     case 'KeyF': toggleFlight(); break;
@@ -1550,7 +1576,7 @@ function updatePlayer(dt) {
   // facing
   const hv = Math.hypot(v.x, v.z);
   let targetYaw = player.yaw;
-  if (player.charging || player.punchT > 0 || player.laser || player.holding) targetYaw = player.camYaw;
+  if (player.charging || player.punchT > 0 || player.laser || player.holding || heroP?.beamOn) targetYaw = player.camYaw;
   else if (player.flying && hv > 3) targetYaw = Math.atan2(v.x, v.z);
   else if (!player.flying && hv > 0.5) targetYaw = Math.atan2(v.x, v.z);
   let dy = targetYaw - player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));

@@ -528,6 +528,8 @@ export class Robot {
       snap = u < 0.25;
     }
 
+    // a subclass can reshape the pose here (e.g. a board-riding stance), before knockback and springs
+    if (this.posePatch) { const r = this.posePatch(P, s, t, sstep); if (r) { rate = r[0]; armRate = r[1]; jet = r[2] ?? jet; } }
     // being hit overrides the rest
     const knocked = this._knockPose(P, s, dt, sstep);
     if (knocked) { rate = 14; armRate = 15; }
