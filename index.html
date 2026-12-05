@@ -130,7 +130,7 @@
   #raidBar .rb i { position: absolute; inset: 0; background: linear-gradient(90deg, #ff3a10, #ffa030); transform-origin: 0 50%; }
   #raidBar .rb u { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(0,0,0,0.7); text-decoration: none; }
   #raidBar.crit .rb { border-color: #fff; box-shadow: 0 0 12px #ff9a40; }
-  #news { position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; width: min(680px, calc(100vw - 660px)); display: flex; align-items: center; height: 30px; background: rgba(12,14,18,0.86); border: 1px solid rgba(255,255,255,0.14); border-radius: 3px; overflow: hidden; pointer-events: none; font: 600 14px var(--display); }
+  #news { position: fixed; left: 0; right: 0; bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); display: flex; align-items: center; height: 28px; background: rgba(12,14,18,0.88); border-top: 1px solid rgba(255,255,255,0.14); overflow: hidden; pointer-events: none; font: 600 14px var(--display); }
   #news[hidden] { display: none; }
   #news .live { flex: none; height: 100%; display: grid; place-items: center; padding: 0 10px; background: #c8221a; color: #fff; letter-spacing: 0.16em; font-size: 12px; }
   #news .live::before { content: '● '; animation: blink 1s steps(2) infinite; }
@@ -139,7 +139,7 @@
   #newsText { position: absolute; top: 50%; left: 100%; transform: translateY(-50%); white-space: nowrap; color: var(--ink); animation: crawl 11s linear forwards; }
   @keyframes crawl { from { left: 100%; transform: translate(0, -50%); } to { left: 0; transform: translate(-100%, -50%); } }
   @keyframes blink { 50% { opacity: 0.2; } }
-  @media (max-width: 1180px) { #news { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 32px); } }
+  body:has(#news:not([hidden])) #hudL, body:has(#news:not([hidden])) #powers { bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
   @media (prefers-reduced-motion: reduce) { #newsText { animation: none; left: 8px; } }
   @media (max-width: 640px) { #help { display: none; } #hudR { font-size: 11px; } }
 </style>
