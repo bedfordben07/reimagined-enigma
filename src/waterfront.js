@@ -257,7 +257,7 @@ export class Waterfront {
     this.resMesh = new THREE.Mesh(new THREE.PlaneGeometry(RIVER.x1 - RIVER.x0, DAM.z0 - RIVER.z0), rm);
     this.resMesh.rotation.x = -Math.PI / 2; this.resMesh.position.set((RIVER.x0 + RIVER.x1) / 2, this.res, (DAM.z0 + RIVER.z0) / 2); S.add(this.resMesh);
     // the flood sheet: muddy water that only exists inside the advancing front, with foam along its edge
-    const fm = wmat(0x5b5a44, 0.9); fm.normalMap = nrm.clone(); fm.normalMap.repeat.set(40, 40);
+    const fm = wmat(0x3e3a26, 0.92); fm.normalMap = nrm.clone(); fm.normalMap.repeat.set(70, 50); fm.normalScale.set(0.22, 0.22); fm.envMapIntensity = 0.45; fm.clearcoat = 0.6; fm.roughness = 0.18;
     this.fu = { uFront: { value: 0 }, uOrigin: { value: this.origin }, uTime: { value: 0 } };
     fm.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.fu);
@@ -271,8 +271,8 @@ float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   if (fd > uFront) discard;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
   float foam = smoothstep(14.0, 0.0, uFront - fd) * (0.55 + 0.45 * fn(vFW.xz * 0.5 + uTime));
-  foam += smoothstep(0.62, 0.9, fn(vFW.xz * 0.35 - uTime * 0.6)) * 0.25;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.85, 0.8), clamp(foam, 0.0, 1.0));`);
+  foam += smoothstep(0.7, 0.95, fn(vFW.xz * 0.35 - uTime * 0.6)) * 0.12;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.76, 0.7), clamp(foam * 0.85, 0.0, 1.0));`);
     };
     this.flood = new THREE.Mesh(new THREE.PlaneGeometry(720, 520), fm);
     this.flood.rotation.x = -Math.PI / 2; this.flood.position.set(100, 0, 0); this.flood.visible = false; this.flood.renderOrder = 2; S.add(this.flood);
