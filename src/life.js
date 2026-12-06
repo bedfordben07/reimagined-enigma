@@ -128,6 +128,7 @@ export class Life {
     for (const T of this.tanks) if (!T.dead && !T.held) out.push({ o: T, kind: 'tank', p: _v.copy(T.p).setY(T.p.y + 1.4).clone(), r: 3 });
     for (const H of this.gunships) if (!H.dead) out.push({ o: H, kind: 'gunship', p: H.p.clone(), r: 3.4 });
     for (const P of this.police) if (!P.wrecked) out.push({ o: P, kind: 'police', p: _v.copy(P.p).setY(1).clone(), r: 2.2 });
+    for (const T of this.g.extraTargets?.() || []) out.push(T); // the army's soldiers, base and jets
     return out;
   }
   // a punch or a blow at p (radius r): returns true if it landed on a vehicle
@@ -144,6 +145,7 @@ export class Life {
     return best;
   }
   damage(o, kind, n, dir = null) {
+    if (o.onDamage) { o.onDamage(n, dir); return; }
     const kick = (k) => (dir ? dir.clone().setY(0).normalize().multiplyScalar(k) : new THREE.Vector3()).add(_a.set(0, k * 0.4, 0));
     if (kind === 'police') { if (n > 8) this._wreckPolice(o, kick(Math.min(40, n))); return; }
     o.hp -= n; o.flash = 0.12;
@@ -191,10 +193,11 @@ export class Life {
     this.addHeat(100);
   }
 
-  _fire(kind, from, dir, speed, owner, ally = false) {
+  _fire(kind, from, dir, speed, owner, ally = false, opts = null) {
     const mesh = new THREE.Mesh(kind === 'bullet' ? shotGeo : rocketGeo, kind === 'bullet' ? shotMat : rocketMat);
     mesh.position.copy(from); mesh.lookAt(_a.copy(from).add(dir)); this.g.scene.add(mesh);
-    this.shots.push({ kind, p: from.clone(), v: dir.clone().multiplyScalar(speed), t: 0, mesh, owner, ally });
+    this.shots.push({ kind, p: from.clone(), v: dir.clone().multiplyScalar(speed), t: 0, mesh, owner, ally, dmg: opts?.dmg ?? (owner?.army ? 1.4 : undefined) });
+    if (opts?.quiet) return;
     this.g.fx.sparks.emit(from, _a.copy(dir).multiplyScalar(8), new THREE.Color(5, 3, 1), kind === 'bullet' ? 0.1 : 0.3, 0.6, 0.03);
     if (kind === 'bullet') this.g.sfx.gunshot?.(); else this.g.sfx.whoosh?.();
   }
@@ -227,7 +230,7 @@ export class Life {
         continue;
       }
       if (S.kind === 'bullet') {
-        if (dP < 0.9) { g.hurtPlayer(this.M.dmg); g.knockPlayer(S.v.clone().normalize(), 2); S.dead = true; }
+        if (dP < 0.9) { g.hurtPlayer(S.dmg ?? this.M.dmg); g.knockPlayer(S.v.clone().normalize(), 2); S.dead = true; }
         else if (hitWorld) { g.fx.sparks.emit(S.p, _v.set(0, 3, 0), new THREE.Color(4, 3, 1.5), 0.15, 0.4, 0.02); S.dead = true; }
       } else if (dP < 1.8 || hitWorld) { S.dead = true; g.fire.explode(S.p.clone().setY(Math.max(0.6, S.p.y))); }
       if (S.t > 5) S.dead = true;
@@ -290,7 +293,7 @@ export class Life {
       T.barrel.rotation.x = -Math.min(0.9, Math.max(-0.1, Math.atan2(c.y - 2.5, hz) + hz * 0.004));
       T.fireT -= dt;
       if (T.fireT <= 0 && (allyT ? allyT.distanceTo(T.p) < 140 : !(T.ally > 0) && dist < 140)) {
-        T.fireT = allyT ? 2.2 : M.tankFire + Math.random() * 2.5;
+        T.fireT = allyT ? 2.2 : (T.army ? 4.5 : M.tankFire) + Math.random() * 2.5;
         const muzzle = new THREE.Vector3(0, 0, 4.4); T.barrel.localToWorld(muzzle);
         const dir = allyT ? allyT.clone().sub(muzzle).normalize() : this._aimAt(muzzle, 90, 0.03, playerVel);
         { const tt = hz / 90; dir.y += 10 * tt * tt / Math.max(10, hz); }
@@ -324,7 +327,7 @@ export class Life {
       if (H.salvo > 0) { H.salvoT = (H.salvoT ?? 0) - dt; if (H.salvoT <= 0) { H.salvo--; H.salvoT = 0.35; const side = H.salvo ? 2.3 : -2.3; const from = new THREE.Vector3(side, -0.65, 1.5); H.g.localToWorld(from); this._fire('rocket', from, this._aimAt(from, 70, 0.08, playerVel), 70, H); } }
       // chin gun
       H.gunT = (H.gunT ?? 0) - dt;
-      if (H.gunT <= 0 && H.p.distanceTo(playerPos) < 90) { H.gunT = M.burst < 3 ? 0.35 : 0.18; if (Math.random() < 0.5) { const from = new THREE.Vector3(0, -1.3, 3.2); H.g.localToWorld(from); this._fire('bullet', from, this._aimAt(from, 160, 0.09, playerVel), 160); } }
+      if (H.gunT <= 0 && H.p.distanceTo(playerPos) < 90) { H.gunT = H.army ? 0.25 : M.burst < 3 ? 0.35 : 0.18; if (Math.random() < 0.5) { const from = new THREE.Vector3(0, -1.3, 3.2); H.g.localToWorld(from); this._fire('bullet', from, this._aimAt(from, 160, 0.09, playerVel), 160, H); } }
     }
     this.tanks = this.tanks.filter((T) => !(T.dead && !T.held && !this.wrecks.some((W) => W.obj === T.g)));
     this.gunships = this.gunships.filter((H) => !(H.dead && !this.wrecks.some((W) => W.obj === H.g)));
@@ -341,6 +344,17 @@ export class Life {
     this.g.scene.add(m.g);
     this.tanks.push({ ...m, p, path, wi: 0, yaw: side === 0 ? Math.PI / 2 : side === 1 ? -Math.PI / 2 : side === 2 ? 0 : Math.PI, hp: 110, max: 110, fireT: 3, dead: false, held: false });
   }
+  // the army brings its own: a tank rolling out of the base along a path, a gunship lifting off the helipad
+  addTank(p, path, yaw, extra = {}) {
+    const m = tankModel(); this.g.scene.add(m.g); m.g.position.copy(p);
+    const T = { ...m, p: p.clone(), path, wi: 0, yaw, hp: 110, max: 110, fireT: 4, dead: false, held: false, ...extra };
+    this.tanks.push(T); return T;
+  }
+  addGunship(p, extra = {}) {
+    const m = heliModel(0x3a4430, true); m.g.position.copy(p); this.g.scene.add(m.g);
+    const H = { ...m, p: p.clone(), a: Math.random() * 6.28, r: 40 + Math.random() * 20, hp: 70, max: 70, fireT: 5, dead: false, ...extra };
+    this.gunships.push(H); return H;
+  }
   _spawnGunship(playerPos) {
     const m = heliModel(0x3a4430, true);
     const a = Math.random() * 6.28;
@@ -351,7 +365,7 @@ export class Life {
 
   // ---------------------------------------------------------------- rail line through the south
   _buildRail() {
-    const g = this.g, Z = 1150, X0 = -9000, X1 = 3500, D = 40;
+    const g = this.g, Z = 1150, X0 = -5000, X1 = 4900, D = 40;
     const n = Math.floor((X1 - X0) / D) + 1, raw = [];
     for (let i = 0; i < n; i++) raw.push(Math.max(SEA_LEVEL + 2, groundH(X0 + i * D, Z)));
     // a smooth profile: averaged, so it runs on embankments, bridges and through tunnels
@@ -482,7 +496,7 @@ export class Life {
     const g = this.g;
     this.night = night;
     this.heat = Math.max(0, this.heat - dt * this.M.decay);
-    if (this.g.policeMode?.() === 'off' && (this.police.length || this.tanks.length || this.gunships.length)) this.reset();
+    if (this.g.policeMode?.() === 'off' && !this.g.armyOn?.() && (this.police.length || this.tanks.length || this.gunships.length)) this.reset();
     // helicopters circle the player when there's something to film (in town), else the town centre
     let nearHeli = 1e9;
     for (const H of this.helis) {

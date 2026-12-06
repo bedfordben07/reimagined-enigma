@@ -129,6 +129,12 @@
   #raidBar .rb { position: relative; width: min(520px, 80vw); height: 11px; border-radius: 3px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,140,60,0.55); overflow: hidden; }
   #raidBar .rb i { position: absolute; inset: 0; background: linear-gradient(90deg, #ff3a10, #ffa030); transform-origin: 0 50%; }
   #raidBar .rb u { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(0,0,0,0.7); text-decoration: none; }
+  #armyBar { position: fixed; left: 50%; top: calc(150px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,0.8); max-width: calc(100vw - 32px); }
+  #armyBar[hidden] { display: none; }
+  #armyBar .rn { font-size: 12px; letter-spacing: 0.16em; color: #c8d6a0; text-align: center; }
+  #armyBar .rn b { color: #e2f0a8; font-size: 14px; margin-right: 8px; letter-spacing: 0.22em; }
+  #armyBar .rb { position: relative; width: min(360px, 70vw); height: 8px; border-radius: 3px; background: rgba(0,0,0,0.55); border: 1px solid rgba(190,210,130,0.55); overflow: hidden; }
+  #armyBar .rb i { position: absolute; inset: 0; background: linear-gradient(90deg, #6e8a2e, #c9d86a); transform-origin: 0 50%; }
   #raidBar.crit .rb { border-color: #fff; box-shadow: 0 0 12px #ff9a40; }
   #news { position: fixed; left: 0; right: 0; bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); display: flex; align-items: center; height: 28px; background: rgba(12,14,18,0.88); border-top: 1px solid rgba(255,255,255,0.14); overflow: hidden; pointer-events: none; font: 600 14px var(--display); }
   #news[hidden] { display: none; }
@@ -165,6 +171,7 @@
 </div>
 <div id="wheel" hidden></div>
 <div id="mindBox"><span class="who">AXIOM ›</span> <span id="mindVoice"></span><div id="mindStatus">DORMANT</div></div>
+<div id="armyBar" hidden><div class="rn"><b>ARMY HQ</b><span id="armyInfo">WAVE 1</span></div><div class="rb"><i id="armyFill"></i></div></div>
 <div id="raidBar" hidden><div class="rn"><b>BEHEMOTH</b><span id="raidPhase">PHASE 1</span></div><div class="rb"><i id="raidFill"></i><u style="left:33%"></u><u style="left:66%"></u></div></div>
 <div id="news" hidden><span class="live">LIVE</span><span class="chan">RTN NEWS</span><span class="crawl"><span id="newsText"></span></span></div>
 <div id="banner" hidden><b id="bannerText">WAVE 1</b><span id="bannerSub">ROOKIE</span></div>
@@ -192,6 +199,7 @@
   <button type="button" data-spawn="C"><kbd>C</kbd> Stalker <em>cloaked assassin</em></button>
   <button type="button" data-spawn="B"><kbd>B</kbd> Builder <em>repairs relays, heals units</em></button>
   <button type="button" data-spawn="A"><kbd>A</kbd> AXIOM PRIME <em>the hive mind in person</em></button>
+  <button type="button" data-spawn="M"><kbd>M</kbd> ARMY ASSAULT <em>a base south of town sends troops, tanks, gunships, artillery and jets · destroy the HQ</em></button>
   <button type="button" data-spawn="G"><kbd>G</kbd> GIANT RAID <em>a 37 m giant marches on the town · 3 phases</em></button>
   <button type="button" data-spawn="S"><kbd>S</kbd> Survival <em>endless waves · how long can you last?</em></button>
   <button type="button" data-spawn="9"><kbd>9</kbd> Purge AXIOM's memory <em>it forgets you</em></button>
@@ -228,6 +236,7 @@
   <div class="row"><span><kbd>E</kbd></span><span>grab · throw (dummies, Mimics, tanks, cars)</span></div>
   <div class="row"><span><kbd>R</kbd></span><span>spawn menu: dummy, champion, Colossus, Warlord (max 2)</span></div>
   <div class="row"><span><kbd>R</kbd> <kbd>G</kbd></span><span>giant raid: hit the glowing weak points</span></div>
+  <div class="row"><span><kbd>R</kbd> <kbd>M</kbd></span><span>army assault: waves from the base south of town · destroy its HQ</span></div>
   <div class="row"><span>East of town</span><span>river, bridge, docks · break the dam to flood the streets</span></div>
   <div class="row"><span><kbd>T</kbd></span><span>rebuild town</span></div>
   <div class="row"><span><kbd>V</kbd></span><span>switch character</span></div>

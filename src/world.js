@@ -1,15 +1,15 @@
-// The wide world around the destructible town: 24 km of landscape for supersonic flight. Rolling hills
-// rise into a snow-capped mountain range to the north, a coastline and open sea lie to the east, forests
-// cover the slopes, and five distant cities (one a skyscraper downtown) stand on flattened ground. The
-// far cities are lightweight instanced towers: fly between them, or hit one fast enough and it comes down.
+// The wide world around the destructible town: about 10 km of open landscape for supersonic flight.
+// Rolling hills rise into a snow-capped range to the north, a big lake lies to the east and forests cover
+// the slopes. The town is the only city: the countryside around it is open ground (the army's base is out
+// there). The far-city tower code is kept but the list is empty.
 import * as THREE from 'three';
 
-// Map size: 'town' (just the town and fields), 'mid' (~5 km of countryside around it), 'big' (24 km).
+// Map size: 'town' (just the town and fields), 'mid' (~10 km of countryside around it), 'big' (24 km).
 export const MAP = 'mid';
 export const BIG = MAP !== 'town';
 const CFG = MAP === 'big'
   ? { half: 12000, flat: 640, blend: 1500, hill: 0.05, hillMax: 260, hillScale: 1400, north: [-2500, -7500], ridgeScale: 2600, ridgeH: 2100, peakScale: 3000, peakH: 700, trees: 9000, clouds: 420, cloudY: [900, 800], cloudS: [60, 140] }
-  : { half: 2600, flat: 620, blend: 1150, hill: 0.08, hillMax: 170, hillScale: 700, north: [-900, -2100], ridgeScale: 850, ridgeH: 760, peakScale: 1100, peakH: 260, trees: 5500, clouds: 170, cloudY: [320, 300], cloudS: [30, 70] };
+  : { half: 5200, flat: 620, blend: 1500, hill: 0.07, hillMax: 220, hillScale: 1300, north: [-1800, -4200], ridgeScale: 1600, ridgeH: 1100, peakScale: 2100, peakH: 380, trees: 9000, clouds: 300, cloudY: [380, 380], cloudS: [40, 90] };
 export const WORLD_HALF = MAP === 'town' ? 600 : CFG.half;
 export const SEA_LEVEL = -3;
 const FLAT_R = CFG.flat, BLEND_R = CFG.blend;
@@ -27,11 +27,7 @@ function ridged(x, z, oct = 5) { let s = 0, a = 0.5, f = 1; for (let i = 0; i < 
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // cities: centre, radius, height scale, style
-export const CITIES = MAP !== 'big' ? [
-  { x: 1150, z: -1150, r: 330, h: 2.0, name: 'Downtown' },     // skyscrapers, close enough to see from town
-  { x: -1300, z: 900, r: 300, h: 1.0, name: 'Westbrook' },
-  { x: 250, z: 1700, r: 260, h: 0.8, name: 'Southport' },
-] : [
+export const CITIES = MAP !== 'big' ? [] : [
   { x: -3200, z: 1800, r: 520, h: 1.0, name: 'Westbrook' },
   { x: 2600, z: -2700, r: 700, h: 2.4, name: 'Downtown' },     // the skyscraper city
   { x: -5600, z: -3600, r: 420, h: 0.8, name: 'Hollow Pines' },
@@ -55,7 +51,7 @@ function rawH(x, z) {
   // water: the big map has an eastern coast; the mid map a lake to the east with a beach
   let sea;
   if (MAP === 'big') { const coast = 4200 + (fbm(z / 1800, 5.3) - 0.5) * 1400; sea = sstep(coast - 600, coast + 900, x); }
-  else { const ld = Math.hypot((x - 1750) / 1.3, z - 350) + (fbm(x / 300, z / 300, 3) - 0.5) * 160; sea = sstep(560, 300, ld); }
+  else { const ld = Math.hypot((x - 3500) / 1.3, z - 700) + (fbm(x / 600, z / 600, 3) - 0.5) * 320; sea = sstep(1120, 600, ld); }
   h = h * (1 - sea) + (-70 - fbm(x / 900, z / 900) * 40) * sea;
   return h * k;
 }
@@ -96,7 +92,7 @@ export function buildWorld(scene) {
   const group = new THREE.Group(); scene.add(group);
 
   // terrain: a big grid, finer near the middle (vertices pulled toward the centre)
-  const N = 300;
+  const N = 380;
   const geo = new THREE.PlaneGeometry(2 * WORLD_HALF, 2 * WORLD_HALF, N, N); geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
   const c = new THREE.Color();

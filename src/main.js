@@ -18,6 +18,7 @@ import { buildWorld, groundH, WORLD_HALF, RIVER, riverK } from './world.js?v=179
 import { buildWaterfront, Waterfront } from './waterfront.js?v=1796486500';
 import { Crowd } from './crowd.js?v=1796486500';
 import { Behemoth, Raid, PHASES } from './raid.js?v=1796486500';
+import { Army } from './army.js?v=1796486500';
 import { Relays } from './relays.js?v=1796486500';
 import { Overmind } from './mind.js?v=1796486500';
 import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796486500';
@@ -30,7 +31,7 @@ import { newStats, rollUpgrades } from './upgrades.js?v=1796486500';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
-let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null;
+let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null, army = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
 import { addOutline } from './outline.js?v=1796486500';
 import { Effects } from './effects.js?v=1796486500';
@@ -335,6 +336,7 @@ function blastAll(center, radius, strength, dir = null, up) {
   if (!dummyA.ctx.src && strength >= 14) for (const d of dummies) if (d.active && d.adapt && d.chest(tmp3).distanceTo(center) < radius) d.observe('blast');
   birds.scare(center, radius * 3 + 10);
   crowd?.blast(center, radius, strength);
+  army?.blast(center, radius, strength, dir);
 }
 
 
@@ -597,6 +599,16 @@ const raid = new Raid({
   },
 });
 
+// The army: a forward base south of town that sends wave after wave at you until its HQ falls.
+army = new Army({
+  scene, fx, sfx, vox, smash, blastAll, life, get fire() { return fire; }, get player() { return player; },
+  playerChest: () => chestPos(new THREE.Vector3()), hurtPlayer: (d) => hurtPlayer(d), knockPlayer: (d, p) => knockPlayer(d, p, 'blast'),
+  score: (n, label) => { game.score += n; banner(label, `+${n.toLocaleString()}`, 1.4); },
+  banner: (a, b, t) => banner(a, b, t), news: (t, k) => news(t, k), shake: (k) => { shake = Math.min(1, shake + k); },
+});
+life.g.extraTargets = () => army.targets();
+life.g.armyOn = () => army.on;
+
 // ---------------------------------------------------------------- the town reacts
 // where the most damage has been done lately (the news helicopters go there)
 const hot = { p: new THREE.Vector3(), k: 0, blocks: 0, money: 0 };
@@ -680,8 +692,9 @@ function updateAlarms(dt) {
 const spawnMenu = { open: false };
 function toggleSpawnMenu(v = !spawnMenu.open) { spawnMenu.open = v; $('spawnMenu').hidden = !v; }
 function spawnChoice(k) {
-  if (k === 0) { for (const e of [...enemies]) despawn(e); raid.stop(); banner('CLEARED', '', 0.8); }
+  if (k === 0) { for (const e of [...enemies]) despawn(e); raid.stop(); army.stop(); banner('CLEARED', '', 0.8); }
   else if (k === 'G') raid.start();
+  else if (k === 'M') { if (army.on) { army.stop(); banner('ARMY', 'stood down', 1.2); } else army.start(); }
   else if (k === 9) mind.purge();
   else if (k === 'A') spawnEnemy('prime');
   else if (k === 'N') spawnEnemy('sniper');
@@ -776,7 +789,8 @@ const pocket = new Pocket({
   },
 });
 life.g.allyTarget = (from) => { let best = null, bd = 140; for (const b of liveBosses()) { const d = b._distTo(from); if (d < bd) { bd = d; best = b.pos.clone().add(new THREE.Vector3(0, (b.S || 1), 0)); } } for (const d of dummies) if (d.active && !d.ko) { const dc = d.chest(new THREE.Vector3()), dd = dc.distanceTo(from); if (dd < bd) { bd = dd; best = dc; } } return best; };
-life.g.allyHit = (p) => { for (const b of liveBosses()) if (b._distTo(p) < b.radius + 0.5) { b.damage(25, p); return true; } for (const d of dummies) if (d.active && d.chest(new THREE.Vector3()).distanceTo(p) < 1.6) return true; return false; };
+life.g.allyTarget = (from) => army.nearest(from);
+life.g.allyHit = (p) => { if (army.allyHit(p)) return true; for (const b of liveBosses()) if (b._distTo(p) < b.radius + 0.5) { b.damage(25, p); return true; } for (const d of dummies) if (d.active && d.chest(new THREE.Vector3()).distanceTo(p) < 1.6) return true; return false; };
 // the powers panel lists the current hero's kit
 const POW_STATE = {
   HOLE: () => (powers.hole ? 'active' : 'ready'), LIFT: () => (powers.tk ? 'holding' : 'hold'), ZAP: () => (powers.zap ? 'zapping' : 'hold'),
@@ -968,6 +982,12 @@ function updateGame(dt) {
   const rb = raid.boss && raid.boss.active && !raid.boss.dead ? raid.boss : null;
   $('raidBar').hidden = !rb;
   if (rb) { $('raidPhase').textContent = `PHASE ${rb.phase + 1} · ${PHASES[rb.phase].name}`; $('raidFill').style.transform = `scaleX(${Math.max(0, rb.hp / rb.max)})`; $('raidBar').classList.toggle('crit', critT > 0); }
+  const as = army.status();
+  $('armyBar').hidden = !as;
+  if (as) {
+    $('armyInfo').textContent = as.beaten ? `DEFEATED · ${as.kills} troops down` : `WAVE ${as.wave} · ${as.troops} TROOPS · ${as.tanks} TANK${as.tanks === 1 ? '' : 'S'}${as.gunships ? ` · ${as.gunships} GUNSHIP${as.gunships > 1 ? 'S' : ''}` : ''}${as.jets ? ` · ${as.jets} JET${as.jets > 1 ? 'S' : ''} INBOUND` : ''}`;
+    $('armyFill').style.transform = `scaleX(${as.hq})`;
+  }
   $('waveName').textContent = (survival.on ? `SURVIVAL · WAVE ${survival.wave} · ` : '') + tgtName;
   $('dhpFill').style.transform = `scaleX(${Math.max(0, tgtK)})`;
   $('scoreVal').textContent = Math.round(game.score).toLocaleString();
@@ -1205,7 +1225,7 @@ addEventListener('keydown', (e) => {
       Digit1: kid === 'titan' ? 'boulder' : kid === 'volt' ? 'overdrive' : kid === 'regent' ? 'hex' : 'missiles', Digit2: kid === 'titan' ? 'pound' : kid === 'volt' ? 'storm' : kid === 'regent' ? 'ward' : 'quake', Digit3: kid === 'titan' ? 'rage' : kid === 'regent' ? 'dominion' : 'dash' }[e.code];
     if (P && !spawnMenu.open && !picker.open) { lastPower = { name: P, t: time }; if (enemies.length) mind.power(P); }
   }
-  if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S', KeyN: 'N', KeyC: 'C', KeyB: 'B', KeyD: 'D', KeyG: 'G' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
+  if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S', KeyN: 'N', KeyC: 'C', KeyB: 'B', KeyD: 'D', KeyG: 'G', KeyM: 'M' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
   if (picker.open) { const k = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]; if (k != null) pickUpgrade(k); return; }
   if (e.code === 'Digit4') { if (ult.k >= 1) { ult.k = 0; nuke(chestPos(new THREE.Vector3())); } else banner('NOVA', `charging · ${Math.round(ult.k * 100)}%`, 0.8); return; }
   if (e.code === 'Digit5') { if (shield.on) shield.on = false; else if (shield.e > 0.1) { shield.on = true; for (const d of dummies) if (d.active) d.observe('shield'); if (enemies.length) mind.observe('shield'); sfx.freeze(true); setTimeout(() => sfx.freeze(false), 60); } return; }
@@ -2840,6 +2860,8 @@ function tick(rdt) {
   if (!frozen) {
     life.update(wdt, { playerPos: player.pos, playerVel: player.vel, night: 1 - (atmo.dayK ?? 1) });
     life.bump(tmp.copy(player.pos).add(UP), player.vel);
+    army.bump(tmp.copy(player.pos).add(UP), player.vel);
+    army.update(dt, wdt);
     boss.update(wdt);
     updateDrones(wdt);
     updateShocks(wdt);
@@ -2914,4 +2936,4 @@ frame();
 $('loading').hidden = true;
 
 // test hook for automated screenshots
-window.__game = { waterfront, crowd, raid, news, hot, landmarks, get slowT() { return slowT; }, cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
+window.__game = { army, waterfront, crowd, raid, news, hot, landmarks, get slowT() { return slowT; }, cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
