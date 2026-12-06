@@ -1,11 +1,12 @@
-// The wide world around the destructible town: about 10 km of open landscape for supersonic flight.
-// Rolling hills rise into a snow-capped range to the north, a big lake lies to the east and forests cover
+// The wide world around the destructible town: 24 km of open landscape for supersonic flight, under an
+// atmosphere you can climb right out of (see space.js).
+// Rolling hills rise into a snow-capped range to the north, the coast and open sea lie east and forests cover
 // the slopes. The town is the only city: the countryside around it is open ground (the army's base is out
 // there). The far-city tower code is kept but the list is empty.
 import * as THREE from 'three';
 
 // Map size: 'town' (just the town and fields), 'mid' (~10 km of countryside around it), 'big' (24 km).
-export const MAP = 'mid';
+export const MAP = 'big';
 export const BIG = MAP !== 'town';
 const CFG = MAP === 'big'
   ? { half: 12000, flat: 640, blend: 1500, hill: 0.05, hillMax: 260, hillScale: 1400, north: [-2500, -7500], ridgeScale: 2600, ridgeH: 2100, peakScale: 3000, peakH: 700, trees: 9000, clouds: 420, cloudY: [900, 800], cloudS: [60, 140] }
@@ -27,13 +28,7 @@ function ridged(x, z, oct = 5) { let s = 0, a = 0.5, f = 1; for (let i = 0; i < 
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // cities: centre, radius, height scale, style
-export const CITIES = MAP !== 'big' ? [] : [
-  { x: -3200, z: 1800, r: 520, h: 1.0, name: 'Westbrook' },
-  { x: 2600, z: -2700, r: 700, h: 2.4, name: 'Downtown' },     // the skyscraper city
-  { x: -5600, z: -3600, r: 420, h: 0.8, name: 'Hollow Pines' },
-  { x: 1400, z: 4600, r: 560, h: 1.3, name: 'Southport' },
-  { x: 5400, z: 2200, r: 460, h: 1.0, name: 'Bay City' },         // on the coast
-];
+export const CITIES = []; // the town is the only city
 // a city sits on ground levelled to this height
 const CITY_BASE = CITIES.map((c) => Math.max(SEA_LEVEL + 3, rawH(c.x, c.z) * 0.35));
 

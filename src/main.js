@@ -19,6 +19,8 @@ import { buildWaterfront, Waterfront } from './waterfront.js?v=1796486500';
 import { Crowd } from './crowd.js?v=1796486500';
 import { Behemoth, Raid, PHASES } from './raid.js?v=1796486500';
 import { Army } from './army.js?v=1796486500';
+import { installCurvature, Space, MAX_ALT } from './space.js?v=1796486500';
+installCurvature(); // the world bends into a planet as you climb (flat at ground level)
 import { Relays } from './relays.js?v=1796486500';
 import { Overmind } from './mind.js?v=1796486500';
 import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796486500';
@@ -71,7 +73,9 @@ function makeSky() {
   u.turbidity.value = 3.6; u.rayleigh.value = 1.9; u.mieCoefficient.value = 0.0045; u.mieDirectionalG.value = 0.86;
   u.sunPosition.value.copy(sunDir);
   // scale the sky's radiance down so only the sun disc reaches bloom range
-  s.material.fragmentShader = s.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * 0.42, 1.0 );');
+  // uFade darkens it to the black of space as you climb
+  s.material.uniforms.uFade = { value: 1 };
+  s.material.fragmentShader = 'uniform float uFade;\n' + s.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * 0.42 * uFade * mix(vec3(0.35, 0.5, 1.0), vec3(1.0), uFade), 1.0 );');
   return s;
 }
 const sky = makeSky(); sky.scale.setScalar(20000); scene.add(sky);
@@ -93,10 +97,10 @@ bakeEnv();
 scene.environmentIntensity = 0.9;
 // Drifting cloud layer: procedural fbm on a dome, lit warm on the sun side, fading at the horizon.
 const clouds = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uSun: { value: sunDir.clone() }, uDay: { value: 1 }, uCover: { value: 0 } },
+  uniforms: { uTime: { value: 0 }, uSun: { value: sunDir.clone() }, uDay: { value: 1 }, uCover: { value: 0 }, uHigh: { value: 1 } },
   transparent: true, depthWrite: false, side: THREE.BackSide, fog: false,
   vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform float uTime; uniform vec3 uSun; uniform float uDay; uniform float uCover; varying vec3 vDir;
+  fragmentShader: `uniform float uTime; uniform vec3 uSun; uniform float uDay; uniform float uCover; uniform float uHigh; varying vec3 vDir;
     float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -111,7 +115,7 @@ const clouds = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 24, 0, Math.PI 
       vec3 lit = mix(vec3(0.62, 0.64, 0.7), vec3(1.0, 0.86, 0.68), shade) * (0.75 + sunSide * 0.5);
       lit = mix(lit, vec3(0.42, 0.44, 0.47) * (0.6 + shade * 0.3), uCover) * mix(0.07, 1.0, uDay);
       float fade = smoothstep(0.02, 0.22, vDir.y);
-      gl_FragColor = vec4(lit, cov * 0.85 * fade);
+      gl_FragColor = vec4(lit, cov * 0.85 * fade * uHigh);
     }`,
 }));
 clouds.renderOrder = -1; scene.add(clouds);
@@ -1497,7 +1501,9 @@ function updatePlayer(dt) {
     player.burn = boost && iz > 0 ? (player.burn || 0) + dt : Math.max(0, (player.burn || 0) - dt * 3);
     const top = (kit().mach || 4) * MACH;
     const boostSp = kit().boost + (top - kit().boost) * Math.pow(Math.min(1, player.burn / 9), 1.6);
-    const speed = (boost ? boostSp : kit().fly * up.speed * (adrenalineOn() ? 1.2 : 1)) * charging * (heroP.overdrive > 0 ? 1.4 : 1);
+    // the air thins as you climb: much faster flight up high
+    const thin = 1 + 11 * smooth(800, 20000, player.pos.y);
+    const speed = (boost ? boostSp : kit().fly * up.speed * (adrenalineOn() ? 1.2 : 1)) * charging * (heroP.overdrive > 0 ? 1.4 : 1) * thin;
     if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(speed);
     const rate = boost ? (player.burn > 1.5 ? 1.2 : 1.8) : (v.length() > 200 ? 0.9 : 4);
     if (player.stun > 0) v.multiplyScalar(Math.exp(-0.7 * dt)); // knocked back: no control until it wears off
@@ -1589,7 +1595,7 @@ function updatePlayer(dt) {
       } else { dummyA.ctx.src = 'ram'; dummy.hit(tmp, 1.8, tmp3.copy(v).multiplyScalar(1.15).addScaledVector(UP, 4)); dummyA.ctx.src = null; }
     }
   }
-  player.pos.y = Math.min(player.pos.y, 4200);
+  player.pos.y = Math.min(player.pos.y, MAX_ALT);
   // the edge of the world: slide along it
   for (const k of ['x', 'z']) if (Math.abs(player.pos[k]) > WORLD_HALF - 200) { player.pos[k] = Math.sign(player.pos[k]) * (WORLD_HALF - 200); v[k] *= -0.2; }
   updateMach(dt);
@@ -2555,7 +2561,7 @@ function updateAtmo(dt) {
   // haze
   scene.fog.color.copy(FOG.day).lerp(FOG.dusk, golden * 0.7).lerp(FOG.night, 1 - dayK).lerp(tc.copy(FOG.rain).multiplyScalar(0.25 + 0.75 * dayK), R * 0.8);
   scene.fog.color.lerp(tc.set(0xc4c8ca), atmo.fog * 0.85);
-  scene.fog.density = (0.0021 + 0.0045 * R + 0.0008 * (1 - dayK) + 0.028 * atmo.fog * (1 - Math.min(1, Math.max(0, camera.position.y - 30) / 80))) * (atmo.fog > 0.05 ? 1 : (camState.fogK ?? 1));
+  scene.fog.density = (0.0021 + 0.0045 * R + 0.0008 * (1 - dayK) + 0.028 * atmo.fog * (1 - Math.min(1, Math.max(0, camera.position.y - 30) / 80))) * (atmo.fog > 0.05 ? 1 : (camState.fogK ?? 1)) * (1 - 0.985 * smooth(300, 8000, camera.position.y));
   world.towers.uNight.value = 1 - dayK; world.cloudMat.emissiveIntensity = 0.1 + 0.3 * dayK; world.cloudMat.color.setScalar(0.25 + 0.75 * dayK);
   renderer.toneMappingExposure = (1.55 + 0.35 * (1 - dayK) + atmo.flash * 0.7) * (1 - 0.55 * (atmo.dim || 0));
   stars.material.opacity = (1 - dayK) * (1 - R) * 0.9;
@@ -2633,10 +2639,21 @@ function updateCamera(dt) {
   camera.fov = camState.fov; camera.updateProjectionMatrix();
   finish.uniforms.uAb.value = Math.min(0.02, Math.max(0, sp - 40) * 0.0003) + s * 0.01 + machK * 0.012;
   sky.position.copy(camera.position);
+  updateSpace();
   const alt = Math.max(0, camera.position.y - groundH(camera.position.x, camera.position.z));
   camera.near = Math.min(4, 0.1 + alt * 0.004 + Math.max(0, sp - 150) * 0.004);
   // the haze thins as you climb or head out of town, so the hills, lake and far cities come into view
   { const out = Math.max(0, Math.hypot(camera.position.x, camera.position.z) - 300) / 600, alt = Math.max(0, camera.position.y - 25) / 180; camState.fogK = 1 - 0.86 * Math.min(1, Math.max(out, alt)); }
+}
+
+// ---------------------------------------------------------------- above the sky (space.js)
+const space = new Space({ scene, camera, sunDir: new THREE.Vector3().copy(sunDir) });
+function updateSpace() {
+  const y = camera.position.y;
+  space.g.sunDir.copy(sky.material.uniforms.sunPosition.value).normalize();
+  space.update(0, camera.position);
+  sky.material.uniforms.uFade.value = 1 - 0.97 * smooth(2500, 26000, y);
+  clouds.material.uniforms.uHigh.value = 1 - smooth(700, 2400, y);
 }
 
 let lampT = 0;
@@ -2733,7 +2750,8 @@ function updateHud(rdt) {
     hud.powT = 0.1;
     for (const [b, f] of powCells) { const t = f(); if (b.textContent !== t) b.textContent = t; }
   }
-  { const m = player.vel.length() / MACH; hud.mode.textContent = tf.on ? 'TIME STOPPED' : player.flying ? (m >= 0.95 ? `MACH ${m.toFixed(1)}` : player.vel.length() > 45 ? 'HIGH SPEED' : 'FLIGHT') : 'GROUND'; }
+  { const m = player.vel.length() / MACH; hud.mode.textContent = tf.on ? 'TIME STOPPED' : player.flying ? (m >= 0.95 ? `MACH ${m.toFixed(1)}` : player.vel.length() > 45 ? 'HIGH SPEED' : 'FLIGHT') : 'GROUND';
+    if (player.pos.y > 1000 && !tf.on) hud.mode.textContent += ` · ALT ${(player.pos.y / 1000).toFixed(1)} km${space.layer(player.pos.y) ? ' · ' + space.layer(player.pos.y) : ''}`; }
   const c = player.charging ? Math.min(1, player.charge / 1.1) : 0;
   hud.charge.style.setProperty('--c', c);
   hud.charge.classList.toggle('on', player.charging);
@@ -2936,4 +2954,4 @@ frame();
 $('loading').hidden = true;
 
 // test hook for automated screenshots
-window.__game = { army, waterfront, crowd, raid, news, hot, landmarks, get slowT() { return slowT; }, cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
+window.__game = { space, army, waterfront, crowd, raid, news, hot, landmarks, get slowT() { return slowT; }, cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
