@@ -17,7 +17,7 @@
   }
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0f10; color: var(--ink); font-family: var(--display); }
-  #app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   .panel { background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 4px; }
   #hudL { position: fixed; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 10px 14px; display: grid; gap: 2px; pointer-events: none; }
   #hudL .big { font-size: 34px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -153,8 +153,8 @@
 <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
 } }
 </script>
 
@@ -333,4 +333,4 @@
   })();
 </script>
 
-<script type="module" src="./src/main.js?v=1796586809"></script>
+<script type="module" src="./src/main.js?v=1796587659"></script>

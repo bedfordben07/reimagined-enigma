@@ -13,8 +13,8 @@
 //           that rolls down the street).
 // Sentinel (all the original powers) and Spectre are unchanged.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1796586809';
-import { brushedMetalTex, pbr } from './textures.js?v=1796586809';
+import { Robot } from './robot.js?v=1796587659';
+import { brushedMetalTex, pbr } from './textures.js?v=1796587659';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 

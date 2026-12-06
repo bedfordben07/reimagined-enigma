@@ -8,44 +8,44 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { VoxelWorld, VS } from './voxels.js?v=1796586809';
-import { DebrisSystem } from './debris.js?v=1796586809';
-import { Dummy, VARIANTS } from './dummy.js?v=1796586809';
-import { Robot } from './robot.js?v=1796586809';
-import { Spectre } from './spectre.js?v=1796586809';
-import { Volt, Titan, Regent, Zenith, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796586809';
-import { buildWorld, groundH, WORLD_HALF, RIVER, riverK } from './world.js?v=1796586809';
-import { buildWaterfront, Waterfront } from './waterfront.js?v=1796586809';
-import { Crowd } from './crowd.js?v=1796586809';
-import { Behemoth, Raid, PHASES } from './raid.js?v=1796586809';
-import { Army } from './army.js?v=1796586809';
-import { installCurvature, Space, MAX_ALT } from './space.js?v=1796586809';
+import { VoxelWorld, VS } from './voxels.js?v=1796587659';
+import { DebrisSystem } from './debris.js?v=1796587659';
+import { Dummy, VARIANTS } from './dummy.js?v=1796587659';
+import { Robot } from './robot.js?v=1796587659';
+import { Spectre } from './spectre.js?v=1796587659';
+import { Volt, Titan, Regent, Zenith, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796587659';
+import { buildWorld, groundH, WORLD_HALF, RIVER, riverK } from './world.js?v=1796587659';
+import { buildWaterfront, Waterfront } from './waterfront.js?v=1796587659';
+import { Crowd } from './crowd.js?v=1796587659';
+import { Behemoth, Raid, PHASES } from './raid.js?v=1796587659';
+import { Army } from './army.js?v=1796587659';
+import { installCurvature, Space, MAX_ALT } from './space.js?v=1796587659';
 installCurvature(); // the world bends into a planet as you climb (flat at ground level)
-import { Relays } from './relays.js?v=1796586809';
-import { Overmind } from './mind.js?v=1796586809';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796586809';
-import { ConstructionSite } from './site.js?v=1796586809';
-import { Underground } from './under.js?v=1796586809';
-import { VoxelTrain } from './train.js?v=1796586809';
-import { Life } from './life.js?v=1796586809';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796586809';
-import { newStats, rollUpgrades } from './upgrades.js?v=1796586809';
+import { Relays } from './relays.js?v=1796587659';
+import { Overmind } from './mind.js?v=1796587659';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796587659';
+import { ConstructionSite } from './site.js?v=1796587659';
+import { Underground } from './under.js?v=1796587659';
+import { VoxelTrain } from './train.js?v=1796587659';
+import { Life } from './life.js?v=1796587659';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796587659';
+import { newStats, rollUpgrades } from './upgrades.js?v=1796587659';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null, army = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1796586809';
-import { Effects } from './effects.js?v=1796586809';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796586809';
-import { CarSystem } from './cars.js?v=1796586809';
-import { Powers } from './powers.js?v=1796586809';
-import { PropSystem } from './props.js?v=1796586809';
-import { Birds } from './birds.js?v=1796586809';
-import { FireSystem } from './fire.js?v=1796586809';
-import { Sfx } from './audio.js?v=1796586809';
-import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796586809';
-import { Collapses } from './collapse.js?v=1796586809';
+import { addOutline } from './outline.js?v=1796587659';
+import { Effects } from './effects.js?v=1796587659';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796587659';
+import { CarSystem } from './cars.js?v=1796587659';
+import { Powers } from './powers.js?v=1796587659';
+import { PropSystem } from './props.js?v=1796587659';
+import { Birds } from './birds.js?v=1796587659';
+import { FireSystem } from './fire.js?v=1796587659';
+import { Sfx } from './audio.js?v=1796587659';
+import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796587659';
+import { Collapses } from './collapse.js?v=1796587659';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -54,7 +54,7 @@ const params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap; // r182+: PCF is soft on its own; PCFSoftShadowMap is removed
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping; // filmic: rich highlights that roll off instead of clipping
 renderer.toneMappingExposure = 1.15;
@@ -72,10 +72,12 @@ function makeSky() {
   const u = s.material.uniforms;
   u.turbidity.value = 3.6; u.rayleigh.value = 1.9; u.mieCoefficient.value = 0.0045; u.mieDirectionalG.value = 0.86;
   u.sunPosition.value.copy(sunDir);
+  u.cloudCoverage.value = 0; // the town has its own drifting cloud dome
+  // r183 dropped the sky's legacy gamma: put it back so the golden hour keeps its look, then
   // scale the sky's radiance down so only the sun disc reaches bloom range
   // uFade darkens it to the black of space as you climb
   s.material.uniforms.uFade = { value: 1 };
-  s.material.fragmentShader = 'uniform float uFade;\n' + s.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * 0.42 * uFade * mix(vec3(0.35, 0.5, 1.0), vec3(1.0), uFade), 1.0 );');
+  s.material.fragmentShader = 'uniform float uFade;\n' + s.material.fragmentShader.replace('varying float vSunE;', 'varying float vSunE;\n\t\tvarying float vSunfade;').replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( pow( texColor, vec3( 1.0 / ( 1.2 + 1.2 * vSunfade ) ) ) * 0.42 * uFade * mix(vec3(0.35, 0.5, 1.0), vec3(1.0), uFade), 1.0 );');
   return s;
 }
 const sky = makeSky(); sky.scale.setScalar(20000); scene.add(sky);
@@ -1151,6 +1153,11 @@ document.addEventListener('pointerlockchange', () => {
   else if (started && !fallbackLook) { overlay.hidden = false; $('startBtn').textContent = 'Click to resume'; mouse.l = mouse.r = false; player.laser = false; }
 });
 document.addEventListener('pointerlockerror', enableFallback);
+// leaving the tab pauses the game in every look mode, not only when the mouse was locked
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'hidden' || !started || !overlay.hidden) return;
+  overlay.hidden = false; $('startBtn').textContent = 'Click to resume'; mouse.l = mouse.r = false; player.laser = false;
+});
 // ---------------------------------------------------------------- settings (Esc pauses and shows them)
 const settings = { music: 0.8, fx: 1, sens: 1, invert: false, diff: 1, police: 'calm' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('rubble-settings') || '{}')); } catch (e) { /* defaults */ }
@@ -2247,8 +2254,13 @@ gtao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.6, thickness: 1.0, sc
 gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
 gtao.blendIntensity = 0.9;
 {
-  const ov = gtao.overrideVisibility.bind(gtao);
-  gtao.overrideVisibility = () => { ov(); fx.fx.visible = false; fx.scorch.visible = false; sky.visible = false; clouds.visible = false; if (typeof flare !== 'undefined') flare.visible = false; };
+  // r186 made the hook private and restores only what it hid, so hide ours through its cache
+  const ov = gtao._overrideVisibility.bind(gtao);
+  gtao._overrideVisibility = () => {
+    ov();
+    const hide = [fx.fx, fx.scorch, sky, clouds, typeof flare !== 'undefined' ? flare : null];
+    for (const o of hide) if (o && o.visible) { o.visible = false; gtao._visibilityCache.push(o); }
+  };
 }
 composer.addPass(gtao);
 // threshold above 1: only HDR emissives (eyes, lasers, sparks, bulbs) bloom, never lit surfaces
@@ -2652,7 +2664,7 @@ function updateSpace() {
   const y = camera.position.y;
   space.g.sunDir.copy(sky.material.uniforms.sunPosition.value).normalize();
   space.update(0, camera.position);
-  sky.material.uniforms.uFade.value = 1 - 0.97 * smooth(2500, 26000, y);
+  { const f = 1 - smooth(2500, 26000, y); sky.material.uniforms.uFade.value = Math.max(0.004, f * f); } // squared so space ends up truly black
   clouds.material.uniforms.uHigh.value = 1 - smooth(700, 2400, y);
 }
 
@@ -2763,16 +2775,19 @@ function updateHud(rdt) {
 }
 
 // ---------------------------------------------------------------- main loop
-const clock = new THREE.Clock();
+// THREE.Clock is deprecated (r183): Timer is stepped once a frame and skips time the tab was hidden
+const timer = new THREE.Timer();
+timer.connect(document);
 const H = 1 / 120;
 let acc = 0;
 const stats = { js: 0, render: 0, frames: 0 };
-function frame() {
+function frame(t) {
   requestAnimationFrame(frame);
-  if (started && !overlay.hidden) { clock.getDelta(); composer.render(); return; } // paused: the settings menu is open
+  timer.update(t);
+  if (started && !overlay.hidden) { composer.render(); return; } // paused: the settings menu is open
   updateWheel();
   const t0 = performance.now();
-  tick(Math.min(clock.getDelta(), 1 / 20));
+  tick(Math.min(timer.getDelta(), 1 / 20));
   const t1 = performance.now();
   composer.render();
   stats.js = t1 - t0; stats.render = performance.now() - t1; stats.frames++;
