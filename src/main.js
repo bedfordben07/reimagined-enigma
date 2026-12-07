@@ -36,6 +36,7 @@ let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null, army = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
 import { addOutline } from './outline.js?v=1796651051';
+import { Autopilot } from './autopilot.js?v=1796651051';
 import { Effects } from './effects.js?v=1796651051';
 import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796651051';
 import { CarSystem } from './cars.js?v=1796651051';
