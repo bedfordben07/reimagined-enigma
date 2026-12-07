@@ -8,45 +8,46 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { VoxelWorld, VS } from './voxels.js?v=1796670081';
-import { DebrisSystem } from './debris.js?v=1796670081';
-import { Dummy, VARIANTS } from './dummy.js?v=1796670081';
-import { Robot } from './robot.js?v=1796670081';
-import { Spectre } from './spectre.js?v=1796670081';
-import { Volt, Titan, Regent, Zenith, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796670081';
-import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift } from './world.js?v=1796670081';
-import { buildWaterfront, Waterfront } from './waterfront.js?v=1796670081';
-import { Crowd } from './crowd.js?v=1796670081';
-import { Behemoth, Raid, PHASES } from './raid.js?v=1796670081';
-import { Army } from './army.js?v=1796670081';
-import { installCurvature, Space, MAX_ALT } from './space.js?v=1796670081';
+import { VoxelWorld, VS } from './voxels.js?v=1796670121';
+import { DebrisSystem } from './debris.js?v=1796670121';
+import { Dummy, VARIANTS } from './dummy.js?v=1796670121';
+import { Robot } from './robot.js?v=1796670121';
+import { Spectre } from './spectre.js?v=1796670121';
+import { Volt, Titan, Regent, Zenith, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796670121';
+import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift } from './world.js?v=1796670121';
+import { buildWaterfront, Waterfront } from './waterfront.js?v=1796670121';
+import { Crowd } from './crowd.js?v=1796670121';
+import { Behemoth, Raid, PHASES } from './raid.js?v=1796670121';
+import { Army } from './army.js?v=1796670121';
+import { installCurvature, Space, MAX_ALT } from './space.js?v=1796670121';
 installCurvature(); // the world bends into a planet as you climb (flat at ground level)
-import { Relays } from './relays.js?v=1796670081';
-import { Overmind } from './mind.js?v=1796670081';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796670081';
-import { ConstructionSite } from './site.js?v=1796670081';
-import { Underground } from './under.js?v=1796670081';
-import { VoxelTrain } from './train.js?v=1796670081';
-import { Life } from './life.js?v=1796670081';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796670081';
-import { newStats, rollUpgrades } from './upgrades.js?v=1796670081';
+import { Relays } from './relays.js?v=1796670121';
+import { Overmind } from './mind.js?v=1796670121';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796670121';
+import { ConstructionSite } from './site.js?v=1796670121';
+import { Underground } from './under.js?v=1796670121';
+import { VoxelTrain } from './train.js?v=1796670121';
+import { Life } from './life.js?v=1796670121';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796670121';
+import { newStats, rollUpgrades } from './upgrades.js?v=1796670121';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null, army = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1796670081';
-import { Effects } from './effects.js?v=1796670081';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796670081';
-import { CarSystem } from './cars.js?v=1796670081';
-import { Powers } from './powers.js?v=1796670081';
-import { PropSystem } from './props.js?v=1796670081';
-import { Birds } from './birds.js?v=1796670081';
-import { FireSystem } from './fire.js?v=1796670081';
-import { Sfx } from './audio.js?v=1796670081';
-import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796670081';
-import { Rift } from './rift.js?v=1796670081';
-import { Collapses } from './collapse.js?v=1796670081';
+import { addOutline } from './outline.js?v=1796670121';
+import { Autopilot } from './autopilot.js?v=1796670121';
+import { Effects } from './effects.js?v=1796670121';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796670121';
+import { CarSystem } from './cars.js?v=1796670121';
+import { Powers } from './powers.js?v=1796670121';
+import { PropSystem } from './props.js?v=1796670121';
+import { Birds } from './birds.js?v=1796670121';
+import { FireSystem } from './fire.js?v=1796670121';
+import { Sfx } from './audio.js?v=1796670121';
+import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796670121';
+import { Rift } from './rift.js?v=1796670121';
+import { Collapses } from './collapse.js?v=1796670121';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -967,7 +968,24 @@ dummy.ctx.clang = (p) => { sfx.clang?.(); for (let i = 0; i < 10; i++) fx.sparks
 // avoid hits for a few seconds; get knocked out and you're back up with a score penalty.
 const game = { wave: 0, score: 0, combo: 0, comboT: 0, php: 200, pmax: 200, regenT: 0, invuln: 0, nextWaveT: -1, bannerT: 0, best: 0 };
 try { game.best = parseInt(localStorage.getItem('rubble-best') || '0', 10) || 0; } catch (e) { /* ignore */ }
-function banner(text, sub = '', t = 2.6) { $('banner').hidden = false; $('bannerText').textContent = text; $('bannerSub').textContent = sub; game.bannerT = t; }
+function banner(text, sub = '', t = 2.6) { $('banner').hidden = false; $('bannerText').textContent = text; $('bannerSub').textContent = sub; game.bannerT = t; fitBanner(); }
+// Keep the centre banner clear of the controls panel: it stays centred on screen, so it may
+// only be as wide as the gap between the panel's right edge and the mirrored edge on the right.
+function fitBanner() {
+  const b = $('banner'), txt = $('bannerText');
+  if (b.hidden) return;
+  txt.style.fontSize = '';
+  const help = $('help'), gap = 24;
+  let maxW = innerWidth - 2 * gap;
+  if (!help.hidden && getComputedStyle(help).display !== 'none') {
+    const h = help.getBoundingClientRect(), r = b.getBoundingClientRect();
+    if (h.bottom > r.top && h.top < r.bottom) maxW = Math.min(maxW, innerWidth - 2 * (h.right + gap));
+  }
+  maxW = Math.max(160, maxW);
+  const w = txt.scrollWidth;
+  if (w > maxW) txt.style.fontSize = Math.max(20, parseFloat(getComputedStyle(txt).fontSize) * maxW / w) + 'px';
+}
+addEventListener('resize', fitBanner);
 function variantFor(i) {
   const v = VARIANTS[Math.min(i, VARIANTS.length - 1)];
   const extra = Math.max(0, i - (VARIANTS.length - 1));
@@ -1178,6 +1196,7 @@ const overlay = $('overlay');
 function requestLock() {
   sfx.init();
   started = true;
+  if (ap.on) { overlay.hidden = true; return; } // Claude is playing: no mouse lock, the cursor stays free
   try {
     const p = renderer.domElement.requestPointerLock();
     if (p && p.catch) p.catch(() => enableFallback());
@@ -1189,6 +1208,7 @@ overlay.addEventListener('click', requestLock);
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
   if (locked) { overlay.hidden = true; fallbackLook = false; $('lookhint').hidden = true; }
+  else if (apPrompt.open || ap.on) { /* the take-over prompt or Claude's turn: keep the cursor free, no pause screen */ }
   else if (started && !fallbackLook) { overlay.hidden = false; $('startBtn').textContent = 'Click to resume'; mouse.l = mouse.r = false; player.laser = false; }
 });
 document.addEventListener('pointerlockerror', enableFallback);
@@ -1224,6 +1244,79 @@ addEventListener('mousemove', (e) => {
   player.camYaw -= e.movementX * s;
   player.camPitch = Math.max(-1.45, Math.min(1.45, player.camPitch - e.movementY * s * (settings.invert ? -1 : 1)));
 });
+
+// ---------------------------------------------------------------- Claude takes over (` or the button)
+// Asking first: the mouse lock is released before the prompt opens, so the cursor is free to click Accept.
+// While Claude plays, the cursor stays free and your mouse and keys do nothing except ` / Esc (take back
+// control), H, Q, O and 8.
+const ap = new Autopilot({
+  player, keys, mouse, vox, kit,
+  enemyPos(out) {
+    let best = null, bd = 150;
+    for (const e of enemies) {
+      const r = e.ref; if (!r || r.dead || r.active === false) continue;
+      const p = r.chest ? r.chest(out.clone()) : (r.pos || r.group?.position || r.root?.position);
+      if (!p || p.y > 150) continue; // not chasing a jet into the stratosphere
+      const dd = p.distanceTo(player.pos); if (dd < bd) { bd = dd; best = p; }
+    }
+    return best ? out.copy(best) : null;
+  },
+  press(code, ms) { dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms); },
+  primary(down) { if (down) onPrimaryDown(); else onPrimaryUp(); },
+  cars, grab: () => tryGrab(), throwHeld: () => throwDummy(),
+  // it picks its own fights now and then: something it can handle, not the bosses or the army
+  spawnFoe() {
+    const pick = [[1, 'a fighting dummy'], [5, 'a swarm'], ['D', 'a pack of hounds'], [7, 'Vanta']][Math.floor(Math.random() * 4)];
+    spawnChoice(pick[0]); banner('CLAUDE', `called in ${pick[1]}`, 1.6);
+  },
+  onStatus(t) { const el = $('apStatus'); if (el) el.textContent = t; },
+});
+const apPrompt = { open: false };
+function askTakeover() {
+  if (ap.on || apPrompt.open) return;
+  apPrompt.open = true;
+  keys.clear(); mouse.l = mouse.r = false; player.laser = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('apHero').textContent = robot.name;
+  $('apPrompt').hidden = false;
+  setTimeout(() => $('apAccept').focus(), 0);
+}
+function acceptTakeover() {
+  apPrompt.open = false; $('apPrompt').hidden = true;
+  sfx.init(); started = true; overlay.hidden = true; fallbackLook = false; $('lookhint').hidden = true;
+  keys.clear();
+  ap.start();
+  $('apBadge').hidden = false;
+  banner('CLAUDE', 'is playing · ` or Esc to take back control', 2.2);
+}
+function cancelTakeover() {
+  apPrompt.open = false; $('apPrompt').hidden = true;
+  if (started) requestLock(); // a click is a user gesture, so the mouse can lock again straight away
+}
+function takeBackControl() {
+  ap.stop(); $('apBadge').hidden = true;
+  banner('YOU', 'are back in control', 1.4);
+  requestLock();
+}
+// keydown filter: returns true when the key is used up here
+function apKey(e) {
+  if (apPrompt.open) {
+    if (e.code === 'Escape') cancelTakeover();
+    else if (e.code === 'Enter' && document.activeElement?.closest?.('#apPrompt') == null) acceptTakeover();
+    return true;
+  }
+  if (ap.on) {
+    if (e.code === 'Backquote' || e.code === 'Escape') { takeBackControl(); return true; }
+    return !['KeyH', 'KeyQ', 'KeyO', 'Digit8'].includes(e.code);
+  }
+  if (e.code === 'Backquote') { askTakeover(); return true; }
+  return false;
+}
+$('apAccept').addEventListener('click', (e) => { e.stopPropagation(); acceptTakeover(); });
+$('apCancel').addEventListener('click', (e) => { e.stopPropagation(); cancelTakeover(); });
+$('apTakeBack').addEventListener('click', (e) => { e.stopPropagation(); takeBackControl(); });
+$('apBtn').addEventListener('click', (e) => { e.stopPropagation(); askTakeover(); });
+window.__ap = { ap, askTakeover, acceptTakeover, takeBackControl };
 
 // ---------------------------------------------------------------- the power wheel (hold Tab)
 const wheel = { open: false, mx: 0, my: 0, items: [], sel: -1 };
@@ -1266,6 +1359,7 @@ renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
+  if (e.isTrusted && apKey(e)) return;
   if (e.code === 'Tab') { if (started && !wheel.open) openWheel(); return; }
   if (e.code === 'Escape' && started && fallbackLook) { overlay.hidden = !overlay.hidden; return; }
   keys.add(e.code);
@@ -1310,7 +1404,7 @@ addEventListener('keydown', (e) => {
     case 'Digit8': sfx.musicOn = !sfx.musicOn; break;
     case 'Digit0': setWeather((atmo.weather + 1) % WEATHERS.length, true); break;
     case 'KeyB': if (!player.holding) powers.grab(); break;
-    case 'KeyH': $('help').hidden = !$('help').hidden; break;
+    case 'KeyH': $('help').hidden = !$('help').hidden; fitBanner(); break;
     case 'KeyJ': mouse.l = true; onPrimaryDown(); break;
     case 'KeyK': mouse.r = true; break;
     case 'Space': if (!player.flying && !player.grounded) startFlight(); else if (!player.flying && player.grounded) { player.vel.y = kit().jump; player.grounded = false; } break;
@@ -2830,7 +2924,7 @@ const stats = { js: 0, render: 0, frames: 0 };
 function frame(t) {
   requestAnimationFrame(frame);
   timer.update(t);
-  if (started && !overlay.hidden) { composer.render(); return; } // paused: the settings menu is open
+  if ((started && !overlay.hidden) || apPrompt.open) { composer.render(); return; } // paused: the settings menu or the take-over prompt is open
   updateWheel();
   const t0 = performance.now();
   tick(Math.min(timer.getDelta(), 1 / 20));
@@ -2871,6 +2965,7 @@ function tick(rdt) {
     focusD = best || dummyA;
   }
 
+  ap.update(dt);
   updatePlayer(dt);
   // pose robot at the new position before using its hands/eyes
   robot.root.position.copy(player.pos);
