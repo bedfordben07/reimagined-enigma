@@ -1217,13 +1217,20 @@ const ap = new Autopilot({
     for (const e of enemies) {
       const r = e.ref; if (!r || r.dead || r.active === false) continue;
       const p = r.chest ? r.chest(out.clone()) : (r.pos || r.group?.position || r.root?.position);
-      if (!p) continue;
+      if (!p || p.y > 150) continue; // not chasing a jet into the stratosphere
       const dd = p.distanceTo(player.pos); if (dd < bd) { bd = dd; best = p; }
     }
     return best ? out.copy(best) : null;
   },
   press(code, ms) { dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms); },
   primary(down) { if (down) onPrimaryDown(); else onPrimaryUp(); },
+  cars, grab: () => tryGrab(), throwHeld: () => throwDummy(),
+  // it picks its own fights now and then: something it can handle, not the bosses or the army
+  spawnFoe() {
+    const pick = [[1, 'a fighting dummy'], [5, 'a swarm'], ['D', 'a pack of hounds'], [7, 'Vanta']][Math.floor(Math.random() * 4)];
+    spawnChoice(pick[0]); banner('CLAUDE', `called in ${pick[1]}`, 1.6);
+  },
+  onStatus(t) { const el = $('apStatus'); if (el) el.textContent = t; },
 });
 const apPrompt = { open: false };
 function askTakeover() {

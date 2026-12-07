@@ -117,6 +117,7 @@
   #apPrompt button:focus-visible, #apBadge button:focus-visible, #apBtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   #apBadge { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; z-index: 7; font-size: 12px; letter-spacing: 0.16em; }
   #apBadge b { color: var(--amber); font-weight: 600; }
+  #apStatus { color: var(--dim); letter-spacing: 0.08em; min-width: 17ch; }
   #apBadge b::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); margin-right: 8px; animation: apPulse 1.2s ease-in-out infinite; }
   @keyframes apPulse { 50% { opacity: 0.25; } }
   .ov .startRow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -341,7 +342,7 @@
     <div class="btns"><button id="apAccept" type="button">Accept</button><button id="apCancel" type="button">Cancel</button></div>
   </div>
 </div>
-<div id="apBadge" class="panel" hidden><b>CLAUDE IS PLAYING</b><button id="apTakeBack" type="button">Take control <kbd>`</kbd></button></div>
+<div id="apBadge" class="panel" hidden><b>CLAUDE IS PLAYING</b><span id="apStatus"></span><button id="apTakeBack" type="button">Take control <kbd>`</kbd></button></div>
 
 <div id="loading">BUILDING TOWN…</div>
 <script>
