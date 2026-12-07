@@ -1156,6 +1156,7 @@ const overlay = $('overlay');
 function requestLock() {
   sfx.init();
   started = true;
+  if (ap.on) { overlay.hidden = true; return; } // Claude is playing: no mouse lock, the cursor stays free
   try {
     const p = renderer.domElement.requestPointerLock();
     if (p && p.catch) p.catch(() => enableFallback());
@@ -1167,6 +1168,7 @@ overlay.addEventListener('click', requestLock);
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
   if (locked) { overlay.hidden = true; fallbackLook = false; $('lookhint').hidden = true; }
+  else if (apPrompt.open || ap.on) { /* the take-over prompt or Claude's turn: keep the cursor free, no pause screen */ }
   else if (started && !fallbackLook) { overlay.hidden = false; $('startBtn').textContent = 'Click to resume'; mouse.l = mouse.r = false; player.laser = false; }
 });
 document.addEventListener('pointerlockerror', enableFallback);
@@ -1202,6 +1204,72 @@ addEventListener('mousemove', (e) => {
   player.camYaw -= e.movementX * s;
   player.camPitch = Math.max(-1.45, Math.min(1.45, player.camPitch - e.movementY * s * (settings.invert ? -1 : 1)));
 });
+
+// ---------------------------------------------------------------- Claude takes over (` or the button)
+// Asking first: the mouse lock is released before the prompt opens, so the cursor is free to click Accept.
+// While Claude plays, the cursor stays free and your mouse and keys do nothing except ` / Esc (take back
+// control), H, Q, O and 8.
+const ap = new Autopilot({
+  player, keys, mouse, vox, kit,
+  enemyPos(out) {
+    let best = null, bd = 150;
+    for (const e of enemies) {
+      const r = e.ref; if (!r || r.dead || r.active === false) continue;
+      const p = r.chest ? r.chest(out.clone()) : (r.pos || r.group?.position || r.root?.position);
+      if (!p) continue;
+      const dd = p.distanceTo(player.pos); if (dd < bd) { bd = dd; best = p; }
+    }
+    return best ? out.copy(best) : null;
+  },
+  press(code, ms) { dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms); },
+  primary(down) { if (down) onPrimaryDown(); else onPrimaryUp(); },
+});
+const apPrompt = { open: false };
+function askTakeover() {
+  if (ap.on || apPrompt.open) return;
+  apPrompt.open = true;
+  keys.clear(); mouse.l = mouse.r = false; player.laser = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('apHero').textContent = robot.name;
+  $('apPrompt').hidden = false;
+  setTimeout(() => $('apAccept').focus(), 0);
+}
+function acceptTakeover() {
+  apPrompt.open = false; $('apPrompt').hidden = true;
+  sfx.init(); started = true; overlay.hidden = true; fallbackLook = false; $('lookhint').hidden = true;
+  keys.clear();
+  ap.start();
+  $('apBadge').hidden = false;
+  banner('CLAUDE', 'is playing · ` or Esc to take back control', 2.2);
+}
+function cancelTakeover() {
+  apPrompt.open = false; $('apPrompt').hidden = true;
+  if (started) requestLock(); // a click is a user gesture, so the mouse can lock again straight away
+}
+function takeBackControl() {
+  ap.stop(); $('apBadge').hidden = true;
+  banner('YOU', 'are back in control', 1.4);
+  requestLock();
+}
+// keydown filter: returns true when the key is used up here
+function apKey(e) {
+  if (apPrompt.open) {
+    if (e.code === 'Escape') cancelTakeover();
+    else if (e.code === 'Enter' && document.activeElement?.closest?.('#apPrompt') == null) acceptTakeover();
+    return true;
+  }
+  if (ap.on) {
+    if (e.code === 'Backquote' || e.code === 'Escape') { takeBackControl(); return true; }
+    return !['KeyH', 'KeyQ', 'KeyO', 'Digit8'].includes(e.code);
+  }
+  if (e.code === 'Backquote') { askTakeover(); return true; }
+  return false;
+}
+$('apAccept').addEventListener('click', (e) => { e.stopPropagation(); acceptTakeover(); });
+$('apCancel').addEventListener('click', (e) => { e.stopPropagation(); cancelTakeover(); });
+$('apTakeBack').addEventListener('click', (e) => { e.stopPropagation(); takeBackControl(); });
+$('apBtn').addEventListener('click', (e) => { e.stopPropagation(); askTakeover(); });
+window.__ap = { ap, askTakeover, acceptTakeover, takeBackControl };
 
 // ---------------------------------------------------------------- the power wheel (hold Tab)
 const wheel = { open: false, mx: 0, my: 0, items: [], sel: -1 };
@@ -1244,6 +1312,7 @@ renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
+  if (e.isTrusted && apKey(e)) return;
   if (e.code === 'Tab') { if (started && !wheel.open) openWheel(); return; }
   if (e.code === 'Escape' && started && fallbackLook) { overlay.hidden = !overlay.hidden; return; }
   keys.add(e.code);
@@ -2801,7 +2870,7 @@ const stats = { js: 0, render: 0, frames: 0 };
 function frame(t) {
   requestAnimationFrame(frame);
   timer.update(t);
-  if (started && !overlay.hidden) { composer.render(); return; } // paused: the settings menu is open
+  if ((started && !overlay.hidden) || apPrompt.open) { composer.render(); return; } // paused: the settings menu or the take-over prompt is open
   updateWheel();
   const t0 = performance.now();
   tick(Math.min(timer.getDelta(), 1 / 20));
@@ -2842,6 +2911,7 @@ function tick(rdt) {
     focusD = best || dummyA;
   }
 
+  ap.update(dt);
   updatePlayer(dt);
   // pose robot at the new position before using its hands/eyes
   robot.root.position.copy(player.pos);
