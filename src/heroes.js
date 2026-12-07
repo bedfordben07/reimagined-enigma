@@ -190,7 +190,7 @@ export class Zenith extends Robot {
     this.kit = {
       id: 'zenith', canFly: true, fly: 34, boost: 220, mach: 6, walk: 8, sprint: 18, jump: 14, punch: 1.1, charge: 1.2, armor: 0.8,
       allowed: new Set(['KeyX', 'KeyN', 'KeyB']),
-      hud: [['1', 'COSMIC BLAST'], ['2', 'COMET RUN'], ['3', 'COSMIC WAVE'], ['N', 'CLAP'], ['B', 'LIFT'], ['X', 'STOP TIME']],
+      hud: [['1', 'COSMIC BLAST'], ['2', 'COMET RUN'], ['3', 'COSMIC WAVE'], ['L', 'RIFT'], ['N', 'CLAP'], ['B', 'LIFT'], ['X', 'STOP TIME']],
     };
   }
   _physique() { super._physique({ chest: 1.06, shoulders: 1.05, arms: 1.0, hands: 1.0, waist: 0.82, thigh: 1.0, calf: 0.98 }); }

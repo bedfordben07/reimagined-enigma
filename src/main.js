@@ -14,7 +14,7 @@ import { Dummy, VARIANTS } from './dummy.js?v=1796587659';
 import { Robot } from './robot.js?v=1796587659';
 import { Spectre } from './spectre.js?v=1796587659';
 import { Volt, Titan, Regent, Zenith, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796587659';
-import { buildWorld, groundH, WORLD_HALF, RIVER, riverK } from './world.js?v=1796587659';
+import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift } from './world.js?v=1796587659';
 import { buildWaterfront, Waterfront } from './waterfront.js?v=1796587659';
 import { Crowd } from './crowd.js?v=1796587659';
 import { Behemoth, Raid, PHASES } from './raid.js?v=1796587659';
@@ -45,6 +45,7 @@ import { Birds } from './birds.js?v=1796587659';
 import { FireSystem } from './fire.js?v=1796587659';
 import { Sfx } from './audio.js?v=1796587659';
 import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796587659';
+import { Rift } from './rift.js?v=1796587659';
 import { Collapses } from './collapse.js?v=1796587659';
 
 const $ = (id) => document.getElementById(id);
@@ -280,9 +281,19 @@ dummyA.ctx.mind = mind;
 let focusD = dummyA;
 const D_SET_ALL = new Set(['fights', 'frozen', 'frozenHits', 'onKO', 'onDamage', 'onEvent', 'onAdapt']);
 const D_EACH = new Set(['step', 'think', 'update']);
+let rift = null, riftMute = false; // riftMute: set while something on the far side of the rift acts (it can't touch you)
 const dummy = new Proxy({}, {
   get(_, k) {
-    if (D_EACH.has(k)) return (...a) => { for (const d of dummies) if (d.active) d[k](...a); };
+    if (D_EACH.has(k)) return (...a) => {
+      for (const d of dummies) {
+        if (!d.active || d.riftPin) continue; // stranded on the far side of a closed rift: it waits
+        const L = rift?.lure(d.root);
+        if (!L) { d[k](...a); continue; }
+        // on the far side of an open rift: it makes for the rift, and can't reach you from there
+        riftMute = true;
+        try { if (k === 'think') d.think(a[0], { ...a[1], playerPos: L, playerAir: false, playerVel: null, charging: false, laserNear: false, laserOnMe: false, whiff: false, playerUnder: false }); else d[k](...a); } finally { riftMute = false; }
+      }
+    };
     if (k === 'hit' || k === 'push') return (...a) => { let any = false; for (const d of dummies) if (d.active) any = d[k](...a) || any; return any; };
     if (k === 'raycast') return (o, dir, maxT) => { let best = null; for (const d of dummies) if (d.active && d.mode !== 'held') { const h = d.raycast(o, dir, best ? best.t : maxT); if (h && (!best || h.t < best.t)) best = h; } return best; };
     if (k === 'frozenHits') return dummies.reduce((n, d) => n + (d.frozenHits || 0), 0);
@@ -511,7 +522,7 @@ function nearestBoss(p) { let best = null, bd = 1e9; for (const b of liveBosses(
 boss = new Proxy({}, {
   get(_, k) {
     if (k === 'blast') return (...a) => { for (const b of bossPool) b.blast(...a); };
-    if (k === 'update') return (dt) => { for (const b of bossPool) b.update(dt); };
+    if (k === 'update') return (dt) => { for (const b of bossPool) { if (b.riftPin) continue; riftMute = !!(b.active && rift?.lure(b.pos)); try { b.update(dt); } finally { riftMute = false; } } };
     if (k === 'rayHit') return (o, d, maxT) => { let best = null; for (const b of liveBosses()) { const t = b.rayHit(o, d, best ?? maxT); if (t != null && (best == null || t < best)) best = t; } return best; };
     if (k === 'active') return liveBosses().length > 0;
     const b = nearestBoss(player.pos) || { active: false, dead: true, _distTo: () => 1e9, radius: 0, damage() {}, pos: new THREE.Vector3(0, -999, 0), hp: 0, max: 1 };
@@ -698,7 +709,7 @@ function updateAlarms(dt) {
 const spawnMenu = { open: false };
 function toggleSpawnMenu(v = !spawnMenu.open) { spawnMenu.open = v; $('spawnMenu').hidden = !v; }
 function spawnChoice(k) {
-  if (k === 0) { for (const e of [...enemies]) despawn(e); raid.stop(); army.stop(); banner('CLEARED', '', 0.8); }
+  if (k === 0) { rift.clear(); for (const e of [...enemies]) despawn(e); raid.stop(); army.stop(); banner('CLEARED', '', 0.8); }
   else if (k === 'G') raid.start();
   else if (k === 'M') { if (army.on) { army.stop(); banner('ARMY', 'stood down', 1.2); } else army.start(); }
   else if (k === 9) mind.purge();
@@ -794,6 +805,31 @@ const pocket = new Pocket({
     return out;
   },
 });
+// Zenith's rift to the Umbral Reach. Anything that walks or flies (dummies, bosses, hounds, the swarm) can follow
+// you through while it is open; once it shuts, whatever is on the far side is held there until it opens again.
+const pinPV = (o) => ({ key: o, pos: () => o.p, shift: (off) => o.p.add(off), freeze: (on) => { o.riftPin = on ? o.p.clone() : null; }, hold: () => { if (o.riftPin) { o.p.copy(o.riftPin); o.v?.set(0, 0, 0); } } });
+rift = new Rift({
+  scene, fx, sfx, camera, get player() { return player; },
+  banner: (a, b, t) => banner(a, b, t), shake: (k) => { shake = Math.min(1, shake + k); }, flash: () => { atmo.flash = 1.6; hitstop = Math.max(hitstop, 0.06); },
+  onEnter: () => { world.group.visible = false; if (player.holding) releaseThrow(); },
+  onLeave: () => { world.group.visible = true; },
+  targets: () => {
+    const out = [];
+    for (const d of dummies) if (d.active && !(player.holding && focusD === d)) out.push({
+      key: d, pos: () => d.root,
+      shift: (off) => { d.root.add(off); for (let i = 0; i < d.n; i++) { d.p[i].add(off); d.o[i].add(off); } d.toRoot?.add(off); },
+      freeze: (on) => { d.riftPin = on ? d.p.map((q) => q.clone()) : null; d.riftRoot = on ? d.root.clone() : null; },
+      hold: () => { if (!d.riftPin) return; d.root.copy(d.riftRoot); for (let i = 0; i < d.n; i++) { d.p[i].copy(d.riftPin[i]); d.o[i].copy(d.riftPin[i]); } },
+    });
+    for (const b of liveBosses()) if (b.state !== 'held') out.push({
+      key: b, pos: () => b.pos, shift: (off) => b.pos.add(off),
+      freeze: (on) => { b.riftPin = on ? b.pos.clone() : null; }, hold: () => { if (b.riftPin) { b.pos.copy(b.riftPin); b.vel?.set(0, 0, 0); } },
+    });
+    for (const d of hounds.dogs) if (!d.dead) out.push(pinPV(d));
+    for (const b of swarm.bots) if (!b.dead) out.push(pinPV(b));
+    return out;
+  },
+});
 life.g.allyTarget = (from) => { let best = null, bd = 140; for (const b of liveBosses()) { const d = b._distTo(from); if (d < bd) { bd = d; best = b.pos.clone().add(new THREE.Vector3(0, (b.S || 1), 0)); } } for (const d of dummies) if (d.active && !d.ko) { const dc = d.chest(new THREE.Vector3()), dd = dc.distanceTo(from); if (dd < bd) { bd = dd; best = dc; } } return best; };
 life.g.allyTarget = (from) => army.nearest(from);
 life.g.allyHit = (p) => { if (army.allyHit(p)) return true; for (const b of liveBosses()) if (b._distTo(p) < b.radius + 0.5) { b.damage(25, p); return true; } for (const d of dummies) if (d.active && d.chest(new THREE.Vector3()).distanceTo(p) < 1.6) return true; return false; };
@@ -808,6 +844,7 @@ const POW_STATE = {
   RAGE: () => (heroP.rage > 0 ? 'RAGING' : 'off'),
   'HEX BOLTS': () => (heroP.hexes.length ? heroP.hexes.length + ' seeking' : heroP.hexCool > 0 ? '…' : 'ready'),
   WARD: () => (heroP.ward > 0 ? 'UP ' + Math.ceil(heroP.ward) + 's' : heroP.wardCool > 0 ? Math.ceil(heroP.wardCool) + 's' : 'ready'),
+  RIFT: () => (rift.a && !rift.a.closing ? `open · ${Math.max(0, Math.ceil(25 - rift.t))}s` : rift.stranded.size ? `${rift.stranded.size} stranded` : 'ready'),
   PORTAL: () => (pocket.inside ? 'in the Sanctum' : pocket.portals.some((P) => P.side === 'town' && !P.closing) ? 'open' : 'ready'),
   CATACLYSM: () => (cata.on ? (cata.boom ? 'ENDING' : 'charging') : cata.cool > 0 ? Math.ceil(cata.cool) + 's' : 'READY'),
   'COSMIC BLAST': () => (heroP.zBeam ? 'FIRING' : heroP.zBeamCool > 0 ? Math.ceil(heroP.zBeamCool) + 's' : 'ready'),
@@ -887,6 +924,7 @@ setFights(dummy.fights);
 // knock the player back with a jolt
 // knock the player around (any source); dummy hits also count on the scoreboard
 function knockPlayer(dir, power, kind = 'blast') {
+  if (riftMute) return;
   if (heroP?.wardOn) return;
   if (shield.on && shield.e > 0) { shield.flash = 1; shield.e = Math.max(0, shield.e - power * 0.002); player.vel.addScaledVector(dir.clone().normalize(), power * 0.1); return; }
   const d = dir.clone().setY(0).normalize();
@@ -954,6 +992,7 @@ dummy.onDamage = (d) => {
   game.score += Math.round(d * 3 * (1 + Math.min(40, game.combo) * 0.1));
 };
 function hurtPlayer(d) {
+  if (riftMute) return;
   if (game.invuln > 0) return;
   if (heroP?.wardOn) { heroP.ward = Math.max(0, heroP.ward - d * 0.01); fx.sparks.emit(chestPos(tmp3), rndVec(tmp2, 6), new THREE.Color(0.6, 4, 1.3), 0.3, 0.5, 0.05); return; }
   d *= kit().armor * heroP.armorMul * up.armor * DIFF[settings.diff].taken;
@@ -1246,6 +1285,7 @@ addEventListener('keydown', (e) => {
   const gated = ['KeyZ', 'KeyN', 'KeyM', 'KeyP', 'KeyU', 'KeyB', 'KeyX'];
   if (kit().allowed && gated.includes(e.code) && !kit().allowed.has(e.code)) { banner(robot.name.toUpperCase(), 'that power is not in this hero\'s kit · V to switch', 1.2); return; }
   if (kit().id === 'volt' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.toggleOverdrive(), Digit2: () => heroP.storm(), Digit3: () => heroP.boltDash() })[e.code](); return; }
+  if ((kit().id === 'zenith' || rift.inside) && e.code === 'KeyL') { if (!pocket.inside) rift.toggle(player.pos, player.camYaw); return; }
   if (kit().id === 'regent' && e.code === 'KeyL') { pocket.openAhead(player.pos, player.camYaw); return; }
   if (kit().id === 'regent' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.hexBolts(), Digit2: () => heroP.toggleWard(), Digit3: () => heroP.dominion() })[e.code](); return; }
   if (kit().id === 'zenith' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.cosmicBlast(), Digit2: () => heroP.cometRun(), Digit3: () => heroP.cosmicWave() })[e.code](); return; }
@@ -1604,7 +1644,12 @@ function updatePlayer(dt) {
   }
   player.pos.y = Math.min(player.pos.y, MAX_ALT);
   // the edge of the world: slide along it
-  for (const k of ['x', 'z']) if (Math.abs(player.pos[k]) > WORLD_HALF - 200) { player.pos[k] = Math.sign(player.pos[k]) * (WORLD_HALF - 200); v[k] *= -0.2; }
+  if (inRift(player.pos.x, player.pos.z)) {
+    // the Reach is an island of reality: its edge turns you back, and the sky has a lid
+    const dx = player.pos.x - RIFT.x, dz = player.pos.z - RIFT.z, dd = Math.hypot(dx, dz);
+    if (dd > RIFT.r) { player.pos.x = RIFT.x + dx / dd * RIFT.r; player.pos.z = RIFT.z + dz / dd * RIFT.r; v.x -= dx / dd * Math.max(0, v.x * dx / dd + v.z * dz / dd) * 1.2; v.z -= dz / dd * Math.max(0, v.x * dx / dd + v.z * dz / dd) * 1.2; }
+    if (player.pos.y > 380) { player.pos.y = 380; if (v.y > 0) v.y = 0; }
+  } else for (const k of ['x', 'z']) if (Math.abs(player.pos[k]) > WORLD_HALF - 200) { player.pos[k] = Math.sign(player.pos[k]) * (WORLD_HALF - 200); v[k] *= -0.2; }
   updateMach(dt);
   // facing
   const hv = Math.hypot(v.x, v.z);
@@ -2608,10 +2653,11 @@ function updateAtmo(dt) {
   // storms
   atmo.flash = Math.max(0, atmo.flash - dt * 5);
   if (atmo.boltT > 0) { atmo.boltT -= dt; if (atmo.boltT <= 0) sky_bolt.visible = false; }
-  if (atmo.weather === 2 && R > 0.7 && !pocket.inside) { atmo.stormT -= dt; if (atmo.stormT <= 0) { atmo.stormT = 2.5 + Math.random() * 6; strikeLightning(null, true); } }
-  $('clock').textContent = pocket.inside ? 'The Sanctum' : WEATHERS[atmo.weather];
+  if (atmo.weather === 2 && R > 0.7 && !pocket.inside && !rift.inside) { atmo.stormT -= dt; if (atmo.stormT <= 0) { atmo.stormT = 2.5 + Math.random() * 6; strikeLightning(null, true); } }
+  $('clock').textContent = pocket.inside ? 'The Sanctum' : rift.inside ? 'The Umbral Reach' : WEATHERS[atmo.weather];
   // inside the pocket dimension: its own green gloom, no weather
-  clouds.visible = sky.visible = !pocket.inside; stars.visible = !pocket.inside;
+  clouds.visible = sky.visible = !pocket.inside && !rift.inside; stars.visible = !pocket.inside && !rift.inside;
+  if (rift.inside) { scene.fog.color.setRGB(0.16, 0.05, 0.22); scene.fog.density = 0.0011; rain.ls.visible = false; sky_bolt.visible = false; }
   if (pocket.inside) { scene.fog.color.setRGB(0.02, 0.07, 0.04); scene.fog.density = 0.0035; rain.ls.visible = false; sky_bolt.visible = false; }
 }
 
@@ -2876,6 +2922,7 @@ function tick(rdt) {
   const frozen = tf.on || pocket.inside;
   powers.update(wdt, tf.on);
   pocket.update(dt, time);
+  rift.update(dt, time);
   // the dummy only moves while time runs (or while it's in the player's hand)
   while (acc >= H && n < 8) { if (!frozen || dummy.mode === 'held') dummy.step(H); acc -= H; n++; }
   if (n === 8) acc = 0;
@@ -2969,4 +3016,4 @@ frame();
 $('loading').hidden = true;
 
 // test hook for automated screenshots
-window.__game = { space, army, waterfront, crowd, raid, news, hot, landmarks, get slowT() { return slowT; }, cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
+window.__game = { rift, space, army, waterfront, crowd, raid, news, hot, landmarks, get slowT() { return slowT; }, cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };

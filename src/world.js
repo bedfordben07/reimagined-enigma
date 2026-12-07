@@ -58,7 +58,11 @@ export function riverK(x, z) {
   const e = Math.min(x - RIVER.x0, RIVER.x1 - x);
   return e <= -0.5 ? 0 : sstep(-0.5, 1.5, e);
 }
+// Zenith's alternate reality, the Umbral Reach: a flat obsidian plain far beyond the edge of the map (see rift.js)
+export const RIFT = { x: 0, z: 40000, r: 2400 };
+export function inRift(x, z) { return Math.hypot(x - RIFT.x, z - RIFT.z) < RIFT.r + 600; }
 export function terrainH(x, z) {
+  if (inRift(x, z)) return 0;
   if (!BIG) return riverK(x, z) * RIVER.bed;
   let h = rawH(x, z);
   const rk = riverK(x, z);

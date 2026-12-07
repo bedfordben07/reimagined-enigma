@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { brushedMetalTex, pbr } from './textures.js?v=1796587659';
 import { lathe, extrude, roundRect, smoothShape } from './geom.js?v=1796587659';
-import { groundH, WORLD_HALF } from './world.js?v=1796587659';
+import { groundH, WORLD_HALF, inRift } from './world.js?v=1796587659';
 
 // Lines it says, by situation.
 // Boss waves: each variant tunes the same dummy (health, armour, speed, damage, dodging, colour).
@@ -99,7 +99,7 @@ const G = -20;
 // how far from the town centre it can roam (the flat ground around the town)
 export const DUMMY_BOUND = WORLD_HALF - 300; // it follows you anywhere
 const inTown = (x, z) => x > -182 && x < 382 && Math.abs(z) < 182; // the voxel town and the waterfront
-const clampB = (x) => Math.max(-DUMMY_BOUND, Math.min(DUMMY_BOUND, x));
+const clampB = (x) => (Math.abs(x) > 25000 ? x : Math.max(-DUMMY_BOUND, Math.min(DUMMY_BOUND, x))); // the rift realm lies far out: no clamp there
 const BREAK_SPEED = 17;
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
@@ -1073,7 +1073,7 @@ export class Dummy {
       this.walkPh += dt * speed * (speed > 6 ? 2.2 : 3.4);
       return true;
     }
-    if (Math.abs(nx) > DUMMY_BOUND || Math.abs(nz) > DUMMY_BOUND) { this.cmd = null; return false; }
+    if ((Math.abs(nx) > DUMMY_BOUND || Math.abs(nz) > DUMMY_BOUND) && !inRift(nx, nz)) { this.cmd = null; return false; }
     if (v.solidAt(nx, y + 0.6, nz) || v.solidAt(nx, y + 1.4, nz)) {
       if (!smashWalls) { this.cmd = null; return false; }
       // shoulder straight through the wall
