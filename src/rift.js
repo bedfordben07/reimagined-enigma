@@ -46,7 +46,7 @@ void main() {
   float st = step(0.997, h(floor(d * 300.0))); c += vec3(0.9, 0.85, 1.0) * st * smoothstep(0.05, 0.4, y);
   // the black sun with a white corona
   float sd = acos(clamp(dot(d, uSun), -1.0, 1.0));
-  c += vec3(1.4, 1.1, 2.0) * exp(-pow((sd - 0.06) / 0.012, 2.0)) * 2.0 + vec3(0.6, 0.3, 0.9) * exp(-sd * 9.0) * 0.8;
+  c += vec3(1.0, 0.8, 1.4) * exp(-pow((sd - 0.06) / 0.012, 2.0)) * 1.1 + vec3(0.4, 0.2, 0.6) * exp(-sd * 9.0) * 0.5;
   if (sd < 0.06) c = vec3(0.0);
   // a giant ringed world low over the horizon
   vec3 P = uPlanet; float pd = acos(clamp(dot(d, P), -1.0, 1.0)), pr = 0.32;
@@ -99,7 +99,7 @@ export class Rift {
   _build() {
     const R = this.root, S = RIFT.r + 900;
     const gt = gridTex(); gt.repeat.set(S / 24, S / 24);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(S, 96), new THREE.MeshStandardMaterial({ color: 0x07050c, roughness: 0.75, metalness: 0.2, envMapIntensity: 0.08, emissive: 0xffffff, emissiveMap: gt, emissiveIntensity: 0.8 }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(S, 96), new THREE.MeshLambertMaterial({ color: 0x07050c, emissive: 0xffffff, emissiveMap: gt, emissiveIntensity: 0.55 }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(C.x, 0.01, C.z); ground.receiveShadow = true; R.add(ground);
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 48, 24), new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 }, uPlanet: { value: new THREE.Vector3(0.55, 0.32, -0.77).normalize() }, uSun: { value: new THREE.Vector3(-0.5, 0.42, 0.75).normalize() } },
@@ -109,7 +109,7 @@ export class Rift {
     this.sky.renderOrder = -5; this.sky.frustumCulled = false; R.add(this.sky);
     // the dark twin of the town: obsidian towers with violet and cyan windows, and a mirror city hanging overhead
     const wt = windowTex(); wt.repeat.set(2, 6);
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0x14101e, roughness: 0.3, metalness: 0.6, envMapIntensity: 0.2, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 1.3 });
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x14101e, roughness: 0.7, metalness: 0.3, envMapIntensity: 0.1, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 1.3 });
     const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
     const n = 150, im = new THREE.InstancedMesh(box, towerMat, n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
     let k = 0;
@@ -132,7 +132,7 @@ export class Rift {
     // keep the plaza round the arrival point clear
     // crystal spires growing out of the plain
     const cry = new THREE.OctahedronGeometry(1, 0); cry.scale(1, 3.2, 1); cry.translate(0, 2.2, 0);
-    const cm = new THREE.MeshStandardMaterial({ color: 0x8a4cff, emissive: 0x9a46ff, emissiveIntensity: 1.6, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.85 });
+    const cm = new THREE.MeshStandardMaterial({ color: 0x8a4cff, emissive: 0x9a46ff, emissiveIntensity: 0.8, roughness: 0.6, metalness: 0.1, transparent: true, opacity: 0.85 });
     const cn = 140, ci = new THREE.InstancedMesh(cry, cm, cn);
     for (let i = 0; i < cn; i++) {
       const a = Math.random() * Math.PI * 2, d = rnd(40, RIFT.r + 300), sc = rnd(1.2, 6);

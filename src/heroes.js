@@ -155,8 +155,8 @@ export class Zenith extends Robot {
     this.eyeIntensity = 9;
     this.laserCore = new THREE.Color(9, 7, 14);
     this.laserGlow = new THREE.Color(2.2, 1, 6);
-    const chrome = (hex, r, env = 2.4) => new THREE.MeshPhysicalMaterial({ color: hex, metalness: 1, roughness: r, envMapIntensity: env, clearcoat: 1, clearcoatRoughness: 0.04 });
-    const ZM = { silver: chrome(0xe4e8ef, 0.05), steel: chrome(0xb9bfca, 0.1), graphite: chrome(0x7d8494, 0.16, 2), core: chrome(0xcfd4dc, 0.08) };
+    const chrome = (hex, r, env = 1.35) => new THREE.MeshPhysicalMaterial({ color: hex, metalness: 1, roughness: r, envMapIntensity: env, clearcoat: 0.5, clearcoatRoughness: 0.22 });
+    const ZM = { silver: chrome(0xd8dce4, 0.2), steel: chrome(0xb0b6c2, 0.26), graphite: chrome(0x7d8494, 0.32, 1.1), core: chrome(0xc4c9d2, 0.22) }; // polished, not mirror: a mirror throws the low sun straight into the bloom
     retint(this, ZM, 0xa678ff, 0xf0e6ff);
     // ---- a swept crest fin over the skull, and fine glowing seams: a constellation across the chrome
     const crest = new THREE.Shape(); crest.moveTo(0, 0); crest.quadraticCurveTo(0.05, 0.1, -0.06, 0.16); crest.quadraticCurveTo(-0.16, 0.12, -0.26, 0.02); crest.lineTo(0, 0);
@@ -175,7 +175,7 @@ export class Zenith extends Robot {
     bgeo.rotateX(Math.PI / 2);
     // a gentle rocker: nose and tail kick up
     { const p = bgeo.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setY(i, p.getY(i) + Math.pow(Math.max(0, z / L - 0.35), 2) * 0.5 + Math.pow(Math.max(0, -z / L - 0.55), 2) * 0.35); } bgeo.computeVertexNormals(); }
-    this.boardMat = new THREE.MeshPhysicalMaterial({ color: 0xeef0ff, metalness: 0.85, roughness: 0.12, envMapIntensity: 2.4, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [180, 620] });
+    this.boardMat = new THREE.MeshPhysicalMaterial({ color: 0xeef0ff, metalness: 0.8, roughness: 0.24, envMapIntensity: 1.3, clearcoat: 0.6, clearcoatRoughness: 0.2, iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [180, 620] });
     this.rimMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.1, 6), toneMapped: false });
     const board = new THREE.Group(); board.position.y = 0.075;
     const deck = new THREE.Mesh(bgeo, this.boardMat); deck.castShadow = true; board.add(deck);
@@ -189,8 +189,8 @@ export class Zenith extends Robot {
     this.boardK = 0; this.beamK = 0; this.carve = 0;
     this.kit = {
       id: 'zenith', canFly: true, fly: 34, boost: 220, mach: 6, walk: 8, sprint: 18, jump: 14, punch: 1.1, charge: 1.2, armor: 0.8,
-      allowed: new Set(['KeyX', 'KeyN', 'KeyB']),
-      hud: [['1', 'COSMIC BLAST'], ['2', 'COMET RUN'], ['3', 'COSMIC WAVE'], ['L', 'RIFT'], ['N', 'CLAP'], ['B', 'LIFT'], ['X', 'STOP TIME']],
+      allowed: new Set(['KeyX', 'KeyN', 'KeyB', 'KeyZ', 'KeyM', 'KeyU']),
+      hud: [['1', 'COSMIC BLAST'], ['2', 'COMET RUN'], ['3', 'COSMIC WAVE'], ['L', 'RIFT'], ['Z', 'MEND'], ['M', 'SIGIL SHIELD'], ['U', 'BINDING'], ['+', 'HEALING'], ['N', 'CLAP'], ['B', 'LIFT'], ['X', 'STOP TIME']],
     };
   }
   _physique() { super._physique({ chest: 1.06, shoulders: 1.05, arms: 1.0, hands: 1.0, waist: 0.82, thigh: 1.0, calf: 0.98 }); }
