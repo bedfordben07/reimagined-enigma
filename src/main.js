@@ -8,44 +8,44 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { VoxelWorld, VS } from './voxels.js?v=1796587659';
-import { DebrisSystem } from './debris.js?v=1796587659';
-import { Dummy, VARIANTS } from './dummy.js?v=1796587659';
-import { Robot } from './robot.js?v=1796587659';
-import { Spectre } from './spectre.js?v=1796587659';
-import { Volt, Titan, Regent, Zenith, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796587659';
-import { buildWorld, groundH, WORLD_HALF, RIVER, riverK } from './world.js?v=1796587659';
-import { buildWaterfront, Waterfront } from './waterfront.js?v=1796587659';
-import { Crowd } from './crowd.js?v=1796587659';
-import { Behemoth, Raid, PHASES } from './raid.js?v=1796587659';
-import { Army } from './army.js?v=1796587659';
-import { installCurvature, Space, MAX_ALT } from './space.js?v=1796587659';
+import { VoxelWorld, VS } from './voxels.js?v=1796651051';
+import { DebrisSystem } from './debris.js?v=1796651051';
+import { Dummy, VARIANTS } from './dummy.js?v=1796651051';
+import { Robot } from './robot.js?v=1796651051';
+import { Spectre } from './spectre.js?v=1796651051';
+import { Volt, Titan, Regent, Zenith, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796651051';
+import { buildWorld, groundH, WORLD_HALF, RIVER, riverK } from './world.js?v=1796651051';
+import { buildWaterfront, Waterfront } from './waterfront.js?v=1796651051';
+import { Crowd } from './crowd.js?v=1796651051';
+import { Behemoth, Raid, PHASES } from './raid.js?v=1796651051';
+import { Army } from './army.js?v=1796651051';
+import { installCurvature, Space, MAX_ALT } from './space.js?v=1796651051';
 installCurvature(); // the world bends into a planet as you climb (flat at ground level)
-import { Relays } from './relays.js?v=1796587659';
-import { Overmind } from './mind.js?v=1796587659';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796587659';
-import { ConstructionSite } from './site.js?v=1796587659';
-import { Underground } from './under.js?v=1796587659';
-import { VoxelTrain } from './train.js?v=1796587659';
-import { Life } from './life.js?v=1796587659';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796587659';
-import { newStats, rollUpgrades } from './upgrades.js?v=1796587659';
+import { Relays } from './relays.js?v=1796651051';
+import { Overmind } from './mind.js?v=1796651051';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796651051';
+import { ConstructionSite } from './site.js?v=1796651051';
+import { Underground } from './under.js?v=1796651051';
+import { VoxelTrain } from './train.js?v=1796651051';
+import { Life } from './life.js?v=1796651051';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796651051';
+import { newStats, rollUpgrades } from './upgrades.js?v=1796651051';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null, army = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1796587659';
-import { Effects } from './effects.js?v=1796587659';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796587659';
-import { CarSystem } from './cars.js?v=1796587659';
-import { Powers } from './powers.js?v=1796587659';
-import { PropSystem } from './props.js?v=1796587659';
-import { Birds } from './birds.js?v=1796587659';
-import { FireSystem } from './fire.js?v=1796587659';
-import { Sfx } from './audio.js?v=1796587659';
-import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796587659';
-import { Collapses } from './collapse.js?v=1796587659';
+import { addOutline } from './outline.js?v=1796651051';
+import { Effects } from './effects.js?v=1796651051';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796651051';
+import { CarSystem } from './cars.js?v=1796651051';
+import { Powers } from './powers.js?v=1796651051';
+import { PropSystem } from './props.js?v=1796651051';
+import { Birds } from './birds.js?v=1796651051';
+import { FireSystem } from './fire.js?v=1796651051';
+import { Sfx } from './audio.js?v=1796651051';
+import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796651051';
+import { Collapses } from './collapse.js?v=1796651051';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -929,7 +929,24 @@ dummy.ctx.clang = (p) => { sfx.clang?.(); for (let i = 0; i < 10; i++) fx.sparks
 // avoid hits for a few seconds; get knocked out and you're back up with a score penalty.
 const game = { wave: 0, score: 0, combo: 0, comboT: 0, php: 200, pmax: 200, regenT: 0, invuln: 0, nextWaveT: -1, bannerT: 0, best: 0 };
 try { game.best = parseInt(localStorage.getItem('rubble-best') || '0', 10) || 0; } catch (e) { /* ignore */ }
-function banner(text, sub = '', t = 2.6) { $('banner').hidden = false; $('bannerText').textContent = text; $('bannerSub').textContent = sub; game.bannerT = t; }
+function banner(text, sub = '', t = 2.6) { $('banner').hidden = false; $('bannerText').textContent = text; $('bannerSub').textContent = sub; game.bannerT = t; fitBanner(); }
+// Keep the centre banner clear of the controls panel: it stays centred on screen, so it may
+// only be as wide as the gap between the panel's right edge and the mirrored edge on the right.
+function fitBanner() {
+  const b = $('banner'), txt = $('bannerText');
+  if (b.hidden) return;
+  txt.style.fontSize = '';
+  const help = $('help'), gap = 24;
+  let maxW = innerWidth - 2 * gap;
+  if (!help.hidden && getComputedStyle(help).display !== 'none') {
+    const h = help.getBoundingClientRect(), r = b.getBoundingClientRect();
+    if (h.bottom > r.top && h.top < r.bottom) maxW = Math.min(maxW, innerWidth - 2 * (h.right + gap));
+  }
+  maxW = Math.max(160, maxW);
+  const w = txt.scrollWidth;
+  if (w > maxW) txt.style.fontSize = Math.max(20, parseFloat(getComputedStyle(txt).fontSize) * maxW / w) + 'px';
+}
+addEventListener('resize', fitBanner);
 function variantFor(i) {
   const v = VARIANTS[Math.min(i, VARIANTS.length - 1)];
   const extra = Math.max(0, i - (VARIANTS.length - 1));
@@ -1270,7 +1287,7 @@ addEventListener('keydown', (e) => {
     case 'Digit8': sfx.musicOn = !sfx.musicOn; break;
     case 'Digit0': setWeather((atmo.weather + 1) % WEATHERS.length, true); break;
     case 'KeyB': if (!player.holding) powers.grab(); break;
-    case 'KeyH': $('help').hidden = !$('help').hidden; break;
+    case 'KeyH': $('help').hidden = !$('help').hidden; fitBanner(); break;
     case 'KeyJ': mouse.l = true; onPrimaryDown(); break;
     case 'KeyK': mouse.r = true; break;
     case 'Space': if (!player.flying && !player.grounded) startFlight(); else if (!player.flying && player.grounded) { player.vel.y = kit().jump; player.grounded = false; } break;

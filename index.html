@@ -41,8 +41,8 @@
   #score { display: grid; justify-items: center; font-family: var(--mono); }
   #scoreVal { font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
   #comboVal { font-size: 11px; color: var(--dim); }
-  #banner { position: fixed; left: 50%; top: 36%; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; pointer-events: none; text-shadow: 0 3px 14px rgba(0,0,0,0.75); }
-  #banner b { font-size: clamp(34px, 7vw, 64px); letter-spacing: 0.08em; color: var(--ink); }
+  #banner { position: fixed; left: 50%; top: 36%; transform: translateX(-50%); width: max-content; display: grid; justify-items: center; gap: 2px; pointer-events: none; text-shadow: 0 3px 14px rgba(0,0,0,0.75); }
+  #banner b { white-space: nowrap; font-size: clamp(34px, 7vw, 64px); letter-spacing: 0.08em; color: var(--ink); }
   #banner span { font-size: 15px; letter-spacing: 0.3em; color: var(--amber); }
   #hpBox { display: grid; gap: 4px; margin-bottom: 4px; }
   .meter { display: grid; gap: 3px; margin-top: 6px; }
@@ -333,4 +333,4 @@
   })();
 </script>
 
-<script type="module" src="./src/main.js?v=1796587659"></script>
+<script type="module" src="./src/main.js?v=1796651051"></script>
