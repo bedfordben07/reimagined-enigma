@@ -4,7 +4,7 @@
 // While the rift is open, enemies on the far side are drawn to it and come through after you (both ways).
 // Once it closes, whatever is on the other side is stranded there, held where it stood, until the rift opens again.
 import * as THREE from 'three';
-import { RIFT, inRift, groundH } from './world.js?v=1796587659';
+import { RIFT, inRift, groundH } from './world.js?v=1796670081';
 
 const PR = 3.4;                       // portal radius
 const LIFE = 25;                      // seconds a rift stays open
@@ -20,10 +20,10 @@ void main() {
   vec2 p = vUv * 2.0 - 1.0; float r = length(p); if (r > 1.0) discard;
   float a = atan(p.y, p.x) - uTime * 1.2 - 2.4 / (r + 0.2);
   float s = n(vec2(a * 2.5, r * 4.0 - uTime * 1.5)) * 0.6 + n(vec2(a * 6.0, r * 12.0 + uTime * 2.5)) * 0.4;
-  vec3 deep = vec3(0.02, 0.0, 0.06), vio = vec3(0.9, 0.3, 2.2), cyan = vec3(0.3, 1.6, 2.4);
+  vec3 deep = vec3(0.01, 0.0, 0.04), vio = vec3(0.42, 0.12, 0.95), cyan = vec3(0.15, 0.7, 1.0);
   vec3 c = mix(deep, mix(vio, cyan, smoothstep(0.4, 0.9, s)), smoothstep(0.3, 1.0, s + r * 0.45));
-  float st = step(0.985, h(floor(vec2(a * 9.0, r * 30.0)))); c += vec3(1.5) * st * (1.0 - r);   // stars of the far side
-  c += vec3(1.6, 1.1, 2.6) * 2.2 * smoothstep(0.84, 1.0, r);                                    // bright rim
+  float st = step(0.985, h(floor(vec2(a * 9.0, r * 30.0)))); c += vec3(1.1) * st * (1.0 - r);   // stars of the far side
+  c += vec3(1.3, 0.9, 2.1) * 1.1 * smoothstep(0.86, 1.0, r);                                    // bright rim
   c *= 0.55 + 0.45 * smoothstep(0.0, 0.4, r);                                                    // dark heart
   gl_FragColor = vec4(c, uOpen * (0.9 + 0.1 * smoothstep(0.9, 1.0, r)));
 }`;
@@ -99,7 +99,7 @@ export class Rift {
   _build() {
     const R = this.root, S = RIFT.r + 900;
     const gt = gridTex(); gt.repeat.set(S / 24, S / 24);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(S, 96), new THREE.MeshStandardMaterial({ color: 0x0d0a16, roughness: 0.18, metalness: 0.75, emissive: 0xffffff, emissiveMap: gt, emissiveIntensity: 0.9 }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(S, 96), new THREE.MeshStandardMaterial({ color: 0x07050c, roughness: 0.75, metalness: 0.2, envMapIntensity: 0.08, emissive: 0xffffff, emissiveMap: gt, emissiveIntensity: 0.8 }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(C.x, 0.01, C.z); ground.receiveShadow = true; R.add(ground);
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 48, 24), new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 }, uPlanet: { value: new THREE.Vector3(0.55, 0.32, -0.77).normalize() }, uSun: { value: new THREE.Vector3(-0.5, 0.42, 0.75).normalize() } },
@@ -109,7 +109,7 @@ export class Rift {
     this.sky.renderOrder = -5; this.sky.frustumCulled = false; R.add(this.sky);
     // the dark twin of the town: obsidian towers with violet and cyan windows, and a mirror city hanging overhead
     const wt = windowTex(); wt.repeat.set(2, 6);
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0x14101e, roughness: 0.25, metalness: 0.8, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 1.3 });
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x14101e, roughness: 0.3, metalness: 0.6, envMapIntensity: 0.2, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 1.3 });
     const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
     const n = 150, im = new THREE.InstancedMesh(box, towerMat, n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
     let k = 0;
@@ -153,7 +153,7 @@ export class Rift {
     this.arrive = new THREE.Vector3(C.x, 0, C.z + 30);
     this.portalGeo = new THREE.CircleGeometry(PR, 56);
     this.ringGeo = new THREE.TorusGeometry(PR + 0.05, 0.2, 12, 72);
-    this.ringMat = new THREE.MeshPhysicalMaterial({ color: 0xe8ecff, metalness: 1, roughness: 0.12, emissive: 0x9a6bff, emissiveIntensity: 1.8, iridescence: 1 });
+    this.ringMat = new THREE.MeshPhysicalMaterial({ color: 0xe8ecff, metalness: 1, roughness: 0.12, emissive: 0x9a6bff, emissiveIntensity: 0.9, iridescence: 1 });
   }
 
   get open() { return !!(this.a && !this.a.closing && this.a.k > 0.8); }
@@ -282,8 +282,8 @@ export class Rift {
       P.k += ((P.closing ? 0 : 1) - P.k) * Math.min(1, dt * (P.closing ? 4 : 2.5));
       const s = Math.max(0.001, P.k); P.group.scale.set(s, s, s);
       P.mat.uniforms.uTime.value = time; P.mat.uniforms.uOpen.value = Math.min(1, P.k * 1.2);
-      P.ring.rotation.z -= dt * 1.2; P.light.intensity = 220 * P.k;
-      if (P.k > 0.5 && Math.random() < 0.8) { const a = Math.random() * Math.PI * 2; _v.set(Math.cos(a) * PR, Math.sin(a) * PR, 0).applyQuaternion(P.group.quaternion).add(P.p); g.fx.sparks.emit(_v, _a.subVectors(P.p, _v).multiplyScalar(0.7), new THREE.Color(1.5, 0.9, 3.2), 0.5, 0, 0.04); }
+      P.ring.rotation.z -= dt * 1.2; P.light.intensity = 45 * P.k;
+      if (P.k > 0.5 && Math.random() < 0.8) { const a = Math.random() * Math.PI * 2; _v.set(Math.cos(a) * PR, Math.sin(a) * PR, 0).applyQuaternion(P.group.quaternion).add(P.p); g.fx.sparks.emit(_v, _a.subVectors(P.p, _v).multiplyScalar(0.7), new THREE.Color(1.1, 0.7, 2.2), 0.5, 0, 0.04); }
     }
     if (this.a.closing && this.a.k < 0.02) { this._clearMouths(); return; }
     if (!this.open) return;

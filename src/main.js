@@ -8,45 +8,45 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { VoxelWorld, VS } from './voxels.js?v=1796587659';
-import { DebrisSystem } from './debris.js?v=1796587659';
-import { Dummy, VARIANTS } from './dummy.js?v=1796587659';
-import { Robot } from './robot.js?v=1796587659';
-import { Spectre } from './spectre.js?v=1796587659';
-import { Volt, Titan, Regent, Zenith, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796587659';
-import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift } from './world.js?v=1796587659';
-import { buildWaterfront, Waterfront } from './waterfront.js?v=1796587659';
-import { Crowd } from './crowd.js?v=1796587659';
-import { Behemoth, Raid, PHASES } from './raid.js?v=1796587659';
-import { Army } from './army.js?v=1796587659';
-import { installCurvature, Space, MAX_ALT } from './space.js?v=1796587659';
+import { VoxelWorld, VS } from './voxels.js?v=1796670081';
+import { DebrisSystem } from './debris.js?v=1796670081';
+import { Dummy, VARIANTS } from './dummy.js?v=1796670081';
+import { Robot } from './robot.js?v=1796670081';
+import { Spectre } from './spectre.js?v=1796670081';
+import { Volt, Titan, Regent, Zenith, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796670081';
+import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift } from './world.js?v=1796670081';
+import { buildWaterfront, Waterfront } from './waterfront.js?v=1796670081';
+import { Crowd } from './crowd.js?v=1796670081';
+import { Behemoth, Raid, PHASES } from './raid.js?v=1796670081';
+import { Army } from './army.js?v=1796670081';
+import { installCurvature, Space, MAX_ALT } from './space.js?v=1796670081';
 installCurvature(); // the world bends into a planet as you climb (flat at ground level)
-import { Relays } from './relays.js?v=1796587659';
-import { Overmind } from './mind.js?v=1796587659';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796587659';
-import { ConstructionSite } from './site.js?v=1796587659';
-import { Underground } from './under.js?v=1796587659';
-import { VoxelTrain } from './train.js?v=1796587659';
-import { Life } from './life.js?v=1796587659';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796587659';
-import { newStats, rollUpgrades } from './upgrades.js?v=1796587659';
+import { Relays } from './relays.js?v=1796670081';
+import { Overmind } from './mind.js?v=1796670081';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796670081';
+import { ConstructionSite } from './site.js?v=1796670081';
+import { Underground } from './under.js?v=1796670081';
+import { VoxelTrain } from './train.js?v=1796670081';
+import { Life } from './life.js?v=1796670081';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1796670081';
+import { newStats, rollUpgrades } from './upgrades.js?v=1796670081';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null, army = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1796587659';
-import { Effects } from './effects.js?v=1796587659';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796587659';
-import { CarSystem } from './cars.js?v=1796587659';
-import { Powers } from './powers.js?v=1796587659';
-import { PropSystem } from './props.js?v=1796587659';
-import { Birds } from './birds.js?v=1796587659';
-import { FireSystem } from './fire.js?v=1796587659';
-import { Sfx } from './audio.js?v=1796587659';
-import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796587659';
-import { Rift } from './rift.js?v=1796587659';
-import { Collapses } from './collapse.js?v=1796587659';
+import { addOutline } from './outline.js?v=1796670081';
+import { Effects } from './effects.js?v=1796670081';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1796670081';
+import { CarSystem } from './cars.js?v=1796670081';
+import { Powers } from './powers.js?v=1796670081';
+import { PropSystem } from './props.js?v=1796670081';
+import { Birds } from './birds.js?v=1796670081';
+import { FireSystem } from './fire.js?v=1796670081';
+import { Sfx } from './audio.js?v=1796670081';
+import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796670081';
+import { Rift } from './rift.js?v=1796670081';
+import { Collapses } from './collapse.js?v=1796670081';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -2657,7 +2657,7 @@ function updateAtmo(dt) {
   $('clock').textContent = pocket.inside ? 'The Sanctum' : rift.inside ? 'The Umbral Reach' : WEATHERS[atmo.weather];
   // inside the pocket dimension: its own green gloom, no weather
   clouds.visible = sky.visible = !pocket.inside && !rift.inside; stars.visible = !pocket.inside && !rift.inside;
-  if (rift.inside) { scene.fog.color.setRGB(0.16, 0.05, 0.22); scene.fog.density = 0.0011; rain.ls.visible = false; sky_bolt.visible = false; }
+  if (rift.inside) { scene.fog.color.setRGB(0.16, 0.05, 0.22); scene.fog.density = 0.0011; scene.environmentIntensity = 0.3; rain.ls.visible = false; sky_bolt.visible = false; }
   if (pocket.inside) { scene.fog.color.setRGB(0.02, 0.07, 0.04); scene.fog.density = 0.0035; rain.ls.visible = false; sky_bolt.visible = false; }
 }
 
