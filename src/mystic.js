@@ -62,7 +62,7 @@ export class MysticArts {
       fragmentShader: `uniform float uT; uniform float uK; varying vec3 vN; varying vec3 vV; varying vec3 vP;
         void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.2);
           float bands = 0.5 + 0.5 * sin(vP.y * 9.0 - uT * 6.0 + sin(atan(vP.x, vP.z) * 5.0 + uT) * 1.5);
-          vec3 c = mix(vec3(0.55, 0.35, 1.1), vec3(1.0, 0.95, 1.2), bands) * (0.25 + 1.1 * f);
+          vec3 c = mix(vec3(0.45, 0.25, 0.95), vec3(0.85, 0.75, 1.1), bands * bands) * (0.06 + 0.9 * f);
           gl_FragColor = vec4(c * uK, 1.0); }`,
     });
     this.cocoon = new THREE.Mesh(new THREE.SphereGeometry(1.7, 32, 20), this.cocoonMat); this.cocoon.scale.y = 1.35;

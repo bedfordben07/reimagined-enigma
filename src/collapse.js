@@ -2,7 +2,7 @@
 // it tips over the blocks that are left (the hinge), swings down, crushes through anything in its way and
 // shatters into rubble when it hits the ground.
 import * as THREE from 'three';
-import { VS } from './voxels.js?v=1796670121';
+import { VS } from './voxels.js?v=1796673207';
 
 const G = 20;
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
