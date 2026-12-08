@@ -3,8 +3,8 @@
 // the middle. Everything is made of breakable 2 m blocks (blocks.js): smash a tower's base and its top
 // comes down. The rebuild crews put it back together over time (rebuild.js).
 import * as THREE from 'three';
-import { TOWN2, town2Base } from './world.js?v=1796673207';
-import { facadeMaterial } from './blocks.js?v=1796673207';
+import { TOWN2, town2Base } from './world.js?v=1796749123';
+import { facadeMaterial } from './blocks.js?v=1796749123';
 
 function streetTex() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 1024; const x = cv.getContext('2d');

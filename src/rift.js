@@ -4,7 +4,7 @@
 // While the rift is open, enemies on the far side are drawn to it and come through after you (both ways).
 // Once it closes, whatever is on the other side is stranded there, held where it stood, until the rift opens again.
 import * as THREE from 'three';
-import { RIFT, inRift, groundH } from './world.js?v=1796673207';
+import { RIFT, inRift, groundH } from './world.js?v=1796749123';
 
 const PR = 3.4;                       // portal radius
 const LIFE = 25;                      // seconds a rift stays open

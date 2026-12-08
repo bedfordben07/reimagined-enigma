@@ -4,7 +4,7 @@
 // it's whole again the scaffolding comes down and the rubble round it is cleared away. Larkfield's
 // buildings get the same treatment. Hit a building mid-rebuild and the crew stops until things calm down.
 import * as THREE from 'three';
-import { VS } from './voxels.js?v=1796673207';
+import { VS } from './voxels.js?v=1796749123';
 
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 const IDLE = 25;      // seconds after the last hit before a crew comes
