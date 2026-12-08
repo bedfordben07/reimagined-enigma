@@ -13,8 +13,8 @@ import { DebrisSystem } from './debris.js?v=1796673207';
 import { Dummy, VARIANTS } from './dummy.js?v=1796673207';
 import { Robot } from './robot.js?v=1796673207';
 import { Spectre } from './spectre.js?v=1796673207';
-import { Volt, Titan, Regent, Zenith, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796673207';
-import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift } from './world.js?v=1796673207';
+import { Volt, Titan, Regent, Zenith, Magnitude, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1796673207';
+import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift, TOWN2 } from './world.js?v=1796673207';
 import { buildWaterfront, Waterfront } from './waterfront.js?v=1796673207';
 import { Crowd } from './crowd.js?v=1796673207';
 import { Behemoth, Raid, PHASES } from './raid.js?v=1796673207';
@@ -48,6 +48,12 @@ import { Sfx } from './audio.js?v=1796673207';
 import { Pocket, RY as POCKET_Y } from './pocket.js?v=1796673207';
 import { Rift } from './rift.js?v=1796673207';
 import { MysticArts } from './mystic.js?v=1796673207';
+import { BlockWorks } from './blocks.js?v=1796673207';
+import { buildReachCity, Reach } from './reach.js?v=1796673207';
+import { buildTown2 } from './town2.js?v=1796673207';
+import { Rebuild } from './rebuild.js?v=1796673207';
+import { buildStation, Satellites, Ark, Drone, STATION } from './orbit.js?v=1796673207';
+import { SizeShift } from './size.js?v=1796673207';
 import { Collapses } from './collapse.js?v=1796673207';
 
 const $ = (id) => document.getElementById(id);
@@ -147,6 +153,9 @@ for (let i = 0; i < 6; i++) {
 
 // ---------------------------------------------------------------- world
 const matDefs = makeVoxelMaterials();
+// rubble for the Umbral Reach's obsidian towers (not used by the town's voxels)
+const OBSIDIAN_ID = matDefs.length; matDefs.push({ material: new THREE.MeshStandardMaterial({ color: 0x1a1226, roughness: 0.35, metalness: 0.5, emissive: 0x12052a }), dust: 0x3a2a55 });
+let blocks = null, rebuild = null; // breakable block structures outside the town (blocks.js) and the rebuild crews
 const vox = new VoxelWorld(scene, matDefs);
 let wfIds = null;
 buildVoxelTown(vox, (v) => { wfIds = buildWaterfront(v); });
@@ -156,11 +165,11 @@ const { lampLights, traffic, wetMats, lampMats, leafTime } = buildScenery(scene,
 const world = buildWorld(scene);
 const MACH = 343;
 const debris = new DebrisSystem(scene, vox, matDefs, 4500);
-debris.floorAt = (x, z) => (x > RIVER.x0 + 0.5 && x < RIVER.x1 - 0.5 && z > RIVER.z0 ? RIVER.bed : 0);
+debris.floorAt = (x, z) => (x > RIVER.x0 + 0.5 && x < RIVER.x1 - 0.5 && z > RIVER.z0 ? RIVER.bed : (x > -182 && x < 382 && Math.abs(z) < 182) ? 0 : groundH(x, z));
 const fx = new Effects(scene);
 const sfx = new Sfx();
 // heroes are built the first time they're picked (each carries its own set of armour textures)
-const CHAR_TYPES = [Robot, Spectre, Volt, Titan, Regent, Zenith];
+const CHAR_TYPES = [Robot, Spectre, Volt, Titan, Regent, Zenith, Magnitude];
 const chars = [];
 let onNewChar = null;
 function getChar(i) {
@@ -212,7 +221,7 @@ function smash(center, radius, o = {}) {
   if (radius >= 1.6 && center.y < radius + 0.5 && typeof puddles !== 'undefined') puddles.add(center, radius * 0.9);
   if (o.vel) o = { ...o, vel: o.vel.clone() };
   const removed = vox.breakSphere(center, radius, [], o.max ?? 700);
-  const tn = train ? train.smash(center, radius, o) : 0;
+  const tn = (train ? train.smash(center, radius, o) : 0) + (blocks ? blocks.smash(center, radius, o) : 0);
   if (!removed.length) return tn;
   if (life) life.addHeat(removed.length * 0.35);
   if (typeof game !== 'undefined') game.score += removed.length;
@@ -541,7 +550,7 @@ function despawn(e) {
   if (e.kind === 'dummy') { if (player.holding && focusD === e.ref) { player.holding = false; player.throwWind = 0; } parkDummy(e.ref); }
   else if (e.kind === 'swarm') swarm.clear();
   else if (e.kind === 'hounds') hounds.clear();
-  else { const b = e.ref; for (const s2 of b.shots || []) scene.remove(s2.m); if (b.shots) b.shots = []; b.active = false; b.dead = true; if (b.robot) scene.remove(b.robot.root); b.beam.visible = false; for (const k of b.rocks) scene.remove(k.m); b.rocks = []; for (const o of b.orbs || []) scene.remove(o.m); if (b.orbs) b.orbs = []; }
+  else { const b = e.ref; if (b.clear && (b.isArk || b instanceof Drone)) { b.clear(); const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); return; } for (const s2 of b.shots || []) scene.remove(s2.m); if (b.shots) b.shots = []; b.active = false; b.dead = true; if (b.robot) scene.remove(b.robot.root); b.beam.visible = false; for (const k of b.rocks) scene.remove(k.m); b.rocks = []; for (const o of b.orbs || []) scene.remove(o.m); if (b.orbs) b.orbs = []; }
   const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1);
 }
 const enemyCap = () => (survival.on ? 5 : 2);
@@ -711,7 +720,11 @@ function updateAlarms(dt) {
 const spawnMenu = { open: false };
 function toggleSpawnMenu(v = !spawnMenu.open) { spawnMenu.open = v; $('spawnMenu').hidden = !v; }
 function spawnChoice(k) {
-  if (k === 0) { rift.clear(); arts.clear(); for (const e of [...enemies]) despawn(e); raid.stop(); army.stop(); banner('CLEARED', '', 0.8); }
+  if (k === 0) { rift.clear(); arts.clear(); for (const e of [...enemies]) despawn(e); raid.stop(); army.stop(); reach.clear(); sats.clear(); ark.clear(); for (const d of arkDrones) d.clear(); banner('CLEARED', '', 0.8); }
+  else if (k === 'O') { if (!ark.active) { ark.spawn(player.pos); enemies.push({ kind: 'boss', ref: ark }); } }
+  else if (k === 'F') sats.drop();
+  else if (k === 'H') { const p = player.pos.clone().addScaledVector(fwdH(new THREE.Vector3()), 22); reach.summon(p, 5); banner('SHADES', 'shadow copies of the town\'s robots', 1.6); }
+  else if (k === 'K') { rebuild.on = !rebuild.on; banner('REBUILD CREWS', rebuild.on ? 'ON · damaged buildings are rebuilt a while after the fighting stops' : 'OFF', 1.6); $('rebuildState').textContent = rebuild.on ? 'on' : 'off'; }
   else if (k === 'G') raid.start();
   else if (k === 'M') { if (army.on) { army.stop(); banner('ARMY', 'stood down', 1.2); } else army.start(); }
   else if (k === 9) mind.purge();
@@ -823,7 +836,7 @@ rift = new Rift({
       freeze: (on) => { d.riftPin = on ? d.p.map((q) => q.clone()) : null; d.riftRoot = on ? d.root.clone() : null; },
       hold: () => { if (!d.riftPin) return; d.root.copy(d.riftRoot); for (let i = 0; i < d.n; i++) { d.p[i].copy(d.riftPin[i]); d.o[i].copy(d.riftPin[i]); } },
     });
-    for (const b of liveBosses()) if (b.state !== 'held') out.push({
+    for (const b of liveBosses()) if (b.state !== 'held' && !b.noRift) out.push({
       key: b, r: Math.max(1.4, (b.radius || 2) * 1.1), isPinned: () => !!b.riftPin, pos: () => b.pos, shift: (off) => b.pos.add(off),
       freeze: (on) => { b.riftPin = on ? b.pos.clone() : null; }, hold: () => { if (b.riftPin) { b.pos.copy(b.riftPin); b.vel?.set(0, 0, 0); } },
     });
@@ -838,11 +851,69 @@ const arts = new MysticArts({
   banner: (a, b, t) => banner(a, b, t), shake: (k) => { shake = Math.min(1, shake + k); },
   chest: () => chestPos(new THREE.Vector3()), targets: () => rift.g.targets(), blastAll,
 });
+// ---------------------------------------------------------------- block buildings: the Reach, Larkfield, the station
+blocks = new BlockWorks({
+  scene, fx, sfx, debris, floorAt: (x, z) => groundH(x, z),
+  hitThings: (p, r, vel) => {
+    const pc = chestPos(tmp3);
+    if (crushHurtT <= 0 && pc.distanceTo(p) < r + 0.8) { crushHurtT = 0.6; knockPlayer(vel.clone().setY(-2), 30, 'blast'); hurtPlayer(20); }
+    for (const b of liveBosses()) if (b._distTo(p) < r + b.radius * 0.5) b.damage(8, p);
+  },
+  onBreak: (n, at, S) => { game.score += n * 4; rebuild?.noteBlocks(S); if (S.above) rebuild?.noteBlocks(S.above); if (S.on) rebuild?.noteBlocks(S.on); },
+  onDetach: (n, at, S) => { if (n > 40) banner(S.space ? 'BREAKING UP' : S.anchor === 'ceiling' ? 'IT\'S FALLING' : 'IT\'S COMING DOWN', '', 1.2); },
+  onImpact: (at, n, S, sp) => {
+    const d = at.distanceTo(player.pos), k = Math.min(1, n / 400);
+    sfx.boom(1 + k); sfx.crumble(300); shake = Math.min(1, shake + (0.3 + 0.6 * k) * Math.max(0, 1 - d / 250));
+    blastAll(at, 12 + n * 0.06, 30 + 30 * k, null, 1); fx.wave(at.clone().add(UP), 10 + n * 0.08, 0.5, S.tag === 'reach' ? new THREE.Color(1.6, 0.8, 3) : null);
+    game.score += n * 8; if (n > 60) banner('TOWER DOWN', `+${(n * 8).toLocaleString()}`, 1.4);
+    if (S.tag === 'town2' && n > 60) news('BREAKING: A building has come down in Larkfield', 'lark' + Math.floor(time / 20));
+  },
+});
+buildReachCity(blocks, rift.root, OBSIDIAN_ID);
+buildTown2(blocks, world.group, { wall: MAT.PLASTER, roof: MAT.ROOF }, world.towers.uNight);
+buildStation(blocks, scene, MAT.STEEL);
+blocks.build();
+// the Reach's shades and its Sovereign
+const shadeCtx = Object.assign(Object.create(foeCtx), {
+  onDefeat: (b) => { game.score += b.score; mind?.event?.('bossDown'); },
+  blocksAt: (p) => blocks.at(p),
+});
+const reach = new Reach({
+  scene, fx, sfx, rift, shadeCtx, bossCtx, bossPool, get player() { return player; },
+  banner: (a, b, t) => banner(a, b, t), shake: (k) => { shake = Math.min(1, shake + k); },
+  track: (b) => { if (!enemies.some((e) => e.ref === b)) enemies.push({ kind: 'boss', ref: b }); },
+});
+// the mothership, its drones, and the satellites
+const arkDrones = [];
+const droneCtx = Object.assign(Object.create(bossCtx), { score: (n) => { game.score += n; } });
+const ark = new Ark(Object.assign(Object.create(bossCtx), {
+  banner: (a, b, t) => banner(a, b, t), news: (t, k) => news(t, k),
+  drones: (at, n) => {
+    for (let i = 0; i < n; i++) {
+      let d = arkDrones.find((x) => !x.active); if (!d) { d = new Drone(droneCtx); arkDrones.push(d); bossPool.push(d); }
+      d.spawnAt(at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 20, -10, (Math.random() - 0.5) * 20)), new THREE.Vector3((Math.random() - 0.5) * 60, -30, (Math.random() - 0.5) * 60));
+    }
+  },
+}));
+bossPool.push(ark);
+const sats = new Satellites({
+  scene, fx, sfx, smash, blastAll, get fire() { return fire; }, get player() { return player; }, chest: () => chestPos(new THREE.Vector3()),
+  hurtPlayer: (d) => hurtPlayer(d), knockPlayer: (d, p) => knockPlayer(d, p, 'blast'), banner: (a, b, t) => banner(a, b, t), news: (t, k) => news(t, k),
+  score: (n, label) => { game.score += n; banner(label, `+${n.toLocaleString()}`, 1.6); }, shake: (k) => { shake = Math.min(1, shake + k); },
+  placeName: (p) => placeName(p), allowEvents: () => started && !rift.inside && !pocket.inside && !ark.active && player.pos.y < 3000,
+});
+// Magnitude's size-shifting
+const size = new SizeShift({
+  robot: () => robot, get player() { return player; }, fx, sfx, smash, blastAll, banner: (a, b, t) => banner(a, b, t),
+  shake: (k) => { shake = Math.min(1, shake + k); }, hitstop: (t) => { hitstop = Math.max(hitstop, t); },
+  aimDir: (from) => aimDirFrom(from, new THREE.Vector3()), floorAt: (x, z) => groundH(x, z), punchImpact: (p, d, pw) => punchImpact(p, d, pw),
+});
 life.g.allyTarget = (from) => { let best = null, bd = 140; for (const b of liveBosses()) { const d = b._distTo(from); if (d < bd) { bd = d; best = b.pos.clone().add(new THREE.Vector3(0, (b.S || 1), 0)); } } for (const d of dummies) if (d.active && !d.ko) { const dc = d.chest(new THREE.Vector3()), dd = dc.distanceTo(from); if (dd < bd) { bd = dd; best = dc; } } return best; };
 life.g.allyTarget = (from) => army.nearest(from);
 life.g.allyHit = (p) => { if (army.allyHit(p)) return true; for (const b of liveBosses()) if (b._distTo(p) < b.radius + 0.5) { b.damage(25, p); return true; } for (const d of dummies) if (d.active && d.chest(new THREE.Vector3()).distanceTo(p) < 1.6) return true; return false; };
 // the powers panel lists the current hero's kit
 const POW_STATE = {
+  GIANT: () => (size.giant ? 'GIANT' : size.target > 1 ? 'growing' : 'ready'), SHRINK: () => (size.tiny ? 'tiny' : size.target < 1 ? 'shrinking' : 'ready'), 'SIZE SURGE': () => (size.surge > 0 ? 'swinging' : 'ready'),
   HOLE: () => (powers.hole ? 'active' : 'ready'), LIFT: () => (powers.tk ? 'holding' : 'hold'), ZAP: () => (powers.zap ? 'zapping' : 'hold'),
   METEOR: () => (powers.meteor ? 'incoming' : 'ready'), GRAVITY: () => (powers.grav ? 'active' : 'ready'), DECOY: () => (powers.decoy ? 'up' : 'ready'),
   MISSILES: () => (powers.missiles.length ? powers.missiles.length + ' in air' : 'ready'), QUAKE: () => (powers.quakes.length ? 'shaking' : 'ready'),
@@ -1024,6 +1095,7 @@ function hurtPlayer(d) {
   if (riftMute) return;
   if (game.invuln > 0) return;
   if (kit().id === 'zenith' && arts.absorb(d)) return; // the sigil shield takes it
+  if (kit().id === 'magnitude') { if (size.tiny && Math.random() < 0.7) return; if (size.giant) d *= 0.4; } // too small to hit; too big to hurt
   if (heroP?.wardOn) { heroP.ward = Math.max(0, heroP.ward - d * 0.01); fx.sparks.emit(chestPos(tmp3), rndVec(tmp2, 6), new THREE.Color(0.6, 4, 1.3), 0.3, 0.5, 0.05); return; }
   d *= kit().armor * heroP.armorMul * up.armor * DIFF[settings.diff].taken;
   if (shield.on && shield.e > 0) { shield.e = Math.max(0, shield.e - d * 0.004); shield.flash = 1; sfx.clang(); return; }
@@ -1168,7 +1240,7 @@ let locked = false, started = false, fallbackLook = false;
 function fwd3(out) { const cp = Math.cos(player.camPitch); return out.set(Math.sin(player.camYaw) * cp, Math.sin(player.camPitch), Math.cos(player.camYaw) * cp); }
 function fwdH(out) { return out.set(Math.sin(player.camYaw), 0, Math.cos(player.camYaw)); }
 function rightH(out) { return out.set(-Math.cos(player.camYaw), 0, Math.sin(player.camYaw)); }
-function chestPos(out) { out.copy(player.pos); out.y += 1.6; return out; }
+function chestPos(out) { out.copy(player.pos); out.y += 1.6 * (robot.kit.id === 'magnitude' ? robot.root.scale.x : 1); return out; }
 
 // Where the crosshair points in the world.
 const aim = { point: new THREE.Vector3(), normal: new THREE.Vector3(), kind: 'none', t: 0 };
@@ -1185,6 +1257,7 @@ function updateAim() {
   aim.car = null;
   { const ch = cars.raycast(o, d, best); if (ch && ch.car !== player.holdingCar) { best = ch.t; kind = 'car'; aim.car = ch.car; aim.normal.copy(d).negate(); } }
   { const th = train.raycast(o, d, best); if (th) { best = th.t; kind = 'voxel'; aim.normal.copy(d).negate(); } }
+  { const bh = blocks.raycast(o, d, best); if (bh) { best = bh.t; kind = 'voxel'; aim.normal.copy(d).negate(); } }
   aim.hound = null; { const hh = hounds.rayHit(o, d, best); if (hh) { best = hh.t; kind = 'hound'; aim.hound = hh.d; aim.normal.copy(d).negate(); } }
   aim.swarmBot = null; { const sb = swarm.rayHit(o, d, best); if (sb) { best = sb.t; kind = 'swarm'; aim.swarmBot = sb.b; aim.normal.copy(d).negate(); } }
   if (boss.active) { const bt = boss.rayHit(o, d, best); if (bt != null) { best = bt; kind = 'boss'; aim.normal.copy(d).negate(); } }
@@ -1382,7 +1455,7 @@ addEventListener('keydown', (e) => {
       Digit1: kid === 'titan' ? 'boulder' : kid === 'volt' ? 'overdrive' : kid === 'regent' ? 'hex' : 'missiles', Digit2: kid === 'titan' ? 'pound' : kid === 'volt' ? 'storm' : kid === 'regent' ? 'ward' : 'quake', Digit3: kid === 'titan' ? 'rage' : kid === 'regent' ? 'dominion' : 'dash' }[e.code];
     if (P && !spawnMenu.open && !picker.open) { lastPower = { name: P, t: time }; if (enemies.length) mind.power(P); }
   }
-  if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S', KeyN: 'N', KeyC: 'C', KeyB: 'B', KeyD: 'D', KeyG: 'G', KeyM: 'M' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
+  if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S', KeyN: 'N', KeyC: 'C', KeyB: 'B', KeyD: 'D', KeyG: 'G', KeyM: 'M', KeyO: 'O', KeyF: 'F', KeyH: 'H', KeyK: 'K' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
   if (picker.open) { const k = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]; if (k != null) pickUpgrade(k); return; }
   if (e.code === 'Digit4') { if (ult.k >= 1) { ult.k = 0; nuke(chestPos(new THREE.Vector3())); } else banner('NOVA', `charging · ${Math.round(ult.k * 100)}%`, 0.8); return; }
   if (e.code === 'Digit5') { if (shield.on) shield.on = false; else if (shield.e > 0.1) { shield.on = true; for (const d of dummies) if (d.active) d.observe('shield'); if (enemies.length) mind.observe('shield'); sfx.freeze(true); setTimeout(() => sfx.freeze(false), 60); } return; }
@@ -1397,6 +1470,7 @@ addEventListener('keydown', (e) => {
   if (kit().id === 'regent' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.hexBolts(), Digit2: () => heroP.toggleWard(), Digit3: () => heroP.dominion() })[e.code](); return; }
   if (kit().id === 'zenith' && ['KeyZ', 'KeyM', 'KeyU'].includes(e.code)) { ({ KeyZ: () => arts.mend(), KeyM: () => arts.sigilShield(), KeyU: () => arts.bind() })[e.code](); return; }
   if (kit().id === 'zenith' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.cosmicBlast(), Digit2: () => heroP.cometRun(), Digit3: () => heroP.cosmicWave() })[e.code](); return; }
+  if (kit().id === 'magnitude' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => size.toggleGiant(), Digit2: () => size.toggleTiny(), Digit3: () => size.sizeSurge() })[e.code](); return; }
   if (kit().id === 'titan' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.boulder(), Digit2: () => heroP.groundPound(), Digit3: () => heroP.toggleRage() })[e.code](); return; }
   switch (e.code) {
     case 'KeyF': toggleFlight(); break;
@@ -1443,7 +1517,26 @@ function respawnDummy() {
   dummy.spawn(p, player.camYaw + Math.PI);
   game.nextWaveT = -1;
 }
+// arriving somewhere: Larkfield and the station say hello; the Reach regrows its towers while you're away
+const placeSeen = { lark: false, station: false, wasIn: false, leftAt: -1e9 };
+function updatePlaces() {
+  const P = player.pos;
+  const inL = Math.hypot(P.x - TOWN2.x, P.z - TOWN2.z) < TOWN2.r + 30 && P.y < 600;
+  if (inL && !placeSeen.lark) banner('LARKFIELD', 'the town out west · it breaks, and it rebuilds itself', 2.2);
+  placeSeen.lark = inL;
+  const nearS = P.distanceTo(STATION) < 700;
+  if (nearS && !placeSeen.station) banner('KESTREL STATION', '26 km up · break it apart', 2.2);
+  placeSeen.station = nearS;
+  // far away, Larkfield and the station aren't drawn at all
+  const dL = Math.hypot(P.x - TOWN2.x, P.z - TOWN2.z), showL = dL < 3200 + P.y * 2;
+  for (const n of ['town2', 'town2roof']) { const st = blocks.styles.get(n); if (st?.mesh) st.mesh.visible = showL; }
+  { const st = blocks.styles.get('station'); if (st?.mesh) st.mesh.visible = P.y > 4000 || P.distanceTo(STATION) < 14000; }
+  if (rift.inside && !placeSeen.wasIn && time - placeSeen.leftAt > 120) blocks.reset('reach');
+  if (!rift.inside && placeSeen.wasIn) placeSeen.leftAt = time;
+  placeSeen.wasIn = rift.inside;
+}
 function rebuildTown() {
+  rebuild?.reset(); blocks?.reset('town2');
   debris.clear(); collapses.clear(); puddles.clear(); life.reset(); cata.on = false; cata.queue.length = 0; buildVoxelTown(vox, (v) => { buildWaterfront(v); }); waterfront.reset(); crowd.reset(); for (const L of landmarks) { L.rem = 0; L.gone = false; } hot.k = 0; fx.clearScorch(); relays.build(); mind.setRelays(relays.alive, relays.total, true); under.clear(); train.newTrain(); RW.snaps.length = 0; RW.log.length = 0;
   player.holding = false; player.throwWind = 0; if (player.holdingCar) { cars.release(player.holdingCar, new THREE.Vector3(), null); player.holdingCar = null; }
 }
@@ -1533,16 +1626,18 @@ function updatePunch(dt) {
   const c = chestPos(tmp3);
   const dir = player.punchDir;
   // contact tests along the punch line
-  const reach = 2.6;
+  const bk = kit().id === 'magnitude' ? robot.root.scale.x : 1; // Magnitude's reach grows with them
+  const reach = 2.6 * Math.max(1, bk);
   const vh = vox.raycast(c, dir, reach);
   if (vh) { punchImpact(c.clone().addScaledVector(dir, vh.t), dir, player.punchPow); return; }
+  { const bh = blocks.raycast(c, dir, reach); if (bh) { punchImpact(c.clone().addScaledVector(dir, bh.t), dir, player.punchPow); return; } }
   { const th = train.raycast(c, dir, reach); if (th) { punchImpact(c.clone().addScaledVector(dir, th.t), dir, player.punchPow); return; } }
   { const sb = swarm.at(c.clone().addScaledVector(dir, 1.4), 1.2); if (sb) { swarm.damage(sb, 999); punchImpact(sb.p.clone().add(UP), dir, player.punchPow); return; } }
   { const hd = hounds.at(c.clone().addScaledVector(dir, 1.4), 1.2); if (hd) { hounds.damage(hd, 60 + 90 * player.punchPow); punchImpact(hd.p.clone().add(UP), dir, player.punchPow); return; } }
   dummy.chest(tmp);
-  const fist = c.clone().addScaledVector(dir, 1.4);
-  if (tmp.distanceTo(fist) < 1.6 && dummy.mode !== 'held') { punchImpact(tmp.clone(), dir, player.punchPow); return; }
-  if (boss.active && !boss.dead && boss._distTo(fist) < boss.radius + 0.6) { punchImpact(fist.clone(), dir, player.punchPow); boss.damage(40 * player.punchPow, fist); return; }
+  const fist = c.clone().addScaledVector(dir, 1.4 * Math.max(1, bk));
+  if (tmp.distanceTo(fist) < 1.6 * Math.max(1, bk) && dummy.mode !== 'held') { punchImpact(tmp.clone(), dir, player.punchPow); return; }
+  if (boss.active && !boss.dead && boss._distTo(fist) < boss.radius + 0.6 * Math.max(1, bk)) { punchImpact(fist.clone(), dir, player.punchPow); boss.damage(40 * player.punchPow, fist); return; }
   if (life.hitAt(fist, 0.9, 45 * player.punchPow, dir)) { punchImpact(fist.clone(), dir, player.punchPow); return; }
   { const car = cars.carAt(fist, 0.6); if (car && car !== player.holdingCar) { punchImpact(fist.clone(), dir, player.punchPow); cars.hit(car, fist, dir.clone().multiplyScalar(30 + 60 * player.punchPow).add(new THREE.Vector3(0, 6, 0))); return; } }
   if (fist.y < 0.35) { punchImpact(new THREE.Vector3(fist.x, 0.1, fist.z), dir, player.punchPow); return; }
@@ -1692,16 +1787,19 @@ function updatePlayer(dt) {
         if (n) { v.multiplyScalar(sprinting ? 0.995 : 0.985); shake = Math.min(1, shake + 0.12); }
       }
     }
-    for (const bh of BODY) {
+    // Magnitude: a giant wades straight through (size.js does the damage); tiny fits through gaps
+    const bsc = kit().id === 'magnitude' ? robot.root.scale.x : 1;
+    if (bsc <= 2.5) for (const bh0 of BODY) {
+      const bh = bh0 * Math.min(1, bsc);
       const p = tmp3.set(player.pos.x, player.pos.y + bh, player.pos.z);
       const before = tmp.copy(p);
-      const upN = vox.collideSphere(p, 0.42);
+      const upN = vox.collideSphere(p, 0.42 * Math.min(1, Math.max(0.25, bsc)));
       if (upN !== null) {
         const delta = tmp2.subVectors(p, before);
         player.pos.add(delta);
         const dl = delta.length();
         if (dl > 1e-6) { delta.divideScalar(dl); const vn = v.dot(delta); if (vn < 0) v.addScaledVector(delta, -vn); }
-        if (upN > 0.6 && bh === BODY[0]) player.grounded = true;
+        if (upN > 0.6 && bh0 === BODY[0]) player.grounded = true;
       }
     }
     { // the train: plough through it at speed, otherwise get pushed off it
@@ -1710,6 +1808,18 @@ function updatePlayer(dt) {
         if (sp > 14) { smash(hp.clone().addScaledVector(v, 0.02), 2, { vel: v, inherit: 0.7, outward: 7, up: 2 }); v.multiplyScalar(0.96); shake = Math.min(1, shake + 0.1); }
         else { const lp = train._toLocal(car, hp, new THREE.Vector3()); if (lp.y > 3) lp.y = 4.1; else lp.x = Math.sign(lp.x || 1) * 1.9; car.g.localToWorld(lp); player.pos.set(lp.x, lp.y - 1.1, lp.z); if (lp.y > 3) { if (v.y < 0) v.y = 0; player.grounded = true; } }
       }
+    }
+    // block buildings (the Reach, Larkfield, the station): plough through at speed, otherwise stand on them or slide off
+    if (bsc <= 2.5 && blocks.built) for (const hy of [0.05, 1.2 * Math.min(1, bsc)]) {
+      const q = tmp3.set(player.pos.x, player.pos.y + hy, player.pos.z), bb = blocks.at(q);
+      if (!bb) continue;
+      if (sp > 45) { smash(q.clone(), 2.6, { vel: v.clone(), inherit: 0.7, outward: 8, up: 2 }); v.multiplyScalar(0.9); shake = Math.min(1, shake + 0.1); break; }
+      const [x0, y0, z0, x1, y1, z1] = bb.box, P = player.pos;
+      const ex = Math.min(P.x - x0, x1 - P.x), ez = Math.min(P.z - z0, z1 - P.z), ey = y1 - P.y, eb = q.y - y0;
+      if (ey <= 1.6 && ey <= Math.min(ex, ez) + 0.5) { P.y = y1; if (v.y < 0) v.y = 0; player.grounded = true; }
+      else if (eb < Math.min(ex, ez) && v.y > 0) { P.y = y0 - hy - 0.02; v.y = 0; }
+      else if (ex < ez) { P.x = P.x - x0 < x1 - P.x ? x0 - 0.05 : x1 + 0.05; v.x = 0; }
+      else { P.z = P.z - z0 < z1 - P.z ? z0 - 0.05 : z1 + 0.05; v.z = 0; }
     }
     if (Math.abs(player.pos.x) > 300 || Math.abs(player.pos.z) > 300) {
       const tw = world.towers.at(tmp3.set(player.pos.x, player.pos.y + 1, player.pos.z));
@@ -2123,7 +2233,12 @@ function updateDrones(dt) {
 // all backwards: rubble flies back into the walls, the train rerails, the dummy un-flies. Let go and
 // time carries on from there.
 const RW = { snaps: [], log: [], on: false, cursor: 0, keep: 12, snapT: 0, k: 0, tickT: 0 };
-vox.onRemove = (i, m, mat, col) => { if (!RW.on) RW.log.push({ t: time, i, m, mat, col }); const L = lmByB.get(vox.bcol[i % vox.nxz]); if (L) L.rem++; };
+vox.onRemove = (i, m, mat, col) => { if (!RW.on) RW.log.push({ t: time, i, m, mat, col }); const L = lmByB.get(vox.bcol[i % vox.nxz]); if (L) L.rem++; rebuild?.note(i, m, mat, col); };
+// the rebuild crews: scaffolding, a crane, and the building goes back up
+rebuild = new Rebuild({
+  scene, vox, fx, sfx, blocks, debris, get player() { return player; }, news: (t, k) => news(t, k),
+  onRestore: (b) => { const L = lmByB.get(b); if (L && L.rem > 0) L.rem--; },
+});
 const V3 = () => new THREE.Vector3();
 function takeSnap() {
   const cs = cars.cars, ps = props.props;
@@ -2778,7 +2893,7 @@ function updateCamera(dt) {
   const boosting = player.flying && sp > 45;
   const hs = robot.root.scale.x;
   const machK = Math.min(1, Math.max(0, sp / MACH - 0.5) / 3);
-  const wantDist = (boosting ? 8 + machK * 6 : player.flying ? 6.5 : 5.2) * hs * hs;
+  const wantDist = (boosting ? 8 + machK * 6 : player.flying ? 6.5 : 5.2) * (hs <= 1.4 ? Math.max(0.35, hs) ** 2 : hs * 1.4);
   camState.dist += (wantDist - camState.dist) * Math.min(1, dt * 3);
   const target = new THREE.Vector3(player.pos.x, player.pos.y + 1.9 * hs, player.pos.z);
   const back = f3.clone().negate();
@@ -3033,7 +3148,10 @@ function tick(rdt) {
   powers.update(wdt, tf.on);
   pocket.update(dt, time);
   rift.update(dt, time);
+  reach.update(dt, time);
   arts.update(dt, time, kit().id === 'zenith');
+  size.update(dt, kit().id === 'magnitude', robot);
+  updatePlaces();
   // the dummy only moves while time runs (or while it's in the player's hand)
   while (acc >= H && n < 8) { if (!frozen || dummy.mode === 'held') dummy.step(H); acc -= H; n++; }
   if (n === 8) acc = 0;
@@ -3045,6 +3163,7 @@ function tick(rdt) {
     waterfront.update(wdt, time); updateWading(wdt);
     crowd.update(wdt, time, camera.position); crowd.bump(tmp.copy(player.pos).add(UP), 0.7, player.vel);
     updateAlarms(wdt);
+    blocks.update(wdt); rebuild.update(wdt); sats.update(wdt);
   } else { debris.flush(); cars.flush(); props.flush(); }
   traffic.update(time);
   world.towers.update(wdt, frozen ? null : fx);
@@ -3127,4 +3246,4 @@ frame();
 $('loading').hidden = true;
 
 // test hook for automated screenshots
-window.__game = { arts, rift, space, army, waterfront, crowd, raid, news, hot, landmarks, get slowT() { return slowT; }, cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
+window.__game = { blocks, reach, ark, arkDrones, sats, rebuild, size, arts, rift, space, army, waterfront, crowd, raid, news, hot, landmarks, get slowT() { return slowT; }, cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };

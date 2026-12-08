@@ -61,6 +61,10 @@ export function riverK(x, z) {
 // Zenith's alternate reality, the Umbral Reach: a flat obsidian plain far beyond the edge of the map (see rift.js)
 export const RIFT = { x: 0, z: 40000, r: 2400 };
 export function inRift(x, z) { return Math.hypot(x - RIFT.x, z - RIFT.z) < RIFT.r + 600; }
+// the second town, Larkfield: out west on ground levelled for it (its buildings are in town2.js)
+export const TOWN2 = { x: -4300, z: 900, r: 250 };
+let TOWN2_BASE = null;
+export function town2Base() { if (TOWN2_BASE === null) TOWN2_BASE = BIG ? Math.max(SEA_LEVEL + 4, rawH(TOWN2.x, TOWN2.z)) : 0; return TOWN2_BASE; }
 export function terrainH(x, z) {
   if (inRift(x, z)) return 0;
   if (!BIG) return riverK(x, z) * RIVER.bed;
@@ -73,6 +77,7 @@ export function terrainH(x, z) {
     if (k > 0) h = h * (1 - k) + CITY_BASE[i] * k;
   }
   if (rk > 0) h = Math.min(h, h * (1 - rk) + RIVER.bed * rk);
+  { const d = Math.hypot(x - TOWN2.x, z - TOWN2.z); if (d < TOWN2.r + 420) { const k = sstep(TOWN2.r + 420, TOWN2.r + 10, d); h = h * (1 - k) + town2Base() * k; } }
   return h;
 }
 // where something can stand: the land, or the sea surface
@@ -133,6 +138,7 @@ export function buildWorld(scene) {
     if (Math.hypot(x, z) < FLAT_R + 200) continue;
     if (fbm(x / 900 + 11, z / 900, 3) < 0.5) continue; // forests come in patches
     if (CITIES.some((ct) => Math.hypot(x - ct.x, z - ct.z) < ct.r + 120)) continue;
+    if (Math.hypot(x - TOWN2.x, z - TOWN2.z) < TOWN2.r + 40) continue;
     const h = terrainH(x, z);
     if (h < SEA_LEVEL + 3 || h > CFG.ridgeH * 0.45) continue;
     const sl = Math.hypot(terrainH(x + 10, z) - h, terrainH(x, z + 10) - h) / 10;

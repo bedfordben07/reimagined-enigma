@@ -219,6 +219,10 @@
   <button type="button" data-spawn="M"><kbd>M</kbd> ARMY ASSAULT <em>a base south of town sends troops, tanks, gunships, artillery and jets · destroy the HQ</em></button>
   <button type="button" data-spawn="G"><kbd>G</kbd> GIANT RAID <em>a 37 m giant marches on the town · 3 phases</em></button>
   <button type="button" data-spawn="S"><kbd>S</kbd> Survival <em>endless waves · how long can you last?</em></button>
+  <button type="button" data-spawn="H"><kbd>H</kbd> Shades <em>five shadow robots from the Umbral Reach</em></button>
+  <button type="button" data-spawn="O"><kbd>O</kbd> THE NULL ARK <em>an alien mothership comes down over the town · break its pods, then its eye</em></button>
+  <button type="button" data-spawn="F"><kbd>F</kbd> Falling satellite <em>catch it before it hits</em></button>
+  <button type="button" data-spawn="K"><kbd>K</kbd> Rebuild crews: <b id="rebuildState">on</b></button>
   <button type="button" data-spawn="9"><kbd>9</kbd> Purge AXIOM's memory <em>it forgets you</em></button>
   <button type="button" data-spawn="0"><kbd>0</kbd> Clear all</button>
   <span class="sub">R or Esc to close</span>
@@ -267,13 +271,16 @@
   <div class="row"><span><kbd>M</kbd></span><span>meteor strike</span></div>
   <div class="row"><span><kbd>P</kbd></span><span>gravity flip</span></div>
   <div class="row"><span><kbd>U</kbd></span><span>hologram decoy</span></div>
-  <div class="row"><span><kbd>1</kbd></span><span>missiles · Volt: overdrive · Titan: boulder · Regent: hex bolts · Zenith: cosmic blast</span></div>
-  <div class="row"><span><kbd>2</kbd></span><span>earthquake · Volt: storm · Titan: ground pound · Regent: ward · Zenith: comet run</span></div>
-  <div class="row"><span><kbd>3</kbd></span><span>Volt: bolt dash · Titan: rage · Regent: dominion · Zenith: cosmic wave</span></div>
+  <div class="row"><span><kbd>1</kbd></span><span>missiles · Volt: overdrive · Titan: boulder · Regent: hex bolts · Zenith: cosmic blast · Magnitude: giant</span></div>
+  <div class="row"><span><kbd>2</kbd></span><span>earthquake · Volt: storm · Titan: ground pound · Regent: ward · Zenith: comet run · Magnitude: shrink</span></div>
+  <div class="row"><span><kbd>3</kbd></span><span>Volt: bolt dash · Titan: rage · Regent: dominion · Zenith: cosmic wave · Magnitude: size surge</span></div>
   <div class="row"><span><kbd>9</kbd></span><span>CATACLYSM: flatten the entire town (45 s recharge · T rebuilds)</span></div>
   <div class="row"><span><kbd>L</kbd></span><span>Regent: open a portal to the Sanctum (and back) · banishes enemies near it</span></div>
   <div class="row"><span><kbd>Z M U</kbd></span><span>Zenith: mend (a cocoon heals every wound) · sigil shield · binding runes (holds enemies 5 s) · and a healing factor: fast regeneration, and once every 45 s a knockout blow is shrugged off</span></div>
   <div class="row"><span><kbd>L</kbd></span><span>Zenith: open a rift to the Umbral Reach, an alternate reality · enemies follow you through while it's open; once it shuts they're stuck on their side</span></div>
+  <div class="row"><span>Reach</span><span>the Umbral Reach is invaded: shades and wraiths rise out of the plain, and the Umbral Sovereign sleeps on a crystal throne at the far end of the plaza · its towers and the city hanging overhead break and fall · enemies follow you home through an open rift</span></div>
+  <div class="row"><span>Map</span><span>Larkfield, a second town, lies 4 km west · Kestrel Station orbits 26 km up over the north-west hills · both are breakable</span></div>
+  <div class="row"><span>Rebuild</span><span>a while after the fighting stops, crews put up scaffolding and a crane and rebuild damaged buildings (R menu, K to switch off)</span></div>
   <div class="row"><span><kbd>4 5 6</kbd></span><span>NOVA nuke (when charged) · shield · combat drones</span></div>
   <div class="row"><span><kbd>I</kbd></span><span>gravity well slam (from the air)</span></div>
   <div class="row"><span><kbd>E</kbd> girder</span><span>at the building site: grab · click swing · E throw</span></div>
@@ -317,6 +324,7 @@
       <button type="button" data-char="3" aria-pressed="false"><b>Titan</b><span>no flight · huge jumps, boulders, ground pound, rage</span></button>
       <button type="button" data-char="4" aria-pressed="false"><b>Regent</b><span>iron-masked sorcerer · hex bolts, mystic ward, Dominion seizes machines</span></button>
       <button type="button" data-char="5" aria-pressed="false"><b>Zenith</b><span>chrome star-rider on a hover skiff · cosmic blast, comet run, cosmic wave, rift to another reality · mystic arts and a healing factor</span></button>
+      <button type="button" data-char="6" aria-pressed="false"><b>Magnitude</b><span>size-shifter · grows into a 17 m giant that wades through buildings, or shrinks to the size of a mouse</span></button>
     </div>
     <div class="startRow">
       <button id="startBtn" type="button">Click to play</button>

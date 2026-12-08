@@ -115,14 +115,14 @@ export class Rift {
     let k = 0;
     const rnd = (a, b) => a + Math.random() * (b - a);
     for (let i = 0; i < 95; i++) { // standing, some cracked and leaning
-      const a = Math.random() * Math.PI * 2, d = rnd(120, RIFT.r + 500);
+      const a = Math.random() * Math.PI * 2, d = rnd(780, RIFT.r + 500); // the inner city is breakable (reach.js)
       p.set(C.x + Math.cos(a) * d, -2, C.z + Math.sin(a) * d);
       s.set(rnd(14, 34), rnd(30, 150), rnd(14, 34));
       q.setFromEuler(e.set(rnd(-0.12, 0.12) * (Math.random() < 0.3 ? 1 : 0), Math.random() * 3, rnd(-0.12, 0.12) * (Math.random() < 0.3 ? 1 : 0)));
       im.setMatrixAt(k++, m.compose(p, q, s));
     }
     for (; k < n; k++) { // the upside-down city in the sky
-      const a = Math.random() * Math.PI * 2, d = rnd(0, RIFT.r + 300);
+      const a = Math.random() * Math.PI * 2, d = rnd(800, RIFT.r + 300);
       p.set(C.x + Math.cos(a) * d, rnd(520, 620), C.z + Math.sin(a) * d);
       s.set(rnd(16, 40), rnd(60, 220), rnd(16, 40));
       q.setFromEuler(e.set(Math.PI + rnd(-0.06, 0.06), Math.random() * 3, rnd(-0.06, 0.06)));

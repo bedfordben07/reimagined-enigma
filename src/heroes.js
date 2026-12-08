@@ -11,6 +11,7 @@
 //           skiff in a surfer's stance. Cosmic blast (a channelled beam from both hands), comet run (a
 //           surge on the board that ploughs through anything) and cosmic wave (a curling wall of energy
 //           that rolls down the street).
+//   Magnitude — a size-shifter: grows into a giant or shrinks to the size of a mouse (see size.js).
 // Sentinel (all the original powers) and Spectre are unchanged.
 import * as THREE from 'three';
 import { Robot } from './robot.js?v=1796673207';
@@ -241,6 +242,46 @@ export class Zenith extends Robot {
     this.underGlow.material.opacity = (0.35 + Math.sin(t * 9) * 0.05 + clamp((s.fwdSpeed || 0) / 150, 0, 0.4)) * k;
     // no palm or foot thrusters: the skiff carries them
     if (s.flying) { this.jetMat.opacity = 0; if (this.handJets) for (const j of this.handJets) j.g.visible = false; }
+  }
+}
+
+// Magnitude — a size-shifter (an original design): white ceramic armour with teal plates and glowing amber
+// rings on the forearms and waist that flare when the size changes. Grows into a 17 m giant who wades through
+// buildings and shakes the street with every step, or shrinks to the size of a mouse: almost impossible to
+// hit, fast in the air, and still punching with full-size force.
+export class Magnitude extends Robot {
+  constructor() {
+    super();
+    this.name = 'Magnitude';
+    this.blurb = 'size-shifter · grows into a giant, shrinks to the size of a mouse';
+    this.eyeIntensity = 7;
+    this.laserCore = new THREE.Color(9, 6, 2);
+    this.laserGlow = new THREE.Color(3, 1.5, 0.2);
+    retint(this, {
+      silver: new THREE.MeshPhysicalMaterial({ color: 0xe8eaec, metalness: 0.1, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.15, envMapIntensity: 1.1 }),
+      steel: pbr(brushedMetalTex(91, '#1f6f78', 0.32), { metalness: 0.8 }),
+      graphite: pbr(brushedMetalTex(92, '#20262c', 0.4), { metalness: 0.75 }),
+    }, 0xffa030, 0xffd890);
+    this.ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.6, 0.35), toneMapped: false });
+    this.rings = [];
+    const ring = (parent, r, y, z = 0) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 28), this.ringMat); m.rotation.x = Math.PI / 2; m.position.set(0, y, z); m.userData.noOutline = true; parent.add(m); this.rings.push(m); };
+    for (const side of [-1, 1]) { ring(this.arms[side].el, 0.065, -0.12); ring(this.arms[side].el, 0.06, -0.2); }
+    ring(this.spine, 0.2, 0.0);
+    this.ringK = 0;
+    this.kit = {
+      id: 'magnitude', canFly: true, fly: 28, boost: 140, mach: 4, walk: 8, sprint: 18, jump: 14, punch: 1.1, charge: 1, armor: 0.85,
+      allowed: new Set(['KeyX', 'KeyN', 'KeyB']),
+      hud: [['1', 'GIANT'], ['2', 'SHRINK'], ['3', 'SIZE SURGE'], ['N', 'CLAP'], ['B', 'LIFT'], ['X', 'STOP TIME']],
+    };
+    this.base = { ...this.kit };
+  }
+  _physique() { super._physique({ chest: 1.08, shoulders: 1.06, arms: 1.02, hands: 1.0, waist: 0.86, thigh: 1.04, calf: 1.0 }); }
+  animate(s) {
+    super.animate(s);
+    const dt = s.dt || 0.016; this.ringK = Math.max(0, this.ringK - dt * 1.5);
+    const k = 1 + this.ringK * 2.5 + Math.sin((this.t || 0) * 3) * 0.15;
+    this.ringMat.color.setRGB(3 * k, 1.6 * k, 0.35 * k);
+    for (const r of this.rings) r.scale.setScalar(1 + this.ringK * 0.6);
   }
 }
 
