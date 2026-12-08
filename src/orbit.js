@@ -40,7 +40,7 @@ export function buildStation(blocks, scene, steelId) {
   for (let i = mid - 1; i <= mid + 1; i++) core.push(blocks.ci(St, i, cy, cz));
   St.core = core;
   // the station's own lights
-  const L = new THREE.PointLight(0xfff0d0, 3000, 400, 1.5); L.position.copy(STATION).add(_v.set(0, 30, 0)); scene.add(L);
+  const L = new THREE.PointLight(0xfff0d0, 250, 300, 1.5); L.position.copy(STATION).add(_v.set(0, 60, 0)); scene.add(L);
   return St;
 }
 
