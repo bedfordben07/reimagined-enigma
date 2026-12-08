@@ -176,7 +176,7 @@ export class Ark {
     this.max = 6 * 900 + 4000; this.coreHp = 4000; this.open = false; this.openK = 0;
     for (const P of this.pods) { P.hp = P.max; P.m.material = this.podMat; P.m.visible = true; }
     this.active = true; this.dead = false; this.state = 'arrive'; this.t = 0; this.atk = null; this.cool = 4; this.dronesT = 12; this.beamT = 10;
-    this.pos.set(near.x * 0.3, 16000, near.z * 0.3 - 3000);
+    this.pos.set(near.x + 120, 16000, near.z - 520);
     this.hoverY = 430; this.mesh.position.copy(this.pos); this.mesh.rotation.set(0.25, 0, 0); g.scene.add(this.mesh);
     g.banner?.('THE NULL ARK', 'a mothership is coming down out of orbit', 4);
     g.news?.('Unidentified object descending over the town · residents told to take shelter', 'ark');
@@ -235,7 +235,7 @@ export class Ark {
     } else if (this.state === 'fight') {
       // drift to stay over you, high above the rooftops
       const want = _a.set(pl.pos.x, floorAt(pl.pos.x, pl.pos.z) + this.hoverY + Math.sin(this.t * 0.3) * 20, pl.pos.z);
-      this.vel.lerp(want.sub(this.pos).clampLength(0, 18), Math.min(1, dt * 0.5));
+      want.sub(this.pos); this.vel.lerp(want.clampLength(0, want.length() > 400 ? 60 : 18), Math.min(1, dt * 0.5));
       this.pos.addScaledVector(this.vel, dt);
       M.rotation.x = Math.sin(this.t * 0.4) * 0.03; M.rotation.z = Math.cos(this.t * 0.33) * 0.03;
       // plasma from the pods
