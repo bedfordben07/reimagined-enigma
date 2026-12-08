@@ -24,10 +24,12 @@ export function buildTown2(blocks, scene, ids, uNight) {
   const R = TOWN2.r - 12, n = Math.ceil(R / CELL);
   // the streets, painted onto a ground disc
   const cv = streetTex(), g = cv.getContext('2d'), px = 1024 / (2 * (TOWN2.r + 30)), toPx = (w) => (w + TOWN2.r + 30) * px;
+  g.save(); g.beginPath(); g.arc(512, 512, (R + 14) * px, 0, Math.PI * 2); g.clip(); // streets stop at the edge of town
   g.fillStyle = '#3d3f42';
   for (let k = -n; k <= n; k++) { const w = k * CELL - ROAD / 2; g.fillRect(toPx(w), 0, ROAD * px, 1024); g.fillRect(0, toPx(w), 1024, ROAD * px); }
   g.strokeStyle = 'rgba(230,220,180,0.6)'; g.setLineDash([6, 8]); g.lineWidth = 1;
   for (let k = -n; k <= n; k++) { const w = k * CELL; g.beginPath(); g.moveTo(toPx(w), 0); g.lineTo(toPx(w), 1024); g.moveTo(0, toPx(w)); g.lineTo(1024, toPx(w)); g.stroke(); }
+  g.restore();
   const plots = [];
   for (let gx = -n; gx < n; gx++) for (let gz = -n; gz < n; gz++) {
     const cx = (gx + 0.5) * CELL, cz = (gz + 0.5) * CELL, d = Math.hypot(cx, cz);
