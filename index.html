@@ -1,0 +1,378 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rubble Town</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+  /* HUD reads like the android's own visor: amber eye-glow on smoked glass over the live scene. */
+  :root {
+    --ink: #f3ecdc;
+    --dim: #b9b2a2;
+    --amber: #ffc94a;
+    --glass: rgba(18, 20, 22, 0.58);
+    --edge: rgba(255, 201, 74, 0.28);
+    --display: 'Chakra Petch', 'Rajdhani', system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+    color-scheme: dark;
+  }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0f10; color: var(--ink); font-family: var(--display); }
+  #app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .panel { background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 4px; }
+  #hudL { position: fixed; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 10px 14px; display: grid; gap: 2px; pointer-events: none; }
+  #hudL .big { font-size: 34px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  #hudL .unit { font-size: 12px; color: var(--dim); letter-spacing: 0.12em; }
+  #mode { color: var(--amber); font-size: 13px; letter-spacing: 0.18em; font-weight: 600; }
+  #hudR { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); padding: 8px 12px; font-family: var(--mono); font-size: 12px; color: var(--dim); display: grid; grid-template-columns: auto auto; gap: 2px 12px; pointer-events: none; }
+  #hudR b { color: var(--ink); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+  #powers { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 8px 12px; display: grid; grid-template-columns: auto auto; gap: 3px 14px; font-family: var(--mono); font-size: 11px; color: var(--dim); pointer-events: none; }
+  #powers b { color: var(--ink); font-weight: 500; }
+  @media (max-width: 640px) { #powers { display: none; } }
+  #freezeBox { display: grid; gap: 4px; margin-top: 6px; }
+  #freezeBox .bar { width: 150px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  #freezeFill { display: block; height: 100%; background: #8fd0ff; transform-origin: left center; }
+  #freezeFill.low { background: #ff7a5a; }
+  #freezeBox.active .unit { color: #8fd0ff; }
+  #topHud { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,0.7); }
+  #waveName { font-size: 13px; letter-spacing: 0.2em; color: var(--amber); font-weight: 600; }
+  #topHud .bar { width: min(340px, 60vw); height: 7px; border-radius: 4px; background: rgba(0,0,0,0.45); overflow: hidden; border: 1px solid rgba(255,255,255,0.15); }
+  #dhpFill, #hpFill { display: block; height: 100%; transform-origin: left center; transition: transform 0.12s; }
+  #dhpFill { background: linear-gradient(90deg, #e8a21c, #ffd25a); }
+  #score { display: grid; justify-items: center; font-family: var(--mono); }
+  #scoreVal { font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #comboVal { font-size: 11px; color: var(--dim); }
+  #banner { position: fixed; left: 50%; top: 36%; transform: translateX(-50%); width: max-content; display: grid; justify-items: center; gap: 2px; pointer-events: none; text-shadow: 0 3px 14px rgba(0,0,0,0.75); }
+  #banner b { white-space: nowrap; font-size: clamp(34px, 7vw, 64px); letter-spacing: 0.08em; color: var(--ink); }
+  #banner span { font-size: 15px; letter-spacing: 0.3em; color: var(--amber); }
+  #hpBox { display: grid; gap: 4px; margin-bottom: 4px; }
+  .meter { display: grid; gap: 3px; margin-top: 6px; }
+  .meter .bar { width: 150px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  #ultFill, #shFill { display: block; height: 100%; transform-origin: left center; }
+  #ultFill { background: linear-gradient(90deg, #ff9a2a, #ffe07a); }
+  #ultBox.ready .unit { color: #ffd25a; animation: pulse 0.8s infinite alternate; }
+  #shFill { background: #6fe6ff; }
+  #shBox.on .unit { color: #6fe6ff; }
+  @keyframes pulse { from { opacity: 0.55; } to { opacity: 1; } }
+  #mindBox { position: fixed; left: 50%; top: calc(86px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: max(220px, min(560px, calc(100vw - 520px))); text-align: center; pointer-events: none; font-family: var(--mono); font-size: 14px; color: #ff8a70; text-shadow: 0 0 8px rgba(255, 60, 30, 0.7), 0 2px 6px rgba(0,0,0,0.8); opacity: 0; transition: opacity 0.3s; }
+  #mindBox .who { color: #ff3a20; letter-spacing: 0.2em; font-weight: 600; }
+  #mindStatus { margin-top: 3px; font-size: 10px; letter-spacing: 0.25em; color: rgba(255, 120, 100, 0.65); }
+  .settings { display: grid; gap: 7px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.12); font-size: 13px; }
+  .settings b { letter-spacing: 0.2em; color: var(--amber); font-size: 12px; }
+  .settings .sub { font-size: 11px; color: var(--dim); }
+  .settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--ink); }
+  .settings input[type=range] { width: 150px; accent-color: #ffc94a; }
+  .settings select { background: rgba(255,255,255,0.08); color: var(--ink); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; padding: 2px 6px; }
+  #wheel { position: fixed; left: 50%; top: 50%; width: min(420px, 80vw); height: min(420px, 80vw); transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle, rgba(10,12,14,0.25) 20%, rgba(10,12,14,0.7) 70%); pointer-events: none; z-index: 4; }
+  #wheel[hidden] { display: none !important; }
+  #wheel .wi { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; font: 11px var(--mono); color: var(--dim); padding: 6px 8px; border-radius: 6px; transition: transform 0.08s; }
+  #wheel .wi kbd { font: 600 14px var(--mono); color: var(--ink); }
+  #wheel .wi.on { color: #15130e; background: var(--amber); transform: translate(-50%, -50%) scale(1.15); }
+  #wheel .wi.on kbd { color: #15130e; }
+  #spawnMenu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 14px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: min(620px, calc(100vw - 32px)); max-height: 86vh; overflow: auto; z-index: 6; }
+  #spawnMenu > b, #spawnMenu > .sub { grid-column: 1 / -1; }
+  @media (max-width: 560px) { #spawnMenu { grid-template-columns: 1fr; } }
+  #spawnMenu[hidden] { display: none !important; }
+  #spawnMenu b { letter-spacing: 0.2em; color: var(--amber); }
+  #spawnMenu .sub { font-size: 11px; color: var(--dim); }
+  #spawnMenu button { text-align: left; font: 14px var(--display); color: var(--ink); background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; padding: 8px 10px; cursor: pointer; }
+  #spawnMenu button:hover { border-color: var(--amber); }
+  #spawnMenu em { font-style: normal; color: var(--dim); font-size: 12px; margin-left: 6px; }
+  #upg { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; background: rgba(6,8,10,0.55); z-index: 5; padding: 16px; }
+  #upg[hidden] { display: none !important; }
+  .upgHead { display: grid; justify-items: center; gap: 2px; text-shadow: 0 2px 10px rgba(0,0,0,0.7); }
+  .upgHead b { font-size: clamp(22px, 4vw, 34px); letter-spacing: 0.12em; }
+  .upgHead span { font-size: 12px; letter-spacing: 0.2em; color: var(--dim); }
+  .upgCards { display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); gap: 12px; }
+  @media (max-width: 640px) { .upgCards { grid-template-columns: 1fr; } }
+  .upgCards button { display: grid; gap: 6px; text-align: left; padding: 14px; border-radius: 6px; border: 1px solid rgba(255,201,74,0.4); background: rgba(20,22,26,0.88); color: var(--ink); font: 14px var(--display); cursor: pointer; }
+  .upgCards button:hover { border-color: var(--amber); background: rgba(40,36,24,0.92); }
+  .upgCards .k { font: 11px var(--mono); color: var(--amber); }
+  .upgCards .n { font-size: 17px; font-weight: 600; }
+  .upgCards .d { font-size: 13px; color: var(--dim); line-height: 1.4; }
+  #hpBox .bar { width: 150px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  #hpFill { background: linear-gradient(90deg, #4fd38a, #a8f0c4); }
+  #hpBox.hit .bar { outline: 2px solid #ff6a50; }
+  #help { position: fixed; left: calc(16px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); padding: 12px 14px; font-size: 13px; line-height: 1.55; pointer-events: none; max-width: min(320px, calc(100vw - 32px)); }
+  #help h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: 0.2em; color: var(--amber); font-weight: 600; }
+  #help kbd, .ov kbd { font-family: var(--mono); font-size: 11px; color: var(--ink); background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); border-radius: 3px; padding: 0 5px; }
+  #help .row { display: flex; justify-content: space-between; gap: 14px; }
+  #help .row span:last-child { color: var(--dim); text-align: right; }
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%); pointer-events: none; }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; background: var(--ink); opacity: 0.85; transform: translate(-50%, -50%); }
+  #crosshair::before { width: 2px; height: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,0.5); }
+  #chargeRing { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--amber) calc(var(--c, 0) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 17px, #000 18px, #000 21px, transparent 22px); mask: radial-gradient(circle, transparent 17px, #000 18px, #000 21px, transparent 22px); opacity: 0; transition: opacity 0.12s; }
+  #chargeRing.on { opacity: 1; }
+  #crosshair .tick { position: absolute; background: rgba(243,236,220,0.75); }
+  #grabHint { position: fixed; left: 50%; top: calc(50% + 40px); transform: translateX(-50%); padding: 4px 10px; font-size: 12px; letter-spacing: 0.14em; pointer-events: none; }
+  /* Claude takes over: the consent prompt (cursor free, above everything) and the "Claude is playing" badge */
+  #apPrompt { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(6,8,10,0.6); z-index: 20; padding: 16px; cursor: default; }
+  #apPrompt[hidden], #apBadge[hidden] { display: none; }
+  #apPrompt .card { max-width: 440px; width: 100%; padding: 22px 24px; display: grid; gap: 12px; }
+  #apPrompt h2 { margin: 0; font-size: 22px; letter-spacing: 0.06em; }
+  #apPrompt h2 em { font-style: normal; color: var(--amber); }
+  #apPrompt p { margin: 0; color: var(--dim); font: 14px/1.5 system-ui, sans-serif; }
+  #apPrompt .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  #apPrompt button, #apBadge button, #apBtn { font: 600 13px var(--display); letter-spacing: 0.16em; text-transform: uppercase; border-radius: 3px; padding: 10px 16px; cursor: pointer; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06); color: var(--ink); }
+  #apPrompt #apAccept { background: var(--amber); color: #15130e; border-color: var(--amber); }
+  #apPrompt button:focus-visible, #apBadge button:focus-visible, #apBtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  #apBadge { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; z-index: 7; font-size: 12px; letter-spacing: 0.16em; }
+  #apBadge b { color: var(--amber); font-weight: 600; }
+  #apStatus { color: var(--dim); letter-spacing: 0.08em; min-width: 17ch; }
+  #apBadge b::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); margin-right: 8px; animation: apPulse 1.2s ease-in-out infinite; }
+  @keyframes apPulse { 50% { opacity: 0.25; } }
+  .ov .startRow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  #lookhint { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 6px 12px; font-size: 12px; color: var(--dim); pointer-events: none; text-align: center; max-width: calc(100vw - 32px); }
+  .ov { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(10,12,14,0.35), rgba(10,12,14,0.82)); cursor: pointer; padding: 16px; }
+  .ov .card { max-width: 560px; width: 100%; padding: 26px 28px; display: grid; gap: 14px; }
+  .ov h1 { margin: 0; font-size: clamp(38px, 8vw, 64px); line-height: 0.95; letter-spacing: 0.02em; font-weight: 700; text-wrap: balance; }
+  .ov h1 em { font-style: normal; color: var(--amber); }
+  .ov p { margin: 0; color: var(--dim); font-size: 15px; line-height: 1.5; font-family: system-ui, sans-serif; }
+  .ov .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 18px; font-size: 13px; }
+  .ov .grid div { display: flex; gap: 8px; align-items: baseline; }
+  .ov button { justify-self: start; font: 600 14px var(--display); letter-spacing: 0.18em; text-transform: uppercase; color: #15130e; background: var(--amber); border: 0; border-radius: 3px; padding: 11px 18px; cursor: pointer; }
+  .ov button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .ov .pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+  .ov .pick button { justify-self: stretch; text-align: left; text-transform: none; letter-spacing: 0.02em; display: grid; gap: 2px; background: rgba(255,255,255,0.05); color: var(--ink); border: 1px solid rgba(255,255,255,0.16); padding: 10px 12px; }
+  .ov .pick button b { font-size: 15px; font-weight: 600; }
+  .ov .pick button span { font: 12px system-ui, sans-serif; color: var(--dim); }
+  .ov .pick button[aria-pressed="true"] { border-color: var(--amber); background: rgba(255, 201, 74, 0.12); }
+  #bubble { position: fixed; left: 0; top: 0; max-width: 220px; padding: 7px 11px; border-radius: 12px; background: #fffdf6; color: #1c1a14; font: 600 14px/1.25 var(--display); box-shadow: 0 3px 10px rgba(0,0,0,0.35); pointer-events: none; white-space: nowrap; transform-origin: 50% 100%; will-change: transform; }
+  #bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #fffdf6; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #0d0f10; font-size: 14px; letter-spacing: 0.3em; color: var(--amber); }
+  #raidBar { position: fixed; left: 50%; top: calc(118px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+  #raidBar[hidden] { display: none; }
+  #raidBar .rn { font-size: 13px; letter-spacing: 0.22em; color: #ffb070; }
+  #raidBar .rn b { color: #ff7a2a; font-size: 15px; margin-right: 8px; }
+  #raidBar .rb { position: relative; width: min(520px, 80vw); height: 11px; border-radius: 3px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,140,60,0.55); overflow: hidden; }
+  #raidBar .rb i { position: absolute; inset: 0; background: linear-gradient(90deg, #ff3a10, #ffa030); transform-origin: 0 50%; }
+  #raidBar .rb u { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(0,0,0,0.7); text-decoration: none; }
+  #armyBar { position: fixed; left: 50%; top: calc(150px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,0.8); max-width: calc(100vw - 32px); }
+  #armyBar[hidden] { display: none; }
+  #armyBar .rn { font-size: 12px; letter-spacing: 0.16em; color: #c8d6a0; text-align: center; }
+  #armyBar .rn b { color: #e2f0a8; font-size: 14px; margin-right: 8px; letter-spacing: 0.22em; }
+  #armyBar .rb { position: relative; width: min(360px, 70vw); height: 8px; border-radius: 3px; background: rgba(0,0,0,0.55); border: 1px solid rgba(190,210,130,0.55); overflow: hidden; }
+  #armyBar .rb i { position: absolute; inset: 0; background: linear-gradient(90deg, #6e8a2e, #c9d86a); transform-origin: 0 50%; }
+  #raidBar.crit .rb { border-color: #fff; box-shadow: 0 0 12px #ff9a40; }
+  #news { position: fixed; left: 0; right: 0; bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); display: flex; align-items: center; height: 28px; background: rgba(12,14,18,0.88); border-top: 1px solid rgba(255,255,255,0.14); overflow: hidden; pointer-events: none; font: 600 14px var(--display); }
+  #news[hidden] { display: none; }
+  #news .live { flex: none; height: 100%; display: grid; place-items: center; padding: 0 10px; background: #c8221a; color: #fff; letter-spacing: 0.16em; font-size: 12px; }
+  #news .live::before { content: '● '; animation: blink 1s steps(2) infinite; }
+  #news .chan { flex: none; padding: 0 10px; color: var(--amber); letter-spacing: 0.14em; font-size: 12px; border-right: 1px solid rgba(255,255,255,0.15); }
+  #news .crawl { flex: 1; overflow: hidden; white-space: nowrap; position: relative; height: 100%; }
+  #newsText { position: absolute; top: 50%; left: 100%; transform: translateY(-50%); white-space: nowrap; color: var(--ink); animation: crawl 11s linear forwards; }
+  @keyframes crawl { from { left: 100%; transform: translate(0, -50%); } to { left: 0; transform: translate(-100%, -50%); } }
+  @keyframes blink { 50% { opacity: 0.2; } }
+  body:has(#news:not([hidden])) #hudL, body:has(#news:not([hidden])) #powers { bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
+  @media (prefers-reduced-motion: reduce) { #newsText { animation: none; left: 8px; } }
+  @media (max-width: 640px) { #help { display: none; } #hudR { font-size: 11px; } }
+</style>
+<!-- polyfills import maps for older Safari/Chrome so the three.js modules still load -->
+<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+} }
+</script>
+
+<div id="app"></div>
+
+<div id="crosshair"><div id="chargeRing"></div></div>
+<div id="bubble" hidden></div>
+<div id="grabHint" class="panel" hidden><kbd>E</kbd>&nbsp; <span id="grabLabel">GRAB DUMMY</span></div>
+
+<div id="topHud">
+  <div id="waveName">PRESS R TO SPAWN AN ENEMY</div>
+  <div class="bar dummy"><i id="dhpFill"></i></div>
+  <div id="score"><span id="scoreVal">0</span><small id="comboVal">best 0</small></div>
+</div>
+<div id="wheel" hidden></div>
+<div id="mindBox"><span class="who">AXIOM ›</span> <span id="mindVoice"></span><div id="mindStatus">DORMANT</div></div>
+<div id="armyBar" hidden><div class="rn"><b>ARMY HQ</b><span id="armyInfo">WAVE 1</span></div><div class="rb"><i id="armyFill"></i></div></div>
+<div id="raidBar" hidden><div class="rn"><b>BEHEMOTH</b><span id="raidPhase">PHASE 1</span></div><div class="rb"><i id="raidFill"></i><u style="left:33%"></u><u style="left:66%"></u></div></div>
+<div id="news" hidden><span class="live">LIVE</span><span class="chan">RTN NEWS</span><span class="crawl"><span id="newsText"></span></span></div>
+<div id="banner" hidden><b id="bannerText">WAVE 1</b><span id="bannerSub">ROOKIE</span></div>
+
+<div id="hudL" class="panel">
+  <div id="hpBox"><span class="unit">ARMOUR</span><div class="bar hp"><i id="hpFill"></i></div></div>
+  <div id="mode">GROUND</div>
+  <div><span id="speed" class="big">0</span> <span class="unit">KM/H</span></div>
+  <div id="freezeBox"><span class="unit">TIME STOP · X</span></div>
+  <div class="meter" id="ultBox"><span class="unit">ULTIMATE · 4</span><div class="bar"><i id="ultFill"></i></div></div>
+  <div class="meter" id="shBox"><span class="unit">SHIELD · 5</span><div class="bar"><i id="shFill"></i></div></div>
+</div>
+<div id="spawnMenu" class="panel" hidden>
+  <b>SPAWN</b><span class="sub">max 2 at once · a third replaces the oldest</span>
+  <button type="button" data-spawn="1"><kbd>1</kbd> Fighting Dummy</button>
+  <button type="button" data-spawn="2"><kbd>2</kbd> Champion <em>indestructible · learns and adapts · summons Echoes</em></button>
+  <button type="button" data-spawn="3"><kbd>3</kbd> Colossus <em>16 m boss</em></button>
+  <button type="button" data-spawn="4"><kbd>4</kbd> Warlord <em>tyrant boss</em></button>
+  <button type="button" data-spawn="5"><kbd>5</kbd> Swarm <em>20 wall-climbing bots</em></button>
+  <button type="button" data-spawn="6"><kbd>6</kbd> Mimic <em>copies you and your powers</em></button>
+  <button type="button" data-spawn="7"><kbd>7</kbd> Vanta <em>rival hero, Mach dogfights</em></button>
+  <button type="button" data-spawn="8"><kbd>8</kbd> Ambushes: <b id="ambushState">off</b></button>
+  <button type="button" data-spawn="D"><kbd>D</kbd> Hounds <em>a pack of six robot dogs</em></button>
+  <button type="button" data-spawn="N"><kbd>N</kbd> Sniper <em>rooftop marksman</em></button>
+  <button type="button" data-spawn="C"><kbd>C</kbd> Stalker <em>cloaked assassin</em></button>
+  <button type="button" data-spawn="B"><kbd>B</kbd> Builder <em>repairs relays, heals units</em></button>
+  <button type="button" data-spawn="A"><kbd>A</kbd> AXIOM PRIME <em>the hive mind in person</em></button>
+  <button type="button" data-spawn="M"><kbd>M</kbd> ARMY ASSAULT <em>a base south of town sends troops, tanks, gunships, artillery and jets · destroy the HQ</em></button>
+  <button type="button" data-spawn="G"><kbd>G</kbd> GIANT RAID <em>a 37 m giant marches on the town · 3 phases</em></button>
+  <button type="button" data-spawn="S"><kbd>S</kbd> Survival <em>endless waves · how long can you last?</em></button>
+  <button type="button" data-spawn="H"><kbd>H</kbd> Shades <em>five shadow robots from the Umbral Reach</em></button>
+  <button type="button" data-spawn="O"><kbd>O</kbd> THE NULL ARK <em>an alien mothership comes down over the town · break its pods, then its eye</em></button>
+  <button type="button" data-spawn="F"><kbd>F</kbd> Falling satellite <em>catch it before it hits</em></button>
+  <button type="button" data-spawn="K"><kbd>K</kbd> Rebuild crews: <b id="rebuildState">on</b></button>
+  <button type="button" data-spawn="9"><kbd>9</kbd> Purge AXIOM's memory <em>it forgets you</em></button>
+  <button type="button" data-spawn="0"><kbd>0</kbd> Clear all</button>
+  <span class="sub">R or Esc to close</span>
+</div>
+<div id="upg" hidden>
+  <div class="upgHead"><b>CHOOSE AN UPGRADE</b><span>press 1 · 2 · 3 or click</span></div>
+  <div class="upgCards" id="upgCards"></div>
+</div>
+
+<div id="powers" class="panel"><span>Z HOLE <b id="powHole">ready</b></span><span>N CLAP <b id="powClap">ready</b></span><span>B LIFT <b id="powLift">hold</b></span><span>L ZAP <b id="powZap">hold</b></span><span>M METEOR <b id="powMeteor">ready</b></span><span>Y BLINK <b id="powBlink">ready</b></span><span>P GRAVITY <b id="powGrav">ready</b></span><span>U DECOY <b id="powDecoy">ready</b></span><span>1 MISSILES <b id="powMiss">ready</b></span><span>2 QUAKE <b id="powQuake">ready</b></span><span>3 TORNADO <b id="powTwist">ready</b></span></div>
+
+<div id="hudR" class="panel">
+  <span>FPS</span><b id="fps">–</b>
+  <span>Render</span><b id="qual">High</b>
+  <span>Rubble</span><b id="rubble">0</b>
+  <span>Weather</span><b id="clock">Clear</b>
+  <span>Wanted</span><b id="wanted" style="color:#ffcc44;letter-spacing:1px">—</b>
+  <span>Pilot</span><b id="charName">Sentinel</b>
+  <span>Dummy mode</span><b id="fightHud">Fights back</b>
+  <span>Tagged you</span><b id="tagHud">0</b>
+</div>
+
+<div id="help" class="panel">
+  <h2>CONTROLS</h2>
+  <div class="row"><span><kbd>W A S D</kbd></span><span>move</span></div>
+  <div class="row"><span><kbd>Space</kbd></span><span>jump · tap again to fly · climb</span></div>
+  <div class="row"><span><kbd>C</kbd></span><span>descend</span></div>
+  <div class="row"><span><kbd>Shift</kbd></span><span>super speed · hold with W while flying to climb to Mach 4</span></div>
+  <div class="row"><span><kbd>F</kbd></span><span>toggle flight</span></div>
+  <div class="row"><span><kbd>`</kbd></span><span>let Claude play · press again to take back control</span></div>
+  <div class="row"><span>Left click <kbd>J</kbd></span><span>punch · hold to charge</span></div>
+  <div class="row"><span>Right click <kbd>K</kbd></span><span>laser eyes</span></div>
+  <div class="row"><span><kbd>E</kbd></span><span>grab · throw (dummies, Mimics, tanks, cars)</span></div>
+  <div class="row"><span><kbd>R</kbd></span><span>spawn menu: dummy, champion, Colossus, Warlord (max 2)</span></div>
+  <div class="row"><span><kbd>R</kbd> <kbd>G</kbd></span><span>giant raid: hit the glowing weak points</span></div>
+  <div class="row"><span><kbd>R</kbd> <kbd>M</kbd></span><span>army assault: waves from the base south of town · destroy its HQ</span></div>
+  <div class="row"><span>East of town</span><span>river, bridge, docks · break the dam to flood the streets</span></div>
+  <div class="row"><span><kbd>T</kbd></span><span>rebuild town</span></div>
+  <div class="row"><span><kbd>V</kbd></span><span>switch character</span></div>
+  <div class="row"><span><kbd>O</kbd></span><span>ink outlines on/off</span></div>
+  <div class="row"><span><kbd>Q</kbd></span><span>render quality</span></div>
+  <div class="row"><span><kbd>X</kbd></span><span>stop / resume time</span></div>
+  <div class="row"><span><kbd>Z</kbd></span><span>singularity (black hole)</span></div>
+  <div class="row"><span>hold <kbd>B</kbd></span><span>telekinesis · release to fire</span></div>
+  <div class="row"><span><kbd>N</kbd></span><span>thunderclap</span></div>
+  <div class="row"><span><kbd>M</kbd></span><span>meteor strike</span></div>
+  <div class="row"><span><kbd>P</kbd></span><span>gravity flip</span></div>
+  <div class="row"><span><kbd>U</kbd></span><span>hologram decoy</span></div>
+  <div class="row"><span><kbd>1</kbd></span><span>missiles · Volt: overdrive · Titan: boulder · Regent: hex bolts · Zenith: cosmic blast · Magnitude: giant</span></div>
+  <div class="row"><span><kbd>2</kbd></span><span>earthquake · Volt: storm · Titan: ground pound · Regent: ward · Zenith: comet run · Magnitude: shrink</span></div>
+  <div class="row"><span><kbd>3</kbd></span><span>Volt: bolt dash · Titan: rage · Regent: dominion · Zenith: cosmic wave · Magnitude: size surge</span></div>
+  <div class="row"><span><kbd>9</kbd></span><span>CATACLYSM: flatten the entire town (45 s recharge · T rebuilds)</span></div>
+  <div class="row"><span><kbd>L</kbd></span><span>Regent: open a portal to the Sanctum (and back) · banishes enemies near it</span></div>
+  <div class="row"><span><kbd>Z M U</kbd></span><span>Zenith: mend (a cocoon heals every wound) · sigil shield · binding runes (holds enemies 5 s) · and a healing factor: fast regeneration, and once every 45 s a knockout blow is shrugged off</span></div>
+  <div class="row"><span><kbd>L</kbd></span><span>Zenith: open a rift to the Umbral Reach, an alternate reality · enemies follow you through while it's open; once it shuts they're stuck on their side</span></div>
+  <div class="row"><span>Reach</span><span>the Umbral Reach is invaded: shades and wraiths rise out of the plain, and the Umbral Sovereign sleeps on a crystal throne at the far end of the plaza · its towers and the city hanging overhead break and fall · enemies follow you home through an open rift</span></div>
+  <div class="row"><span>Map</span><span>Larkfield, a second town, lies 4 km west · Kestrel Station orbits 26 km up over the north-west hills · both are breakable</span></div>
+  <div class="row"><span>Rebuild</span><span>a while after the fighting stops, crews put up scaffolding and a crane and rebuild damaged buildings (R menu, K to switch off)</span></div>
+  <div class="row"><span><kbd>4 5 6</kbd></span><span>NOVA nuke (when charged) · shield · combat drones</span></div>
+  <div class="row"><span><kbd>I</kbd></span><span>gravity well slam (from the air)</span></div>
+  <div class="row"><span><kbd>E</kbd> girder</span><span>at the building site: grab · click swing · E throw</span></div>
+  <div class="row"><span>punch down</span><span>on the main roads: break into the tunnels</span></div>
+  <div class="row"><span>hold <kbd>Tab</kbd></span><span>power wheel: flick the mouse, release</span></div>
+  <div class="row"><span><kbd>Esc</kbd></span><span>pause and settings</span></div>
+  <div class="row"><span>hold <kbd>7</kbd></span><span>rewind the world (last 12 s) while you stay in the present</span></div>
+  <div class="row"><span><kbd>8</kbd></span><span>music on / off</span></div>
+  <div class="row"><span><kbd>0</kbd></span><span>weather: clear · rain · storm · fog</span></div>
+  <div class="row"><span><kbd>G</kbd></span><span>dummy fights back on/off</span></div>
+  <div class="row"><span><kbd>H</kbd></span><span>hide this</span></div>
+</div>
+
+<div id="lookhint" class="panel" hidden>Mouse lock unavailable here: move the mouse or use the arrow keys to look.</div>
+
+<div id="overlay" class="ov">
+  <div class="card panel">
+    <h1>RUBBLE<br><em>TOWN</em></h1>
+    <p>A small destructible test town. You are the android: fly fast, punch through walls, cut with your eyes, and throw the crash-test dummy through buildings.</p>
+    <div class="grid">
+      <div><kbd>WASD</kbd> move</div>
+      <div><kbd>Space</kbd>×2 fly</div>
+      <div><kbd>Shift</kbd> super speed</div>
+      <div>L-click punch (hold)</div>
+      <div>R-click laser eyes</div>
+      <div><kbd>E</kbd> grab / throw</div>
+      <div><kbd>X</kbd> stop time</div>
+      <div><kbd>Z</kbd> black hole</div>
+      <div><kbd>B</kbd> telekinesis</div>
+      <div><kbd>N</kbd> thunderclap</div>
+      <div><kbd>M</kbd> meteor</div>
+      <div><kbd>P</kbd> gravity flip</div>
+      <div><kbd>U</kbd> decoy</div>
+      <div><kbd>1</kbd> missiles</div>
+      <div><kbd>2</kbd> earthquake</div>
+    </div>
+    <div class="pick" role="group" aria-label="Character">
+      <button type="button" data-char="0" aria-pressed="true"><b>Sentinel</b><span>silver android, twin-eye lasers</span></button>
+      <button type="button" data-char="1" aria-pressed="false"><b>Spectre V-01</b><span>violet mecha, red mono-eye</span></button>
+      <button type="button" data-char="2" aria-pressed="false"><b>Volt</b><span>speedster · overdrive, lightning storm, bolt dash</span></button>
+      <button type="button" data-char="3" aria-pressed="false"><b>Titan</b><span>no flight · huge jumps, boulders, ground pound, rage</span></button>
+      <button type="button" data-char="4" aria-pressed="false"><b>Regent</b><span>iron-masked sorcerer · hex bolts, mystic ward, Dominion seizes machines</span></button>
+      <button type="button" data-char="5" aria-pressed="false"><b>Zenith</b><span>chrome star-rider on a hover skiff · cosmic blast, comet run, cosmic wave, rift to another reality · mystic arts and a healing factor</span></button>
+      <button type="button" data-char="6" aria-pressed="false"><b>Magnitude</b><span>size-shifter · grows into a 17 m giant that wades through buildings, or shrinks to the size of a mouse</span></button>
+    </div>
+    <div class="startRow">
+      <button id="startBtn" type="button">Click to play</button>
+      <button id="apBtn" type="button" title="Claude plays your hero for you · ` any time">Let Claude play <kbd>`</kbd></button>
+    </div>
+    <div id="settings" class="settings">
+      <b>SETTINGS</b><span class="sub">Esc pauses and opens this menu</span>
+      <label>Music <input id="setMusic" type="range" min="0" max="1" step="0.05"></label>
+      <label>Effects <input id="setFx" type="range" min="0" max="1.5" step="0.05"></label>
+      <label>Mouse sensitivity <input id="setSens" type="range" min="0.3" max="2.5" step="0.05"></label>
+      <label>Invert mouse Y <input id="setInvert" type="checkbox"></label>
+      <label>Difficulty <select id="setDiff"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option></select></label>
+      <label>Police &amp; army <select id="setPolice"><option value="off">Off</option><option value="calm">Calm</option><option value="full">Full</option></select></label>
+      <label>Graphics <select id="setQual"><option value="auto">Auto</option><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option></select></label>
+      <span class="sub">Hold <kbd>Tab</kbd> for the power wheel · <kbd>H</kbd> for every control</span>
+    </div>
+  </div>
+</div>
+
+<div id="apPrompt" hidden role="dialog" aria-modal="true" aria-labelledby="apTitle">
+  <div class="card panel">
+    <h2 id="apTitle">LET <em>CLAUDE</em> TAKE OVER?</h2>
+    <p>Claude will play <b id="apHero">your hero</b> for you: it picks targets, flies there and wrecks the town with lasers, punches and powers.</p>
+    <p>Your mouse stays free while it plays. Press <kbd>`</kbd> or <kbd>Esc</kbd>, or click <b>Take control</b>, to take back control at any time.</p>
+    <div class="btns"><button id="apAccept" type="button">Accept</button><button id="apCancel" type="button">Cancel</button></div>
+  </div>
+</div>
+<div id="apBadge" class="panel" hidden><b>CLAUDE IS PLAYING</b><span id="apStatus"></span><button id="apTakeBack" type="button">Take control <kbd>`</kbd></button></div>
+
+<div id="loading">BUILDING TOWN…</div>
+<script>
+  // Explain plainly when this device can't run the game instead of hanging on the loading screen.
+  (function () {
+    function fail(msg) {
+      var el = document.getElementById('loading');
+      el.hidden = false;
+      el.style.cssText += ';letter-spacing:0;text-align:center;padding:24px;line-height:1.5;font-size:15px;';
+      el.textContent = msg;
+    }
+    var ok = false;
+    try { var c = document.createElement('canvas'); ok = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) {}
+    if (!ok) fail('Rubble Town needs WebGL, which this browser or device has turned off. Try the latest Chrome, Edge, Firefox or Safari on a computer.');
+    window.addEventListener('error', function (e) {
+      if (!window.__game) fail('Rubble Town could not start in this browser (' + (e.message || 'script error') + '). Try the latest Chrome, Edge, Firefox or Safari on a computer.');
+    });
+    setTimeout(function () { if (!window.__game && ok) fail('Rubble Town is taking too long to start. This browser may be too old: try the latest Chrome, Edge, Firefox or Safari on a computer.'); }, 25000);
+  })();
+</script>
+
+<script type="module" src="./src/main.js?v=1796749123"></script>
+
