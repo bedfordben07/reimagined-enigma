@@ -1,10 +1,10 @@
 // Crash-test dummy: a Verlet ragdoll. Standing still until something hits it, then pure physics.
 // Fast-moving body parts smash through walls.
 import * as THREE from 'three';
-import { brushedMetalTex, pbr } from './textures.js?v=1798064427';
-import { lathe, extrude, roundRect, smoothShape } from './geom.js?v=1798064427';
-import { Wear } from './wear.js?v=1798064427';
-import { groundH, WORLD_HALF, inRift } from './world.js?v=1798064427';
+import { satinTex, pbr } from './textures.js?v=1798068434';
+import { lathe, extrude, roundRect, smoothShape } from './geom.js?v=1798068434';
+import { Wear } from './wear.js?v=1798068434';
+import { groundH, WORLD_HALF, inRift } from './world.js?v=1798068434';
 
 // Lines it says, by situation.
 // Boss waves: each variant tunes the same dummy (health, armour, speed, damage, dodging, colour).
@@ -164,10 +164,10 @@ export class Dummy {
     // "Revenant": a sleek, menacing hunter. Dark brushed-gunmetal armour over a black carbon frame, a long
     // blade-crested helm with narrow slanted eye slits, a glowing core in the chest, angular pauldrons,
     // forearm blades, clawed hands and pointed greaves, all edged in a variant-coloured glow.
-    const armor = pbr(brushedMetalTex(64, '#9aa2ad', 0.24), { metalness: 0.75, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.7 }, THREE.MeshPhysicalMaterial);
-    const plate = pbr(brushedMetalTex(65, '#5d646e', 0.28), { metalness: 0.8, clearcoat: 0.6, clearcoatRoughness: 0.25 }, THREE.MeshPhysicalMaterial);
+    const armor = pbr(satinTex(64, '#9aa2ad', 0.24), { metalness: 0.75, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.7 }, THREE.MeshPhysicalMaterial);
+    const plate = pbr(satinTex(65, '#5d646e', 0.28), { metalness: 0.8, clearcoat: 0.6, clearcoatRoughness: 0.25 }, THREE.MeshPhysicalMaterial);
     const carbon = new THREE.MeshPhysicalMaterial({ color: 0x15171b, roughness: 0.35, metalness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.3 });
-    const edge = pbr(brushedMetalTex(66, '#8d939c', 0.22), { metalness: 1 });
+    const edge = pbr(satinTex(66, '#8d939c', 0.22), { metalness: 1 });
     const visor = new THREE.MeshPhysicalMaterial({ color: 0x040506, roughness: 0.3, metalness: 0.2, clearcoat: 0.5, clearcoatRoughness: 0.2, envMapIntensity: 0.35 });
     this.glowMat = new THREE.MeshStandardMaterial({ color: 0x1a0000, emissive: 0xff2214, emissiveIntensity: 3.2, roughness: 0.3 });
     this.eyeMat = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2a18, emissiveIntensity: 9, roughness: 0.2 });

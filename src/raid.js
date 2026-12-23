@@ -8,10 +8,10 @@
 //   3 FURY       · back on its feet and faster; the core is in its head.
 // Bring it down and it topples full length across the town.
 import * as THREE from 'three';
-import { Colossus } from './boss.js?v=1798064427';
-import { Robot } from './robot.js?v=1798064427';
-import { retint } from './heroes.js?v=1798064427';
-import { brushedMetalTex, paintedArmorTex, pbr } from './textures.js?v=1798064427';
+import { Colossus } from './boss.js?v=1798068434';
+import { Robot } from './robot.js?v=1798068434';
+import { retint } from './heroes.js?v=1798068434';
+import { satinTex, paintedArmorTex, pbr } from './textures.js?v=1798068434';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 export const PHASES = [
@@ -31,8 +31,8 @@ export class Behemoth extends Colossus {
     const r = new Robot();
     retint(r, {
       silver: pbr(paintedArmorTex(91, '#d4ccb8', 0.5), { metalness: 0.15 }),
-      steel: pbr(brushedMetalTex(92, '#3a3430', 0.45), { metalness: 0.8 }),
-      graphite: pbr(brushedMetalTex(93, '#121212', 0.5), { metalness: 0.7 }),
+      steel: pbr(satinTex(92, '#3a3430', 0.45), { metalness: 0.8 }),
+      graphite: pbr(satinTex(93, '#121212', 0.5), { metalness: 0.7 }),
     }, 0xff6a14, 0xff8a20);
     r.eyeIntensity = 16;
     r.root.scale.setScalar(this.S);

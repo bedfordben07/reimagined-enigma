@@ -75,7 +75,8 @@ All powers can be used as often as you like (no cooldowns).
 - `src/audio.js` — synthesized sound: reverb bus, layered impacts, rain, thunder, fire, day/night ambience, a procedural combat score.
 - `src/outline.js` — optional inverted-hull ink outline for the characters.
 - `src/wear.js` — battle damage on heroes and villains: scratches, chips, dents, dust and soot, drawn in their materials.
-- `src/people.js` — clothing, skin and faces for the townspeople, and uniforms for the soldiers.
+- `src/figure.js` — the shape of a person: body, head, hair, clothes and kit, built once in a detailed and a light version.
+- `src/people.js` — clothing, skin and faces for the townspeople and soldiers, their skeletons and poses, and near/far drawing.
 - `src/cars.js` — parked cars: oriented-box rigid bodies, instanced; liftable, throwable, wall-smashing.
 - `src/powers.js` — singularity, telekinesis and thunderclap.
 - `src/props.js` — street furniture (hydrants that burst, bins, benches, mailboxes, cones).

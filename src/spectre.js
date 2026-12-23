@@ -2,10 +2,10 @@
 // joints and a crimson mono-eye. Built from lathed and bevel-extruded sub-assemblies (no raw
 // boxes) and driven by the shared Robot animation rig.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798064427';
-import { fabricTex, brushedMetalTex, paintedArmorTex, pbr } from './textures.js?v=1798064427';
+import { Robot } from './robot.js?v=1798068434';
+import { fabricTex, satinTex, paintedArmorTex, pbr } from './textures.js?v=1798068434';
 
-import { V2, lathe, extrude, roundRect, symShape, smoothSym } from './geom.js?v=1798064427';
+import { V2, lathe, loft, plate, extrude, roundRect, symShape, smoothSym } from './geom.js?v=1798068434';
 
 export class Spectre extends Robot {
   constructor() {
@@ -20,11 +20,12 @@ export class Spectre extends Robot {
   build() {
     const violet = pbr(paintedArmorTex(9, '#b2a0c8', 0.42), { metalness: 1, clearcoat: 0.2, clearcoatRoughness: 0.5 }, THREE.MeshPhysicalMaterial);
     const violetDark = pbr(paintedArmorTex(10, '#83729e', 0.48), { metalness: 1 });
-    const gun = pbr(brushedMetalTex(41, '#2d3337', 0.35), { metalness: 0.85 });
-    const gold = pbr(brushedMetalTex(42, '#d6a242', 0.28), { metalness: 1 });
+    const gun = pbr(satinTex(41, '#2d3337', 0.35), { metalness: 0.85 });
+    const gold = pbr(satinTex(42, '#d6a242', 0.28), { metalness: 1 });
     const rubber = new THREE.MeshStandardMaterial({ color: 0x15191c, roughness: 0.62, metalness: 0.1 });
     const tanT = fabricTex(21, '#a99a82');
-    const tan = pbr(tanT, { roughness: 0.85 / 0.95 });
+    for (const t of Object.values(tanT)) t.repeat.set(7, 7); // a fine weave, not knitting
+    const tan = pbr(tanT, { roughness: 0.85 / 0.95 }); tan.normalScale.set(0.35, 0.35);
     const lining = new THREE.MeshStandardMaterial({ color: 0x10171a, roughness: 0.9, metalness: 0, side: THREE.BackSide });
     this.eyeMat = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff1a10, emissiveIntensity: 6, roughness: 0.15 });
     const lens = new THREE.MeshPhysicalMaterial({ color: 0x050505, roughness: 0.05, metalness: 0, clearcoat: 1, transmission: 0, transparent: true, opacity: 0.35 });
@@ -57,23 +58,24 @@ export class Spectre extends Robot {
       M(lathe([[0.026, 0.03], [0.026, -0.03]], 12), gun, this.spine, sx, 0.0, 0.115);
     }
 
-    // ---------------- armoured torso (bevel-extruded silhouette, layered plates)
+    // ---------------- armoured torso: a dark body under plates that follow its curves
     this.chest = new THREE.Group(); this.chest.position.y = 0.22; this.spine.add(this.chest);
-    const torso = smoothSym([[0.17, -0.02], [0.25, 0.1], [0.31, 0.3], [0.3, 0.46], [0.2, 0.53], [0.0, 0.55]]);
-    M(extrude(torso, 0.28, 0.07, 6), violet, this.chest, 0, 0, 0);
-    // pectoral plates
+    const TORSO = [[0.565, 0.08, 0.07, -0.015], [0.55, 0.14, 0.1, -0.015, 2.2], [0.5, 0.225, 0.13, -0.01, 2.4], [0.42, 0.262, 0.156, 0, 2.6], [0.31, 0.258, 0.166, 0.004, 2.6], [0.19, 0.225, 0.152, 0.004, 2.5], [0.08, 0.185, 0.13, 0, 2.4], [0, 0.155, 0.112, 0, 2.3], [-0.025, 0.12, 0.09], [-0.03, 0, 0]];
+    M(loft(TORSO, 48), rubber, this.chest);
     for (const sx of [-1, 1]) {
-      const pec = smoothSym([[0.0, 0.0], [0.11, 0.02], [0.13, 0.12], [0.08, 0.17], [0.0, 0.18]]);
-      M(extrude(pec, 0.03, 0.02), violetDark, this.chest, 0.1 * sx, 0.28, 0.2).rotation.y = 0.18 * sx;
+      M(plate(TORSO, [[0.05 * sx, 0.475], [1.0 * sx, 0.5], [1.2 * sx, 0.3], [0.2 * sx, 0.285]], 0.028, [0.012, 0.016], 22, 14), violet, this.chest);
+      M(plate(TORSO, [[0.44 * sx, 0.262], [1.2 * sx, 0.275], [1.02 * sx, 0.05], [0.42 * sx, 0.03]], 0.018, [0, 0.008], 16, 14), violetDark, this.chest);
+      M(plate(TORSO, [[1.3 * sx, 0.29], [2.0 * sx, 0.31], [1.9 * sx, 0.07], [1.12 * sx, 0.05]], 0.022, [0, 0], 16, 12), violet, this.chest);
+      M(plate(TORSO, [[(Math.PI - 0.06) * sx, 0.49], [(Math.PI - 1.02) * sx, 0.49], [(Math.PI - 1.0) * sx, 0.26], [(Math.PI - 0.06) * sx, 0.2]], 0.028, [0, 0], 22, 14), violet, this.chest);
+      M(plate(TORSO, [[(Math.PI - 0.06) * sx, 0.175], [(Math.PI - 0.96) * sx, 0.235], [(Math.PI - 0.85) * sx, 0.04], [(Math.PI - 0.06) * sx, 0.02]], 0.018, [0, 0], 16, 12), violetDark, this.chest);
+      // over the shoulders, from the collar to the arm
+      M(plate(TORSO, [[1.1 * sx, 0.545], [2.05 * sx, 0.545], [2.0 * sx, 0.45], [1.14 * sx, 0.45]], 0.03, [0, 0], 14, 8), violet, this.chest);
     }
     // sternum vent
-    M(extrude(roundRect(0.13, 0.17, 0.03), 0.02, 0.012), rubber, this.chest, 0, 0.19, 0.215);
-    for (let i = 0; i < 4; i++) M(extrude(roundRect(0.1, 0.012, 0.005), 0.01, 0.004), gun, this.chest, 0, 0.13 + i * 0.04, 0.236);
-    // shoulder yoke
-    const yoke = smoothSym([[0.0, -0.07], [0.3, -0.06], [0.45, -0.02], [0.47, 0.04], [0.36, 0.08], [0.0, 0.09]]);
-    M(extrude(yoke, 0.34, 0.05, 5), violet, this.chest, 0, 0.47, -0.01);
+    M(plate(TORSO, [[-0.36, 0.262], [0.36, 0.262], [0.32, 0.06], [-0.32, 0.06]], 0.014, [0, 0], 12, 10), gun, this.chest);
+    for (let i = 0; i < 5; i++) M(extrude(roundRect(0.1, 0.011, 0.005), 0.012, 0.004), rubber, this.chest, 0, 0.09 + i * 0.034, 0.142 + i * 0.0065);
     // high armoured collar
-    const collar = [[0.18, 0.13], [0.2, 0.06], [0.24, -0.06], [0.26, -0.1]];
+    const collar = [[0.165, 0.09], [0.172, 0.04], [0.19, -0.05], [0.2, -0.09]];
     M(lathe(collar, 48), violetDark, this.chest, 0, 0.62, -0.03);
     M(lathe(collar.map(([r, y]) => [r - 0.012, y]), 48), lining, this.chest, 0, 0.62, -0.03);
 
@@ -114,22 +116,26 @@ export class Spectre extends Robot {
     // ---------------- arms
     this.arms = {};
     for (const side of [-1, 1]) {
-      const sh = new THREE.Group(); sh.position.set(0.44 * side, 0.42, 0); this.chest.add(sh);
+      const sh = new THREE.Group(); sh.position.set(0.375 * side, 0.42, 0); this.chest.add(sh);
       // pauldron dome facing outward with a rolled lip
-      const pd = lathe([[0, 0.13], [0.08, 0.12], [0.15, 0.08], [0.185, 0.0], [0.19, -0.06], [0.2, -0.08], [0.17, -0.085], [0.0, -0.085]], 48);
+      const pd = lathe([[0, 0.125], [0.08, 0.112], [0.135, 0.07], [0.162, 0.0], [0.168, -0.055], [0.176, -0.07], [0.165, -0.085], [0.14, -0.08], [0.0, -0.075]], 48, 0, Math.PI * 2, 4);
       const pm = M(pd, violet, sh, 0.05 * side, 0.0, 0); pm.rotation.z = -side * Math.PI / 2 * 0.85; pm.scale.set(1, 0.9, 1.05);
       M(toX(lathe([[0, 0.05], [0.07, 0.05], [0.08, 0.0], [0.07, -0.05], [0, -0.05]], 32)), gun, sh, 0.0, 0.0, 0);
       // upper arm
-      M(lathe([[0, 0.0], [0.08, -0.02], [0.095, -0.1], [0.1, -0.28], [0.09, -0.38], [0.06, -0.41], [0, -0.41]], 40), violet, sh, 0.04 * side, -0.04, 0);
+      const UPPER = [[0.0, 0.03, 0.03], [-0.03, 0.07, 0.072], [-0.12, 0.084, 0.092, 0.004, 2.1], [-0.24, 0.085, 0.094, 0.003, 2.1], [-0.35, 0.074, 0.078], [-0.4, 0.06, 0.062], [-0.41, 0, 0]];
+      M(loft(UPPER, 32), rubber, sh, 0.04 * side, -0.04);
+      for (const a of [0, Math.PI]) M(plate(UPPER, [[a - 1.45, -0.06], [a + 1.45, -0.06], [a + 1.3, -0.345], [a - 1.3, -0.345]], 0.014, [0, 0.022], 22), violet, sh, 0.04 * side, -0.04);
       const el = new THREE.Group(); el.position.set(0.04 * side, -0.47, 0); sh.add(el);
       M(toX(lathe([[0, 0.08], [0.06, 0.08], [0.075, 0.05], [0.075, -0.05], [0.06, -0.08], [0, -0.08]], 32)), gun, el, 0, 0, 0);
-      // flared gauntlet forearm with ridge bands
-      M(lathe([[0, 0.02], [0.09, 0.0], [0.105, -0.06], [0.125, -0.2], [0.145, -0.36], [0.155, -0.41], [0.15, -0.44], [0.12, -0.45], [0, -0.45]], 48), violet, el, 0, -0.03, 0);
-      for (const y of [-0.14, -0.3]) M(new THREE.TorusGeometry(y === -0.14 ? 0.118 : 0.138, 0.01, 10, 48), violetDark, el, 0, y, 0).rotation.x = Math.PI / 2;
-      M(lathe([[0.14, 0.02], [0.135, -0.03], [0.12, -0.04], [0, -0.04]], 40), gun, el, 0, -0.48, 0);
+      // flared gauntlet forearm: three long plates over a dark core, with a rolled cuff
+      const FORE = [[0.0, 0.03, 0.03], [-0.02, 0.066, 0.068], [-0.1, 0.09, 0.096, 0.002, 2.1], [-0.22, 0.102, 0.108, 0, 2.1], [-0.36, 0.118, 0.122, 0, 2.1], [-0.42, 0.122, 0.126], [-0.44, 0.1, 0.1], [-0.445, 0, 0]];
+      M(loft(FORE, 36), rubber, el, 0, -0.03, 0);
+      for (const a of [0, 1, 2]) { const h = side * Math.PI / 2 + a * Math.PI * 2 / 3; M(plate(FORE, [[h - 0.97, -0.05], [h + 0.97, -0.05], [h + 0.98, -0.36], [h - 0.98, -0.36]], 0.014, [0.014, 0], 18), violet, el, 0, -0.03, 0); }
+      M(lathe([[0.126, 0.03], [0.142, 0.022], [0.147, -0.01], [0.14, -0.035], [0.122, -0.04]], 44, 0, Math.PI * 2, 4), violetDark, el, 0, -0.42, 0);
+      M(lathe([[0.1, 0.03], [0.095, -0.02], [0.08, -0.035], [0, -0.035]], 40), gun, el, 0, -0.48, 0);
       if (side === 1) {
         // retractable mini-gatling along the outer forearm
-        const gat = new THREE.Group(); gat.position.set(0.17, -0.28, 0.0); el.add(gat);
+        const gat = new THREE.Group(); gat.position.set(0.165, -0.28, 0.0); el.add(gat);
         for (let k = 0; k < 6; k++) {
           const a = (k / 6) * Math.PI * 2;
           M(lathe([[0.013, 0.22], [0.013, -0.2], [0.016, -0.21], [0.016, -0.23], [0, -0.23]], 10), rubber, gat, Math.cos(a) * 0.033, 0, Math.sin(a) * 0.033);
@@ -160,12 +166,10 @@ export class Spectre extends Robot {
 
     // ---------------- legs: tactical trousers over mechanical joints, gunmetal boots
     this.legs = {};
-    const thigh = lathe([[0, 0.02], [0.09, 0.0], [0.108, -0.08], [0.105, -0.25], [0.09, -0.4], [0.078, -0.47], [0, -0.48]], 40);
-    const shin = lathe([[0, 0.0], [0.075, -0.02], [0.082, -0.12], [0.072, -0.3], [0.062, -0.42], [0.0, -0.43]], 40);
-    const bootShape = new THREE.Shape(); // side profile, toe toward +x
-    bootShape.moveTo(-0.13, 0.0); bootShape.lineTo(0.12, 0.0); bootShape.quadraticCurveTo(0.24, 0.0, 0.25, 0.02);
-    bootShape.quadraticCurveTo(0.16, 0.06, 0.06, 0.1); bootShape.lineTo(-0.06, 0.12); bootShape.quadraticCurveTo(-0.13, 0.1, -0.13, 0.0);
-    const boot = extrude(bootShape, 0.08, 0.025, 4);
+    const thigh = loft([[0.02, 0.04, 0.04], [0.0, 0.088, 0.094], [-0.08, 0.108, 0.122, 0.002, 2.1], [-0.2, 0.104, 0.118, 0.004, 2.1], [-0.34, 0.09, 0.1, 0.002], [-0.44, 0.08, 0.086], [-0.475, 0.07, 0.074], [-0.48, 0, 0]], 40);
+    const shin = loft([[0.0, 0.03, 0.03], [-0.02, 0.07, 0.074], [-0.11, 0.078, 0.094, -0.014, 2.1], [-0.2, 0.076, 0.092, -0.014, 2.1], [-0.32, 0.068, 0.076, -0.004], [-0.385, 0.072, 0.078], [-0.41, 0.06, 0.064], [-0.43, 0, 0]], 40);
+    const boot = loft([[0.25, 0, 0, -0.078], [0.24, 0.036, 0.022, -0.078, 2.5], [0.2, 0.056, 0.031, -0.07, 2.7], [0.13, 0.064, 0.042, -0.06, 2.7], [0.06, 0.062, 0.058, -0.044, 2.6], [-0.01, 0.06, 0.076, -0.026, 2.5], [-0.08, 0.056, 0.07, -0.032, 2.5], [-0.12, 0.042, 0.05, -0.052, 2.3], [-0.135, 0, 0, -0.055]], 32, true);
+    const sole = loft([[0.258, 0, 0, -0.1], [0.25, 0.038, 0.008, -0.1, 3], [0.2, 0.062, 0.011, -0.098, 3.4], [0.11, 0.071, 0.011, -0.098, 3.4], [-0.08, 0.064, 0.011, -0.098, 3.4], [-0.135, 0.044, 0.009, -0.098, 3], [-0.145, 0, 0, -0.098]], 24, true);
     for (const side of [-1, 1]) {
       const hip = new THREE.Group(); hip.position.set(0.13 * side, -0.07, 0); this.body.add(hip);
       M(toX(lathe([[0, 0.05], [0.065, 0.05], [0.075, 0.0], [0.065, -0.05], [0, -0.05]], 24)), gun, hip, 0, 0, 0);
@@ -179,7 +183,7 @@ export class Spectre extends Robot {
       M(shin, tan, kn, 0, -0.03, 0);
       const an = new THREE.Group(); an.position.set(0, -0.47, 0); kn.add(an);
       M(lathe([[0, 0.04], [0.06, 0.04], [0.07, 0.0], [0.065, -0.03], [0, -0.03]], 24), gun, an, 0, 0, 0);
-      const b = M(boot, gun, an, 0, -0.1, 0.06); b.rotation.y = -Math.PI / 2;
+      M(boot, gun, an); M(sole, rubber, an);
       // track-tread heel wheel with gold ring
       M(toX(lathe([[0, 0.05], [0.04, 0.05], [0.05, 0.03], [0.05, -0.03], [0.04, -0.05], [0, -0.05]], 28)), rubber, an, 0, -0.06, -0.08);
       M(new THREE.TorusGeometry(0.05, 0.01, 8, 28), gold, an, 0.055 * side, -0.06, -0.08).rotation.y = Math.PI / 2;

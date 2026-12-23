@@ -7,61 +7,61 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1798064427';
-import { installTownShadow, TownShadow } from './shadows.js?v=1798064427';
-import { wet } from './land.js?v=1798064427';
-import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1798064427';
-import { VoxelWorld, VS } from './voxels.js?v=1798064427';
-import { DebrisSystem } from './debris.js?v=1798064427';
-import { Dummy, VARIANTS } from './dummy.js?v=1798064427';
-import { Robot } from './robot.js?v=1798064427';
-import { Spectre } from './spectre.js?v=1798064427';
-import { Volt, Titan, Regent, Zenith, Magnitude, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1798064427';
-import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift, TOWN2 } from './world.js?v=1798064427';
-import { buildWaterfront, Waterfront } from './waterfront.js?v=1798064427';
-import { Crowd } from './crowd.js?v=1798064427';
-import { Behemoth, Raid, PHASES } from './raid.js?v=1798064427';
-import { Army } from './army.js?v=1798064427';
-import { installCurvature, Space, MAX_ALT } from './space.js?v=1798064427';
-import { installBlockNoise } from './blockfx.js?v=1798064427';
+import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1798068434';
+import { installTownShadow, TownShadow } from './shadows.js?v=1798068434';
+import { wet } from './land.js?v=1798068434';
+import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1798068434';
+import { VoxelWorld, VS } from './voxels.js?v=1798068434';
+import { DebrisSystem } from './debris.js?v=1798068434';
+import { Dummy, VARIANTS } from './dummy.js?v=1798068434';
+import { Robot } from './robot.js?v=1798068434';
+import { Spectre } from './spectre.js?v=1798068434';
+import { Volt, Titan, Regent, Zenith, Magnitude, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1798068434';
+import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift, TOWN2 } from './world.js?v=1798068434';
+import { buildWaterfront, Waterfront } from './waterfront.js?v=1798068434';
+import { Crowd } from './crowd.js?v=1798068434';
+import { Behemoth, Raid, PHASES } from './raid.js?v=1798068434';
+import { Army } from './army.js?v=1798068434';
+import { installCurvature, Space, MAX_ALT } from './space.js?v=1798068434';
+import { installBlockNoise } from './blockfx.js?v=1798068434';
 installCurvature(); // the world bends into a planet as you climb (flat at ground level)
 installTownShadow(); // the far half of the sun's shadow
 installBlockNoise(); // broken blocks get ragged corners in every pass
-import { Relays } from './relays.js?v=1798064427';
-import { Overmind } from './mind.js?v=1798064427';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1798064427';
-import { ConstructionSite } from './site.js?v=1798064427';
-import { Underground } from './under.js?v=1798064427';
-import { VoxelTrain } from './train.js?v=1798064427';
-import { Life } from './life.js?v=1798064427';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1798064427';
-import { newStats, rollUpgrades } from './upgrades.js?v=1798064427';
+import { Relays } from './relays.js?v=1798068434';
+import { Overmind } from './mind.js?v=1798068434';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1798068434';
+import { ConstructionSite } from './site.js?v=1798068434';
+import { Underground } from './under.js?v=1798068434';
+import { VoxelTrain } from './train.js?v=1798068434';
+import { Life } from './life.js?v=1798068434';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1798068434';
+import { newStats, rollUpgrades } from './upgrades.js?v=1798068434';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null, army = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1798064427';
-import { Autopilot } from './autopilot.js?v=1798064427';
-import { Effects } from './effects.js?v=1798064427';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1798064427';
-import { CarSystem } from './cars.js?v=1798064427';
-import { Powers } from './powers.js?v=1798064427';
-import { PropSystem } from './props.js?v=1798064427';
-import { Birds } from './birds.js?v=1798064427';
-import { FireSystem } from './fire.js?v=1798064427';
-import { Sfx } from './audio.js?v=1798064427';
-import { Pocket, RY as POCKET_Y } from './pocket.js?v=1798064427';
-import { Rift } from './rift.js?v=1798064427';
-import { MysticArts } from './mystic.js?v=1798064427';
-import { BlockWorks } from './blocks.js?v=1798064427';
-import { buildReachCity, Reach } from './reach.js?v=1798064427';
-import { buildTown2 } from './town2.js?v=1798064427';
-import { Rebuild } from './rebuild.js?v=1798064427';
-import { buildStation, Satellites, Ark, Drone, STATION } from './orbit.js?v=1798064427';
-import { SizeShift } from './size.js?v=1798064427';
-import { Wear } from './wear.js?v=1798064427';
-import { Collapses } from './collapse.js?v=1798064427';
+import { addOutline } from './outline.js?v=1798068434';
+import { Autopilot } from './autopilot.js?v=1798068434';
+import { Effects } from './effects.js?v=1798068434';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1798068434';
+import { CarSystem } from './cars.js?v=1798068434';
+import { Powers } from './powers.js?v=1798068434';
+import { PropSystem } from './props.js?v=1798068434';
+import { Birds } from './birds.js?v=1798068434';
+import { FireSystem } from './fire.js?v=1798068434';
+import { Sfx } from './audio.js?v=1798068434';
+import { Pocket, RY as POCKET_Y } from './pocket.js?v=1798068434';
+import { Rift } from './rift.js?v=1798068434';
+import { MysticArts } from './mystic.js?v=1798068434';
+import { BlockWorks } from './blocks.js?v=1798068434';
+import { buildReachCity, Reach } from './reach.js?v=1798068434';
+import { buildTown2 } from './town2.js?v=1798068434';
+import { Rebuild } from './rebuild.js?v=1798068434';
+import { buildStation, Satellites, Ark, Drone, STATION } from './orbit.js?v=1798068434';
+import { SizeShift } from './size.js?v=1798068434';
+import { Wear } from './wear.js?v=1798068434';
+import { Collapses } from './collapse.js?v=1798068434';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -636,7 +636,7 @@ const raid = new Raid({
 
 // The army: a forward base south of town that sends wave after wave at you until its HQ falls.
 army = new Army({
-  scene, fx, sfx, vox, smash, blastAll, life, get fire() { return fire; }, get player() { return player; },
+  scene, camera, fx, sfx, vox, smash, blastAll, life, get fire() { return fire; }, get player() { return player; },
   playerChest: () => chestPos(new THREE.Vector3()), hurtPlayer: (d) => hurtPlayer(d), knockPlayer: (d, p) => knockPlayer(d, p, 'blast'),
   score: (n, label) => { game.score += n; banner(label, `+${n.toLocaleString()}`, 1.4); },
   banner: (a, b, t) => banner(a, b, t), news: (t, k) => news(t, k), shake: (k) => { shake = Math.min(1, shake + k); },

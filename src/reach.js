@@ -11,12 +11,12 @@
 // All of them use the boss interface, so every power hits them, and they follow you home through an open
 // rift and keep fighting in town. Close the rift and the ones still in the Reach wait there.
 import * as THREE from 'three';
-import { RIFT, inRift, groundH } from './world.js?v=1798064427';
-import { FlyerFoe } from './foes.js?v=1798064427';
-import { Colossus } from './boss.js?v=1798064427';
-import { Robot } from './robot.js?v=1798064427';
-import { retint } from './heroes.js?v=1798064427';
-import { facadeMaterial } from './blocks.js?v=1798064427';
+import { RIFT, inRift, groundH } from './world.js?v=1798068434';
+import { FlyerFoe } from './foes.js?v=1798068434';
+import { Colossus } from './boss.js?v=1798068434';
+import { Robot } from './robot.js?v=1798068434';
+import { retint } from './heroes.js?v=1798068434';
+import { facadeMaterial } from './blocks.js?v=1798068434';
 
 const C = new THREE.Vector3(RIFT.x, 0, RIFT.z);
 export const THRONE = new THREE.Vector3(RIFT.x, 0, RIFT.z - 260);

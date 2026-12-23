@@ -365,6 +365,15 @@ export function brushedMetalTex(seed, baseHex, roughness = 0.35) {
   }, { normalStrength: 1.2, aoStrength: 0.6 });
 }
 
+// Satin armour for characters: smooth to the eye, with a faint grain in the finish instead of machined grooves.
+export function satinTex(seed, baseHex, roughness = 0.35) {
+  const n = 128, base = hexRGB(baseHex), nz = noise2D(n, seed, 4, 4), fine = noise2D(n, seed + 3, 48, 2);
+  return build(n, (x, y) => {
+    const v = nz[y * n + x] - 0.5, f = fine[y * n + x] - 0.5, k = 0.97 + v * 0.08;
+    return [base[0] * k, base[1] * k, base[2] * k, 0.5 + f * 0.012, roughness + v * 0.1 + f * 0.03, 1];
+  }, { normalStrength: 0.4, aoStrength: 0 });
+}
+
 // Matte painted armour: soft mottling, micro-scratches in roughness.
 export function paintedArmorTex(seed, baseHex, roughness = 0.45) {
   const n = 512, base = hexRGB(baseHex);

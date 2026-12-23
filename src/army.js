@@ -4,10 +4,10 @@
 // and a fuel dump. It sends the attack in waves: infantry squads that march up the roads, take a knee and
 // open fire; tanks and gunships (the same ones the police escalation uses, so you can grab a tank and
 // Regent's Dominion turns them); and from wave three, jets that roar in low and drop a stick of bombs.
-// Soldiers are drawn with a few instanced meshes, so a big assault costs little.
+// Soldiers' bodies, kit and poses come from people.js, which draws them all in two calls.
 import * as THREE from 'three';
-import { outfit, dress } from './people.js?v=1798064427';
-import { groundH } from './world.js?v=1798064427';
+import { Troupe, stride } from './people.js?v=1798068434';
+import { groundH } from './world.js?v=1798068434';
 
 const ROADS = [-176, -132, -88, -44, 0, 44, 88, 132, 176];
 export const BASE = new THREE.Vector3(0, 0, 470);
@@ -15,7 +15,7 @@ const GATE = new THREE.Vector3(0, 0, 418);
 const N = 80; // soldier pool
 const inTown = (x, z) => Math.abs(x) < 182 && Math.abs(z) < 182;
 const snapRoad = (v) => ROADS.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
-const _m = new THREE.Matrix4(), _b = new THREE.Matrix4(), _p = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _a = new THREE.Vector3(), _c = new THREE.Color();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _a = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const std = (c, r = 0.7, m = 0.2, e = null) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...(e ? { emissive: e, emissiveIntensity: 2 } : {}) });
 function box(w, h, d, mat, x, y, z, parent) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; }
@@ -130,31 +130,17 @@ export class Army {
     this.g = g;
     this.on = false; this.state = 'idle'; this.wave = 0; this.parts = []; this.jets = []; this.shells = []; this.flak = []; this.bombs = [];
     this.kills = 0; this.killBank = 0; this.killT = 0; this.queue = []; this.boomQ = [];
-    // soldiers: instanced bodies, helmets, faces, limbs and rifles
-    const skin = [0xf1c8a8, 0xd9a47e, 0xb07a55, 0x8a5a3a, 0x5e3b26], looks = Array.from({ length: N }, (_, i) => ({ skin: skin[i % skin.length], trim: 0x000000, look: (i * 0.6180339) % 1 }));
-    const mk = (geo, part, per = 1) => { const count = N * per; dress(geo, N, per, (i) => looks[i]); const m = new THREE.InstancedMesh(geo, outfit(part), count); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; g.scene.add(m); return m; };
-    const torso = new THREE.CapsuleGeometry(0.22, 0.42, 3, 8); torso.scale(1, 1, 0.75);
-    this.mTorso = mk(torso, 'armyTorso');
-    const helmet = new THREE.SphereGeometry(0.17, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6); helmet.scale(1, 0.85, 1.05);
-    this.mHelm = mk(helmet, 'armyHelmet');
-    this.mFace = mk(new THREE.BoxGeometry(0.2, 0.18, 0.2), 'armyFace');
-    const leg = new THREE.BoxGeometry(0.17, 0.86, 0.19); leg.translate(0, -0.43, 0);
-    this.mLegs = mk(leg, 'armyLeg', 2);
-    const arm = new THREE.BoxGeometry(0.11, 0.6, 0.12); arm.translate(0, -0.28, 0);
-    this.mArms = mk(arm, 'armyArm', 2);
-    const rifle = new THREE.BoxGeometry(0.07, 0.11, 1.0); rifle.translate(0, 0, 0.25);
-    this.mRifle = mk(rifle, 'armyRifle');
-    this.meshes = [this.mTorso, this.mHelm, this.mFace, this.mLegs, this.mArms, this.mRifle];
+    this.troupe = new Troupe(g.scene, N, { army: true });
+    const skin = [0xf1c8a8, 0xd9a47e, 0xb07a55, 0x8a5a3a, 0x5e3b26];
     this.men = [];
     for (let i = 0; i < N; i++) {
-      this.mTorso.setColorAt(i, _c.set(0x5a6440).offsetHSL(0, 0, (Math.random() - 0.5) * 0.04)); this.mHelm.setColorAt(i, _c.set(0x46502f)); this.mFace.setColorAt(i, _c.set(skin[i % skin.length]));
-      for (const k of [0, 1]) { this.mLegs.setColorAt(i * 2 + k, _c.set(0x4c5537)); this.mArms.setColorAt(i * 2 + k, _c.set(0x5a6440)); }
-      this.mRifle.setColorAt(i, _c.set(0x1d1f1c));
-      const S = { i, p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), yaw: 0, state: 'off', dead: true, t: 0, phase: Math.random() * 10, fireT: 0, burst: 0, burstT: 0, slot: 0, aim: 0, tall: 0.95 + Math.random() * 0.1 };
+      const f = (n) => ((i + 1) * n) % 1, heavy = f(0.7548777);
+      this.troupe.dress(i, { look: f(0.6180339), skin: skin[i % skin.length], shoes: 0x1a130c, style: 9, sh: 0.98 + 0.1 * f(0.5698403), waist: 0.96 + 0.1 * heavy, limb: 0.98 + 0.12 * heavy, jaw: 0.1 * f(0.3819660) - 0.02 });
+      this.troupe.show(i, false);
+      const S = { i, p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), yaw: 0, state: 'off', dead: true, t: 0, phase: Math.random() * 10, fireT: 0, burst: 0, burstT: 0, slot: 0, aim: 0, tall: 0.95 + Math.random() * 0.11 };
       S.onDamage = (n, dir) => this._kill(S, dir, Math.max(8, n));
       this.men.push(S);
     }
-    for (const m of this.meshes) m.instanceColor.needsUpdate = true;
     // shared geometry for shells, bombs, flak and the impact warning rings
     this.shellGeo = new THREE.SphereGeometry(0.28, 8, 6); this.shellMat = std(0x2a2a26, 0.5, 0.5, 0x331100);
     this.ringGeo = new THREE.RingGeometry(0.85, 1, 40); this.ringGeo.rotateX(-Math.PI / 2);
@@ -182,7 +168,8 @@ export class Army {
     for (const S of [...this.shells, ...this.bombs]) { this.g.scene.remove(S.m); if (S.ring) this.g.scene.remove(S.ring); }
     this.shells = []; this.bombs = []; this.flak = []; this.queue = []; this.boomQ = [];
     for (const S of this.men) { S.state = 'off'; S.dead = true; }
-    for (const m of this.meshes) m.count = 0;
+    for (const S of this.men) this.troupe.show(S.i, false);
+    this.troupe.flush();
     const L = this.g.life;
     for (const T of L.tanks) if (T.army && !T.dead) { this.g.scene.remove(T.g); T.dead = true; }
     for (const H of L.gunships) if (H.army && !H.dead) { this.g.scene.remove(H.g); H.dead = true; }
@@ -438,10 +425,8 @@ export class Army {
     // the goal: the road nearest you, or a rally point at the edge of town if you're far away
     const goal = near ? _a.set(pp.x, 0, pp.z) : _a.set(0, 0, 160);
     const gx = goal.x, gz = goal.z;
-    let n = 0;
     for (const S of this.men) {
-      if (S.state === 'off') continue;
-      n = Math.max(n, S.i + 1);
+      if (S.state === 'off') { this.troupe.show(S.i, false); continue; }
       S.t += dt;
       if (S.state === 'fly') {
         S.v.y -= 22 * dt; S.p.addScaledVector(S.v, dt);
@@ -460,7 +445,7 @@ export class Army {
         if (S.state === 'rout') {
           // falling back to the base, then gone
           hx = BASE.x - S.p.x; hz = BASE.z + 60 - S.p.z; const l = Math.hypot(hx, hz) || 1; hx /= l; hz /= l; speed = 5.5;
-          if (l < 6 || S.t > 60) { S.state = 'off'; S.dead = true; continue; }
+          if (l < 6 || S.t > 60) { S.state = 'off'; S.dead = true; this.troupe.show(S.i, false); continue; }
         } else {
           // engage within range; a soldier that has made no headway for a while digs in and shoots from there
           if (!S.chk || S.t - S.chk.t > 2.5) { S.stuck = S.chk && S.p.distanceTo(S.chk.p) < 1.5 ? (S.stuck || 0) + 1 : 0; S.chk = { t: S.t, p: S.p.clone() }; }
@@ -513,46 +498,36 @@ export class Army {
         S.p.y = this._groundY(S.p.x, S.p.z);
         S.q.setFromAxisAngle(UP, S.yaw);
       }
-      this._write(S);
+      this._write(S, dt);
     }
-    for (const m of this.meshes) { m.count = n * (m === this.mLegs || m === this.mArms ? 2 : 1); m.instanceMatrix.needsUpdate = true; }
+    this.troupe.flush(g.camera ? g.camera.position : pp);
   }
   _groundY(x, z) { return inTown(x, z) || Math.hypot(x, z) < 600 ? 0 : Math.max(0, groundH(x, z)); }
 
-  _write(S) {
-    const i = S.i;
-    if (S.state === 'off') {
-      _m.makeScale(0, 0, 0);
-      for (const m of [this.mTorso, this.mHelm, this.mFace, this.mRifle]) m.setMatrixAt(i, _m);
-      for (const k of [0, 1]) { this.mLegs.setMatrixAt(i * 2 + k, _m); this.mArms.setMatrixAt(i * 2 + k, _m); }
-      return;
+  _write(S, dt) {
+    if (S.state === 'off') { this.troupe.show(S.i, false); return; }
+    const fight = S.state === 'fight', walk = S.state === 'march' || S.state === 'rout', o = {};
+    let armed = true;
+    if (walk) {
+      // rifle across the chest, both hands on it
+      stride(o, S.phase, 0.62, 0.45, 0.6); const j = Math.sin(S.phase * 2) * 0.012;
+      Object.assign(o, { cx: 0.2, nx: -0.12, gx: 0.1, gy: 1.1 + j, gz: 0.23, grx: -0.72, gry: -1.12, grz: 0.25 });
+      Object.assign(o, { rik: 1, rtx: 0.17, rty: 1.05 + j, rtz: 0.17, rwr: -0.5, lik: 1, ltx: -0.13, lty: 1.2 + j, ltz: 0.27, lwr: -0.3 });
+    } else if (fight) {
+      // down on the right knee, left foot forward, rifle to the shoulder
+      const a = Math.max(-0.5, Math.min(1.1, S.aim)), c = Math.cos(a), s = Math.sin(a), kick = S.burst > 0 ? Math.max(0, 0.06 - S.burstT) * 0.25 : 0;
+      Object.assign(o, { cy: 0.5, cx: 0.12 - a * 0.35, ny: -0.42, nx: 0.1 - a * 0.55, nz: 0.16, hx: 0.04, rlx: 0.12, rkn: 1.42, rfo: -0.35, llx: -1.32, lkn: 1.42, lfo: -0.1, llz: -0.12, rlz: 0.1 });
+      const ox = 0.095, oy = 1.35, oz = 0.03, at = (y, z) => [oy + y * c + z * s, oz + z * c - y * s];
+      const [gy, gz] = at(0, 0.27 - kick), [ry, rz] = at(-0.06, 0.185 - kick), [ly, lz] = at(-0.045, 0.445 - kick);
+      Object.assign(o, { gx: ox, gy, gz, grx: -a, rik: 1, rtx: ox + 0.035, rty: ry, rtz: rz, rwr: -0.5, lik: 1, ltx: ox - 0.045, lty: ly, ltz: lz, lwr: -0.35 });
+    } else {
+      armed = false;
+      const f = Math.sin(S.phase * 3 + S.t * 9), k = S.state === 'fly' ? 1 : 0;
+      Object.assign(o, { lax: -0.6 - 1.4 * k + f * 0.6 * k, rax: 0.1 - 1.6 * k - f * 0.6 * k, laz: -0.8, raz: 0.7, lel: -0.7, rel: -0.5, llx: -0.45 + f * 0.4 * k, rlx: 0.05 - f * 0.4 * k, lkn: 0.9, rkn: 0.25 + 0.5 * k, llz: -0.15, rlz: 0.12, lfo: 0.3, rfo: 0.4, nx: -0.15 });
     }
-    const k = S.tall, fight = S.state === 'fight', walk = S.state === 'march' || S.state === 'rout';
-    const sw = walk ? Math.sin(S.phase) * 0.6 : 0, bob = walk ? Math.abs(Math.cos(S.phase)) * 0.05 : 0, drop = fight ? 0.42 : 0;
-    _s.set(k, k, k); _b.compose(S.p, S.q, _s);
-    _m.makeRotationX(walk ? 0.12 : fight ? 0.1 : 0).setPosition(0, 1.12 + bob - drop, 0); this.mTorso.setMatrixAt(i, _p.multiplyMatrices(_b, _m));
-    _m.makeTranslation(0, 1.66 + bob - drop, 0.03); this.mHelm.setMatrixAt(i, _p.multiplyMatrices(_b, _m));
-    _m.makeTranslation(0, 1.6 + bob - drop, 0.04); this.mFace.setMatrixAt(i, _p.multiplyMatrices(_b, _m));
-    for (const s of [-1, 1]) {
-      let rx = sw * s;
-      if (fight) rx = s < 0 ? -1.45 : 0.95; // kneeling: one knee up, the other down
-      if (S.state === 'fly' || S.state === 'down') rx = Math.sin(S.phase * 3 + s) * 0.5;
-      _m.makeRotationX(rx).setPosition(s * 0.11, 0.86 + bob - drop, 0);
-      this.mLegs.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), _p.multiplyMatrices(_b, _m));
-    }
-    // arms and rifle: carried at port arms on the march, shouldered and aimed when fighting
-    const aim = fight ? -1.5 - S.aim : 0;
-    for (const s of [-1, 1]) {
-      let rx = walk ? -0.75 + sw * 0.15 : -0.3, rz = s < 0 ? 0.45 : -0.15;
-      if (fight) { rx = aim; rz = s < 0 ? 0.42 : -0.05; }
-      if (S.state === 'fly' || S.state === 'down') { rx = -2 + Math.sin(S.phase * 3 + s) * 0.8; rz = s * 0.9; }
-      _q.setFromEuler(_e.set(rx, 0, rz)); _m.makeRotationFromQuaternion(_q).setPosition(s * 0.29, 1.44 + bob - drop, 0);
-      this.mArms.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), _p.multiplyMatrices(_b, _m));
-    }
-    if (fight) { _q.setFromEuler(_e.set(-S.aim, 0, 0)); _m.makeRotationFromQuaternion(_q).setPosition(0.12, 1.36 - drop, 0.3); }
-    else if (walk) { _q.setFromEuler(_e.set(-0.9, 0.5, 0)); _m.makeRotationFromQuaternion(_q).setPosition(0.02, 1.2 + bob, 0.28); }
-    else { _q.setFromEuler(_e.set(0.4, 0, 1.2)); _m.makeRotationFromQuaternion(_q).setPosition(0.4, 0.3, 0.5); }
-    this.mRifle.setMatrixAt(i, _p.multiplyMatrices(_b, _m));
+    this.troupe.show(S.i, true);
+    const lie = S.state === 'down' ? 0.17 : 0;
+    S.p.y += lie; this.troupe.set(S.i, S.p, S.q, S.tall, o, dt, armed, armed); S.p.y -= lie;
   }
 
   _updateJets(dt) {

@@ -3,10 +3,10 @@
 // off chunks of building to throw, and sweeps a heat beam from its eyes. Everything that hurts the dummy
 // hurts it too: punches, blasts, missiles, meteors, the laser.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798064427';
-import { retint } from './heroes.js?v=1798064427';
-import { brushedMetalTex, pbr } from './textures.js?v=1798064427';
-import { groundH } from './world.js?v=1798064427';
+import { Robot } from './robot.js?v=1798068434';
+import { retint } from './heroes.js?v=1798068434';
+import { satinTex, pbr } from './textures.js?v=1798068434';
+import { groundH } from './world.js?v=1798068434';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _r1 = new THREE.Vector3(), _r2 = new THREE.Vector3();
 const inTown = (x, z) => x > -182 && x < 382 && Math.abs(z) < 182; // the voxel town and the waterfront
@@ -35,9 +35,9 @@ export class Colossus {
   _build() {
     const r = new Robot();
     retint(r, {
-      silver: pbr(brushedMetalTex(81, '#2a2c31', 0.3), { metalness: 0.9, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 1.6 }, THREE.MeshPhysicalMaterial),
-      steel: pbr(brushedMetalTex(82, '#7a1414', 0.32), { metalness: 0.85 }),
-      graphite: pbr(brushedMetalTex(83, '#141518', 0.4), { metalness: 0.8 }),
+      silver: pbr(satinTex(81, '#2a2c31', 0.3), { metalness: 0.9, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 1.6 }, THREE.MeshPhysicalMaterial),
+      steel: pbr(satinTex(82, '#7a1414', 0.32), { metalness: 0.85 }),
+      graphite: pbr(satinTex(83, '#141518', 0.4), { metalness: 0.8 }),
     }, 0xff2010, 0xff3010);
     r.eyeIntensity = 12;
     r.root.scale.setScalar(this.S);
@@ -308,11 +308,11 @@ export class Warlord extends Colossus {
   }
   _build() {
     const r = new BruteRig();
-    const gold = pbr(brushedMetalTex(92, '#c9a23a', 0.25), { metalness: 1 });
+    const gold = pbr(satinTex(92, '#c9a23a', 0.25), { metalness: 1 });
     retint(r, {
-      silver: pbr(brushedMetalTex(91, '#6a4f8c', 0.28), { metalness: 0.75, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.6 }, THREE.MeshPhysicalMaterial),
+      silver: pbr(satinTex(91, '#6a4f8c', 0.28), { metalness: 0.75, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.6 }, THREE.MeshPhysicalMaterial),
       steel: gold,
-      graphite: pbr(brushedMetalTex(93, '#16121c', 0.4), { metalness: 0.8 }),
+      graphite: pbr(satinTex(93, '#16121c', 0.4), { metalness: 0.8 }),
     }, 0xb040ff, 0xd070ff);
     r.eyeIntensity = 10;
     const M = (geo, mat, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
@@ -500,9 +500,9 @@ export class AxiomPrime extends Colossus {
   _build() {
     const r = new Robot();
     retint(r, {
-      silver: pbr(brushedMetalTex(95, '#1a1b1f', 0.18), { metalness: 1, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 2 }, THREE.MeshPhysicalMaterial),
-      steel: pbr(brushedMetalTex(96, '#5a0d0d', 0.25), { metalness: 0.9 }),
-      graphite: pbr(brushedMetalTex(97, '#0c0c0e', 0.35), { metalness: 0.85 }),
+      silver: pbr(satinTex(95, '#1a1b1f', 0.18), { metalness: 1, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 2 }, THREE.MeshPhysicalMaterial),
+      steel: pbr(satinTex(96, '#5a0d0d', 0.25), { metalness: 0.9 }),
+      graphite: pbr(satinTex(97, '#0c0c0e', 0.35), { metalness: 0.85 }),
     }, 0xff1a0a, 0xff2010);
     r.eyeIntensity = 14;
     const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.6, 0.3), wireframe: true });

@@ -5,6 +5,10 @@ Notable changes to Rubble Town.
 ## 2026-12-23
 
 ### Added
+- Townspeople and soldiers have real bodies: tapered limbs, shoulders, necks, hips, hands with fingers, and shoes. Elbows and knees bend as they walk, run, kneel and aim, and feet meet the ground at every step.
+- Modelled heads: a jaw, nose, brow, lips and ears, seven hairstyles with volume, beards, glasses, caps and beanies.
+- No two builds alike: height, weight, shoulders, hips and posture vary, with open jackets, hoods, collars, skirts, dresses, backpacks and shoulder bags. Some people text, take a call or walk with their hands in their pockets. When they panic, some cover their heads, some fling up their arms and some sprint.
+- Soldiers carry a modelled rifle in both hands, kneel to fire with it at the shoulder, and wear shaped helmets, plate carriers, pouches, knee pads and packs.
 - Battle damage on heroes and villains: scratches, chipped edges, dents, dust and soot build up as they fight. A hero's armour mends itself after 20 seconds out of trouble, and is good as new after a knock-out or a rebuild (T). An enemy's damage follows its health, so rewinding time undoes it. Dents are drawn in the light only: no one's shape changes.
 - Clothes and faces for the townspeople: tees, check shirts, hoodies and open jackets, belts, jeans, shorts and shoes, with woven, creased cloth, and softer skin with hair, beards and features. No two dress quite alike.
 - Soldiers wear camouflage, plate carriers with pouches, helmets with straps, knee pads, gloves and boots.
@@ -17,6 +21,8 @@ Notable changes to Rubble Town.
 - Weathered materials: grime and rain streaks on masonry, uneven glass, and land that changes between grass, worn earth, rock, sand and snow by height and slope.
 
 ### Changed
+- Hero armour is smooth plates over a dark body, without the ridges that made limbs look like stacked rings. Chests are slimmer, shoulders are layered, and feet are proper boots. Villains built on the same frame (Colossus, Warlord, Mimic, Vanta, Behemoth, Axiom Prime) get it too.
+- People are drawn in two calls for the whole crowd, detailed near the camera and lighter beyond 34 m.
 - Dust, smoke, fire and spray are soft: they are lit by the sun, sit in shadow, blend into surfaces instead of cutting through them, and are sorted by depth.
 - About half the triangles per frame at High quality (33.8 to 19.0 million in the street view), because ambient occlusion reuses the scene's depth instead of drawing the town a second time.
 - Rubble is chunky, dented lumps of masonry with worn edges instead of near-cubes. Glass still breaks into shards.

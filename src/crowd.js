@@ -1,37 +1,59 @@
 // THE CROWD: people out on the pavements. They stroll the sidewalks, stop to look up when something big
 // happens, and run when it gets close: away from the danger, arms over their heads, screaming. A blast
 // knocks them flat (they get back up, dazed, and keep running), and the flood sweeps them along.
-// Built from a few instanced meshes, so a couple of hundred cost very little.
+// The bodies, clothes and poses come from people.js, which draws all of them in two calls.
 import * as THREE from 'three';
-import { outfit, dress } from './people.js?v=1798064427';
+import { Troupe, stride } from './people.js?v=1798068434';
 
 const ROADS = [-176, -132, -88, -44, 0, 44, 88, 132, 176];
 const OFF = 6.4; // sidewalk centre line from the road centre
 const LINES = []; // sidewalk lines: { axis: 'x' (runs along x at fixed z) | 'z', at }
 for (const c of ROADS) for (const s of [-1, 1]) { const at = c + s * OFF; if (Math.abs(at) < 172) { LINES.push({ axis: 'x', at }); LINES.push({ axis: 'z', at }); } }
 const CROSS = []; for (const c of ROADS) for (const s of [-1, 1]) { const at = c + s * OFF; if (Math.abs(at) < 172) CROSS.push(at); }
-const SHIRTS = [0xb33a2e, 0x2f5f9e, 0xe0c24a, 0x3d8a55, 0xe6e2d8, 0x2a2a2e, 0x8a3d8a, 0xd8732c, 0x6fa3c8, 0x9a9a9a];
-const PANTS = [0x2a3346, 0x1d1d22, 0x5a4a3a, 0x3d4a5a, 0x6a6a6a, 0x2b4a3a];
-const HAIR = [0x16100c, 0x2a1a10, 0x4a2e18, 0x7a5230, 0xb08a4e, 0x8a8680, 0x5a2c16];
+const TOPS = [0xb33a2e, 0x2f5f9e, 0xd0b048, 0x3d8a55, 0xe6e2d8, 0x2a2a2e, 0x7a3d78, 0xc8692c, 0x6fa3c8, 0x8c8c8c, 0x1f4a4a, 0x8a5a48, 0xc89aa0, 0x5a6b3a];
+const LEGS = [0x2a3346, 0x1d1d22, 0x5a4a3a, 0x3d4a5a, 0x6a6a6a, 0x2f4238, 0x8a7a5e, 0x35507a];
+const INNER = [0xd8d4ca, 0x1c1e22, 0xb8b4aa, 0x5a3030, 0x33475a];
+const HAIR = [0x16100c, 0x2a1a10, 0x4a2e18, 0x7a5230, 0xb08a4e, 0x8a8680, 0x5a2c16, 0x16100c];
 const SHOES = [0x17171a, 0x3a2416, 0xd8d4cc, 0x6a2020, 0x28384e];
+const BAGS = [0x2a2e38, 0x5a3a24, 0x3c4a34, 0x7a2c28, 0x1c1c1e];
 const SKIN = [0xf1c8a8, 0xd9a47e, 0xb07a55, 0x8a5a3a, 0x5e3b26, 0xe8b894];
-const _m = new THREE.Matrix4(), _b = new THREE.Matrix4(), _p = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _v = new THREE.Vector3(), _a = new THREE.Vector3(), _c = new THREE.Color();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _a = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
+
+// One townsperson: build, clothes, hair and bearing. r() gives random numbers from 0 to 1.
+function character(r) {
+  const any = (a) => a[Math.floor(r() * a.length)], span = (a, b) => a + r() * (b - a), wear = [];
+  const woman = r() < 0.5, heavy = Math.pow(r(), 2.2), old = r() < 0.16;
+  const w = { look: r(), skin: any(SKIN), top: any(TOPS), legs: any(LEGS), shoes: any(SHOES), hair: 0, extra: any(INNER), wear };
+  const dark = SKIN.indexOf(w.skin) >= 2 && SKIN.indexOf(w.skin) <= 4; w.hair = old ? 0x9a968e : dark ? HAIR[Math.floor(r() * 3)] : any(HAIR);
+  w.sh = woman ? span(0.84, 0.92) : span(0.96, 1.1); w.hip = (woman ? span(0.98, 1.08) : span(0.92, 1.0)) + heavy * 0.16;
+  w.waist = (woman ? span(0.82, 0.92) : span(0.93, 1.02)) + heavy * 0.3; w.belly = heavy * span(0.4, 1) * (woman ? 0.6 : 1); w.bust = woman ? span(0.55, 1) : 0;
+  w.limb = (woman ? span(0.84, 0.92) : span(0.95, 1.06)) + heavy * 0.18; w.jaw = woman ? span(-0.13, -0.05) : span(-0.03, 0.1); w.head = woman ? span(0.95, 1) : span(0.98, 1.04);
+  // clothes: 0 tee, 1 striped tee, 2 open jacket, 3 check shirt, 4 hoodie, 5 knitwear, 6 dress
+  const u = r(), skirt = woman && r() < 0.38;
+  w.style = skirt && r() < 0.6 ? 6 : u < 0.18 ? 0 : u < 0.3 ? 1 : u < 0.54 ? 2 : u < 0.7 ? 3 : u < 0.86 ? 4 : 5;
+  if (w.style === 2) wear.push('jacket'); if (w.style === 3) wear.push('collar'); if (w.style === 4) wear.push('hood');
+  w.sleeve = w.style === 2 || w.style === 4 || w.style === 5 || r() < 0.2 ? -0.478 : -0.1675;
+  if (skirt) { wear.push('skirt'); w.legEnd = 1; w.tights = r() < 0.55; } else if (w.style !== 5 && r() < 0.14) w.legEnd = -0.338;
+  // hair and hats
+  const h = r(), hat = r() < 0.14;
+  if (hat) wear.push(r() < 0.6 ? 'cap' : 'beanie');
+  else if (woman) wear.push(h < 0.24 ? 'bob' : h < 0.52 ? 'long' : h < 0.68 ? 'bun' : h < 0.86 ? 'tail' : 'curls');
+  else if (h < 0.46) wear.push('crop'); else if (h < 0.74) wear.push('quiff'); else if (h < 0.84) wear.push('curls');
+  if (!woman && r() < 0.24) wear.push('beard');
+  if (r() < 0.17) wear.push('glasses');
+  if (r() < 0.2) { if (w.style !== 4) { wear.push(r() < 0.55 ? 'backpack' : 'sling'); if (w.style !== 1 && w.style !== 2 && w.style !== 3 && w.style !== 6 || hat) w.extra = any(BAGS); } }
+  w.tall = woman ? span(0.89, 0.99) : span(0.95, 1.07);
+  // bearing: stooped or upright, a long or short swing, and a hip that rolls
+  w.stoop = old ? span(0.12, 0.26) : Math.pow(r(), 2) * 0.13; w.swing = span(0.75, 1.15); w.swagger = woman ? span(0.9, 1.5) : span(0.5, 1.1); w.elbow = (w.waist - 0.9) * 0.32;
+  w.habit = r() < 0.09 ? 'phone' : r() < 0.12 ? 'call' : r() < 0.1 ? 'pockets' : wear.includes('backpack') && r() < 0.5 ? 'strap' : '';
+  return w;
+}
 
 export class Crowd {
   constructor(g, n = 180) {
     this.g = g; // { scene, vox, sfx, water(x, z) -> level|null, current(x, z, out) -> strength, onPanic(n) }
-    // who wears what
-    let s0 = 4242; const r0 = () => { s0 = (s0 * 16807) % 2147483647; return s0 / 2147483647; }, any = (a) => a[Math.floor(r0() * a.length)];
-    const looks = Array.from({ length: n }, () => ({ skin: any(SKIN), pants: any(PANTS), hair: any(HAIR), shoes: any(SHOES), look: r0() }));
-    const mk = (geo, part, trim) => { const count = geo.per * n; dress(geo, n, geo.per, (i) => ({ ...looks[i], trim: looks[i][trim] })); const m = new THREE.InstancedMesh(geo, outfit(part), count); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.scene.add(m); return m; };
-    const torso = new THREE.CapsuleGeometry(0.2, 0.42, 3, 8); torso.scale(1, 1, 0.72);
-    torso.per = 1; this.torso = mk(torso, 'torso', 'pants');
-    const head = new THREE.SphereGeometry(0.13, 16, 12); head.per = 1; this.head = mk(head, 'head', 'hair');
-    const leg = new THREE.BoxGeometry(0.15, 0.84, 0.17); leg.translate(0, -0.42, 0);
-    leg.per = 2; this.legs = mk(leg, 'leg', 'shoes');
-    const arm = new THREE.BoxGeometry(0.1, 0.6, 0.11); arm.translate(0, -0.28, 0);
-    arm.per = 2; this.arms = mk(arm, 'arm', 'pants');
+    this.troupe = new Troupe(g.scene, n);
     this.people = [];
     let seed = 777; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     for (let i = 0; i < n; i++) {
@@ -39,18 +61,13 @@ export class Crowd {
       const along = (r() - 0.5) * 330;
       const P = {
         i, line: L, p: new THREE.Vector3(), dir: r() < 0.5 ? 1 : -1, speed: 1.1 + r() * 0.7, phase: r() * 10, side: (r() - 0.5) * 1.6,
-        state: 'walk', t: 0, panic: 0, yaw: 0, v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), tall: 0.92 + r() * 0.16, look: 0,
+        state: 'walk', t: 0, panic: 0, yaw: 0, v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), tall: 1, look: 0,
         flee: new THREE.Vector3(), from: new THREE.Vector3(), pause: 0,
       };
       this._place(P, along);
-      this.torso.setColorAt(i, _c.set(SHIRTS[Math.floor(r() * SHIRTS.length)]));
-      this.head.setColorAt(i, _c.set(looks[i].skin));
-      const pc = looks[i].pants;
-      this.legs.setColorAt(i * 2, _c.set(pc)); this.legs.setColorAt(i * 2 + 1, _c.set(pc));
-      this.torso.getColorAt(i, _c); this.arms.setColorAt(i * 2, _c); this.arms.setColorAt(i * 2 + 1, _c);
+      P.who = character(r); P.tall = P.who.tall; this.troupe.dress(i, P.who);
       this.people.push(P);
     }
-    for (const m of [this.torso, this.head, this.legs, this.arms]) m.instanceColor.needsUpdate = true;
     this.screamK = 0;
   }
 
@@ -105,7 +122,7 @@ export class Crowd {
 
   update(dt, time, camPos) {
     const g = this.g;
-    let near = 0;
+    let near = 0; this.tick = (this.tick || 0) + 1;
     for (const P of this.people) {
       P.phase += dt * (P.state === 'flee' ? 11 : 6) * (P.state === 'look' || P.state === 'down' ? 0 : 1);
       const water = g.water?.(P.p.x, P.p.z);
@@ -166,9 +183,11 @@ export class Crowd {
         P.look = speed;
       }
       if (P.state === 'flee' && camPos && P.p.distanceToSquared(camPos) < 3600) near++;
-      this._write(P, water);
+      // people far down the street are posed every third frame, in turn: at that distance it can't be seen
+      const far = camPos && P.p.distanceToSquared(camPos) > 12000 && P.state !== 'fly';
+      if (!far) this._write(P, dt); else if ((this.tick + P.i) % 3 === 0) this._write(P, dt * 3);
     }
-    for (const m of [this.torso, this.head, this.legs, this.arms]) m.instanceMatrix.needsUpdate = true;
+    this.troupe.flush(camPos);
     // screams: a burst when a lot of people start running, and the odd one while they're still running nearby
     this.screamK = Math.max(0, this.screamK - dt * 6);
     if (this.screamK > 2 || (near > 2 && Math.random() < dt * 0.8)) { this.g.sfx?.scream?.(Math.min(4, this.screamK / 3 + near / 4)); this.screamK = Math.max(0, this.screamK - 4); }
@@ -176,30 +195,39 @@ export class Crowd {
   // back onto the centre of whatever sidewalk line it's now on
   _snap(P) { if (P.line.axis === 'x') P.p.z = P.line.at + P.side * 0.5; else P.p.x = P.line.at + P.side * 0.5; }
 
-  _write(P, water) {
-    const i = P.i, k = P.tall, run = P.state === 'flee' && P.pause <= 0, walking = P.state === 'walk' || run;
-    const sw = walking ? Math.sin(P.phase) * (run ? 0.85 : 0.45) : 0;
-    const bob = walking ? Math.abs(Math.cos(P.phase)) * (run ? 0.06 : 0.03) : 0;
-    _s.set(k, k, k);
-    _b.compose(P.p, P.q, _s);
-    const lean = run ? 0.18 : 0;
-    // torso and head
-    _m.makeRotationX(lean).setPosition(0, 1.12 + bob, 0); this.torso.setMatrixAt(i, _p.multiplyMatrices(_b, _m));
-    _m.makeTranslation(0, 1.6 + bob, 0.04 + lean * 0.5); this.head.setMatrixAt(i, _p.multiplyMatrices(_b, _m));
-    // legs swing from the hips
-    for (const s of [-1, 1]) {
-      _m.makeRotationX(sw * s).setPosition(s * 0.1, 0.86 + bob, 0);
-      this.legs.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), _p.multiplyMatrices(_b, _m));
+  _write(P, dt) {
+    const w = P.who, run = P.state === 'flee' && P.pause <= 0, walking = P.state === 'walk' || run, o = {}, ph = P.phase, near = w.look;
+    if (walking) {
+      // the stride is as long as the pace needs, so feet don't slide
+      const reach = Math.asin(Math.min(0.75, (P.look || P.speed) * Math.PI * 2 / (run ? 11 : 6) / (3.26 * P.tall)));
+      stride(o, ph, run ? 0.78 : Math.max(0.2, reach), run ? 1 : 0, w.swagger);
+      for (const k of ['lax', 'rax']) o[k] *= w.swing;
+      if (run && near < 0.4) { // hands over the head
+        o.lik = o.rik = 1; o.ltx = -0.07; o.rtx = 0.07; o.lty = 1.735; o.rty = 1.75; o.ltz = o.rtz = 0.02; o.cx += 0.14; o.nx = 0.12; o.lwr = o.rwr = -1.1;
+      } else if (run && near < 0.75) { // arms flung up
+        const f = Math.sin(ph * 1.3), g = Math.sin(ph * 1.3 + 1.7);
+        o.lax = -2.55 + f * 0.3; o.rax = -2.55 + g * 0.3; o.laz = -0.35; o.raz = 0.35; o.lel = -0.7 + g * 0.35; o.rel = -0.7 + f * 0.35;
+      }
+    } else if (P.state === 'look') {
+      const d = Math.hypot(P.from.x - P.p.x, P.from.z - P.p.z), up = Math.min(0.45, 8 / (d + 6)), t = Math.sin(P.t * 2.1 + w.look * 9);
+      o.nx = -up * 0.8; o.cx = -0.06; o.hz = 0.03 * t; o.llz = -0.05; o.rlz = 0.05;
+      if (near < 0.35) { o.rax = -1.45 - up * 0.4; o.raz = 0.05; o.rel = -0.08; } // pointing at it
+      else if (near < 0.65) { o.rik = 1; o.rtx = 0.1; o.rty = 1.69; o.rtz = 0.12; o.rwr = -0.35; }                                     // shading the eyes
+      else if (near < 0.85) { o.lik = o.rik = 1; o.ltx = -0.1; o.rtx = 0.1; o.lty = o.rty = 1.52; o.ltz = o.rtz = 0.11; o.lwr = o.rwr = -0.3; } // hands to the face
+      else { o.lax = o.rax = -0.35; o.lel = o.rel = -1.3; o.laz = -0.3; o.raz = 0.3; }
+    } else if (P.state === 'fly') {
+      const f = Math.sin(ph * 3), g = Math.sin(ph * 2.3 + 1);
+      Object.assign(o, { lax: -2 + f * 0.8, rax: -1.6 - g * 0.8, laz: -0.9, raz: 0.9, lel: -0.6 + g * 0.5, rel: -0.7 + f * 0.5, llx: -0.5 + g * 0.5, rlx: 0.1 - f * 0.5, lkn: 0.8 + f * 0.4, rkn: 0.6 - g * 0.4, lfo: 0.4, rfo: 0.4, cx: 0.2 * g, nx: -0.25 });
+    } else if (P.state === 'down') Object.assign(o, { lax: -0.3 - near, rax: 0.05, laz: -0.75, raz: 0.5 + near * 0.6, lel: -0.7, rel: -0.35, llx: -0.45, lkn: 0.95, rlx: -0.02, rkn: 0.1, llz: -0.16, rlz: 0.14, lfo: 0.3, rfo: 0.4, ny: near - 0.5 });
+    if (P.state === 'walk') {
+      if (w.habit === 'phone') Object.assign(o, { rik: 1, rtx: 0.07, rty: 1.2, rtz: 0.27, rwr: -0.4 }), o.nx = 0.4, o.ny = 0;
+      else if (w.habit === 'call') Object.assign(o, { rik: 1, rtx: 0.125, rty: 1.55, rtz: 0.045, rwr: -0.2 });
+      else if (w.habit === 'strap') Object.assign(o, { rik: 1, rtx: 0.11, rty: 1.22, rtz: 0.17, rwr: -0.5 });
+      else if (w.habit === 'pockets') Object.assign(o, { lik: 1, rik: 1, ltx: -0.19 * w.hip, rtx: 0.19 * w.hip, lty: 0.925, rty: 0.925, ltz: 0.0, rtz: 0.0, lwr: -0.25, rwr: -0.25 });
     }
-    // arms: swinging while walking, flung over the head while running for it, limp while down
-    for (const s of [-1, 1]) {
-      let rx = -sw * s * 0.8, rz = s * 0.12;
-      if (run) { rx = -2.7 + Math.sin(P.phase * 1.3 + s) * 0.35; rz = s * 0.35; }
-      else if (P.state === 'look') { rx = s > 0 ? -1.6 : 0.1; rz = s * 0.1; } // pointing at it
-      else if (P.state === 'fly') { rx = -2 + Math.sin(P.phase * 3 + s) * 0.8; rz = s * 0.9; }
-      _q.setFromEuler(_e.set(rx, 0, rz)); _m.makeRotationFromQuaternion(_q).setPosition(s * 0.27, 1.43 + bob, 0);
-      this.arms.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), _p.multiplyMatrices(_b, _m));
-    }
+    o.cx = (o.cx || 0) + w.stoop; o.nx = (o.nx || 0) - w.stoop * 0.55; o.laz = (o.laz ?? -0.06) - w.elbow; o.raz = (o.raz ?? 0.06) + w.elbow;
+    const flat = P.state === 'down' || P.state === 'fly', lie = P.state === 'down' ? 0.13 : 0;
+    P.p.y += lie; this.troupe.set(P.i, P.p, P.q, P.tall, o, dt, !flat); P.p.y -= lie;
   }
 
   // Everyone back on the pavements, calm.

@@ -14,8 +14,8 @@
 //   Magnitude — a size-shifter: grows into a giant or shrinks to the size of a mouse (see size.js).
 // Sentinel (all the original powers) and Spectre are unchanged.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798064427';
-import { brushedMetalTex, pbr } from './textures.js?v=1798064427';
+import { Robot } from './robot.js?v=1798068434';
+import { satinTex, pbr } from './textures.js?v=1798068434';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
@@ -43,9 +43,9 @@ export class Volt extends Robot {
     this.laserCore = new THREE.Color(5, 8, 12);
     this.laserGlow = new THREE.Color(0.4, 2.2, 5);
     retint(this, {
-      silver: pbr(brushedMetalTex(61, '#3a66c4', 0.28), { metalness: 0.9, envMapIntensity: 1.8, clearcoat: 0.6, clearcoatRoughness: 0.2 }, THREE.MeshPhysicalMaterial),
-      steel: pbr(brushedMetalTex(62, '#f0cf3a', 0.3), { metalness: 0.95, envMapIntensity: 1.6 }),
-      graphite: pbr(brushedMetalTex(63, '#1b2230', 0.4), { metalness: 0.85 }),
+      silver: pbr(satinTex(61, '#3a66c4', 0.28), { metalness: 0.9, envMapIntensity: 1.8, clearcoat: 0.6, clearcoatRoughness: 0.2 }, THREE.MeshPhysicalMaterial),
+      steel: pbr(satinTex(62, '#f0cf3a', 0.3), { metalness: 0.95, envMapIntensity: 1.6 }),
+      graphite: pbr(satinTex(63, '#1b2230', 0.4), { metalness: 0.85 }),
     }, 0x38c8ff, 0x60e0ff);
     this.kit = {
       id: 'volt', canFly: true, fly: 38, boost: 190, mach: 5, walk: 11, sprint: 34, jump: 15, punch: 0.85, charge: 2, armor: 0.9,
@@ -65,9 +65,9 @@ export class Titan extends Robot {
     this.laserCore = new THREE.Color(5, 12, 4);
     this.laserGlow = new THREE.Color(0.6, 4, 0.3);
     retint(this, {
-      silver: pbr(brushedMetalTex(71, '#a39d8e', 0.4), { metalness: 0.8, envMapIntensity: 1.3, clearcoat: 0.1 }, THREE.MeshPhysicalMaterial),
-      steel: pbr(brushedMetalTex(72, '#c4632c', 0.45), { metalness: 0.75 }),
-      graphite: pbr(brushedMetalTex(73, '#6e604c', 0.45), { metalness: 0.85 }),
+      silver: pbr(satinTex(71, '#a39d8e', 0.4), { metalness: 0.8, envMapIntensity: 1.3, clearcoat: 0.1 }, THREE.MeshPhysicalMaterial),
+      steel: pbr(satinTex(72, '#c4632c', 0.45), { metalness: 0.75 }),
+      graphite: pbr(satinTex(73, '#6e604c', 0.45), { metalness: 0.85 }),
       core: new THREE.MeshStandardMaterial({ color: 0x3a3128, roughness: 0.5, metalness: 0.6 }),
     }, 0x4cff3a, 0x7dff5a);
     this.root.scale.setScalar(1.32);
@@ -90,9 +90,9 @@ export class Regent extends Robot {
     this.laserGlow = new THREE.Color(0.5, 4.5, 1.2);
     const cloth = new THREE.MeshStandardMaterial({ color: 0x082a12, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide });
     const RM = {
-      silver: pbr(brushedMetalTex(81, '#c3c8cd', 0.3), { metalness: 0.95, envMapIntensity: 1.5, clearcoat: 0.25, clearcoatRoughness: 0.35 }, THREE.MeshPhysicalMaterial),
-      steel: pbr(brushedMetalTex(82, '#7a8088', 0.36), { metalness: 0.92, envMapIntensity: 1.3 }),
-      graphite: pbr(brushedMetalTex(83, '#25292d', 0.45), { metalness: 0.85 }),
+      silver: pbr(satinTex(81, '#c3c8cd', 0.3), { metalness: 0.95, envMapIntensity: 1.5, clearcoat: 0.25, clearcoatRoughness: 0.35 }, THREE.MeshPhysicalMaterial),
+      steel: pbr(satinTex(82, '#7a8088', 0.36), { metalness: 0.92, envMapIntensity: 1.3 }),
+      graphite: pbr(satinTex(83, '#25292d', 0.45), { metalness: 0.85 }),
       core: new THREE.MeshStandardMaterial({ color: 0x1a4a26, roughness: 0.85, metalness: 0.05 }),
     };
     retint(this, RM, 0x3dff7a, 0x8dffa8);
@@ -259,8 +259,8 @@ export class Magnitude extends Robot {
     this.laserGlow = new THREE.Color(3, 1.5, 0.2);
     retint(this, {
       silver: new THREE.MeshPhysicalMaterial({ color: 0xe8eaec, metalness: 0.1, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.15, envMapIntensity: 1.1 }),
-      steel: pbr(brushedMetalTex(91, '#1f6f78', 0.32), { metalness: 0.8 }),
-      graphite: pbr(brushedMetalTex(92, '#20262c', 0.4), { metalness: 0.75 }),
+      steel: pbr(satinTex(91, '#1f6f78', 0.32), { metalness: 0.8 }),
+      graphite: pbr(satinTex(92, '#20262c', 0.4), { metalness: 0.75 }),
     }, 0xffa030, 0xffd890);
     this.ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.6, 0.35), toneMapped: false });
     this.rings = [];
