@@ -78,7 +78,13 @@ All powers can be used as often as you like (no cooldowns).
 - `src/powers.js` — singularity, telekinesis and thunderclap.
 - `src/props.js` — street furniture (hydrants that burst, bins, benches, mailboxes, cones).
 - `src/birds.js` — pigeon flocks that scatter.
-- `src/effects.js` — dust, sparks, shockwaves, laser beams, scorch marks.
+- `src/effects.js` — soft, sunlit dust, smoke and fire, sparks, shockwaves, laser beams, scorch marks.
+- `src/shadows.js` — a second sun shadow map that covers the whole town, redrawn only when the town or the
+  sun changes; the sharp map near the player hands over to it.
+- `src/gfx.js` — the scene pass whose depth the later passes share (ambient occlusion, soft particles,
+  water), and the ray-marched volumetric sunlight.
+- `src/water.js` — the water shader: swell, reflections, see-through shallows, foam and ripples.
+- `src/land.js` — terrain, weathering for masonry and glass, and the procedural trees and rocks.
 - `src/textures.js` — all textures (brick, plaster, concrete, glass, asphalt…) are generated
   procedurally at start-up, with normal and roughness maps.
 - `src/main.js` — renderer, sky and image-based lighting, shadows, post-processing

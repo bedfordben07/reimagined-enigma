@@ -7,6 +7,30 @@ Notable changes to Rubble Town.
 ### Added
 - Beveled blocks: the outer edges of buildings (corners, ledges, window reveals, broken edges) are softly rounded in the light. It is done in the shader, so blocks are still 12-triangle cubes and walls stay flat.
 - Noise displacement on breaks: where masonry is knocked out, the blocks round the hole get ragged corners. Rebuilding or rewinding puts them back straight.
+- Town-wide sun shadows. The sharp shadow near you now hands over to a second map that covers the whole town, so far streets and towers no longer lose their shadows. It is redrawn only when the town or the sun changes.
+- A new water shader for the river, reservoir, flood and sea: moving swell, reflections of the town, a see-through bed in the shallows, foam where water meets walls and ships, and rings where things splash in. Floods run muddy.
+- Volumetric sunlight: light and shadow show in the air between buildings, stronger in fog, rain and dust. Off on Low quality.
+- Procedural trees (four kinds), leafy town trees and up to 2,600 boulders in the countryside.
+- Weathered materials: grime and rain streaks on masonry, uneven glass, and land that changes between grass, worn earth, rock, sand and snow by height and slope.
 
 ### Changed
+- Dust, smoke, fire and spray are soft: they are lit by the sun, sit in shadow, blend into surfaces instead of cutting through them, and are sorted by depth.
+- About half the triangles per frame at High quality (33.8 to 19.0 million in the street view), because ambient occlusion reuses the scene's depth instead of drawing the town a second time.
 - Rubble is chunky, dented lumps of masonry with worn edges instead of near-cubes. Glass still breaks into shards.
+
+### Fixed
+- Grass no longer flickers through the main street.
+- Ambient occlusion no longer draws ghost outlines of buildings on the tunnel walls.
+- The dark square of grass round the town blends into the countryside when seen from the air.
+
+## 2026-12-07
+
+### Added
+- **Let Claude play.** Press `` ` `` (or click *Let Claude play* on the title / pause screen) and Claude takes over your current hero: it picks a nearby building (or the nearest enemy), flies there, and wrecks it with laser eyes, charged punches and the hero's own powers, moving on when a building is levelled. A prompt asks first, and the mouse lock is released before it opens so the cursor is free to click **Accept**. While Claude plays, the cursor stays free and a *Claude is playing* badge sits at the bottom of the screen; press `` ` `` or `Esc`, or click **Take control**, to take back control. Code: `src/autopilot.js`, hooked into `src/main.js`.
+- **Claude plays with more autonomy.** Instead of hovering at one building, Claude now runs its own behaviour loop and decides what to do next: scouting across town, laser-and-punch sieges, circling strafes, afterburner rams straight through towers, dive bombs from high above, flying down to lift a parked car and hurl it at a building, and fighting enemies. When the town has been quiet for a while it picks a fight itself by calling in a dummy, a swarm, hounds or Vanta, and it breaks off long fights to go back to wrecking. The badge shows what it is doing.
+
+### Fixed
+- The big centre banner (for example "IT'S COMING DOWN") no longer runs under the controls panel on smaller screens such as 1280x720. It stays on one line and shrinks to fit the space beside the panel, and refits on resize or when the panel is toggled with H.
+
+### Changed
+- `master` now holds the full game (previously only a 2016 README); all earlier work lived on `claude/3d-destructible-town-6chj71`.
