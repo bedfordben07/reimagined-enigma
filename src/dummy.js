@@ -1,9 +1,10 @@
 // Crash-test dummy: a Verlet ragdoll. Standing still until something hits it, then pure physics.
 // Fast-moving body parts smash through walls.
 import * as THREE from 'three';
-import { brushedMetalTex, pbr } from './textures.js?v=1798060951';
-import { lathe, extrude, roundRect, smoothShape } from './geom.js?v=1798060951';
-import { groundH, WORLD_HALF, inRift } from './world.js?v=1798060951';
+import { brushedMetalTex, pbr } from './textures.js?v=1798064427';
+import { lathe, extrude, roundRect, smoothShape } from './geom.js?v=1798064427';
+import { Wear } from './wear.js?v=1798064427';
+import { groundH, WORLD_HALF, inRift } from './world.js?v=1798064427';
 
 // Lines it says, by situation.
 // Boss waves: each variant tunes the same dummy (health, armour, speed, damage, dodging, colour).
@@ -137,11 +138,20 @@ export class Dummy {
     this.stats = Object.fromEntries(ATTACKS.map((k) => [k, { tries: 0, hits: 0 }]));
     this.shedN = 0; this.airHabit = 0; this.lastKind = null; this.guardT = 0; this.counterT = 0; this.strafeT = 0; this.strafeSide = 1; this.lastHurt = 0; this.whiffUsed = false;
     this.poise = 45; this.stagger = 0; this.dodge = null;
-    this.v = VARIANTS[0]; this.hp = this.v.hp; this.ko = false; this.onDamage = null; this.tintC = new THREE.Color(1, 1, 1);
+    this.v = VARIANTS[0]; this.hp = this.v.hp; this.battered = 0; this.ko = false; this.onDamage = null; this.tintC = new THREE.Color(1, 1, 1);
     this.cmd = null; this.walkPh = 0; this.brainOn = false; this.brainMood = 'cheerful'; this.onEvent = null;
     this.greetReady = true; this.wasThreat = false; this.heldSince = 0; this.bigHit = 0;
     this.player = new THREE.Vector3(); this.headQ = new THREE.Quaternion();
     this._buildMeshes();
+    this._restPose(); this.wear = new Wear(this.group, { detail: 1.5 });
+  }
+
+  // Stand the loose parts where they belong on the body, so battle damage knows which part is where.
+  _restPose() {
+    const at = (o, i) => o.position.fromArray(POSE[NAMES[i]]);
+    at(this.head, ID.head); this.neckM.position.set(0, 1.56, 0); this.torso.position.set(0, 1.22, 0); this.pelvis.position.set(0, 0.92, 0);
+    for (const [a, b, m] of this.limbs) { at(m, a); m.position.lerp(_v.fromArray(POSE[NAMES[b]]), 0.5); m.quaternion.setFromUnitVectors(_y, _a.fromArray(POSE[NAMES[b]]).sub(_b.fromArray(POSE[NAMES[a]])).normalize()); }
+    for (const [i, g] of [...this.joints, ...this.hands, ...this.feet]) at(g, i);
   }
 
   _con(a, b, stiff, minOnly = 0) {
@@ -310,7 +320,7 @@ export class Dummy {
   spawn(pos, yaw) {
     this.underground = false;
     this.root.copy(pos); this.yaw = yaw; this.mode = 'stand'; this.burn = 0; this.atk = null; this.atkCool = 1.5;
-    this.ko = false; this.hp = this.v.hp; this.poise = this.v.poise;
+    this.ko = false; this.hp = this.v.hp; this.poise = this.v.poise; this.battered = 0;
     this._setPose();
     for (let i = 0; i < this.n; i++) this.o[i].copy(this.p[i]);
   }
@@ -665,7 +675,7 @@ export class Dummy {
   // Lose health (scaled by the player's damage upgrades); knocks it out at zero.
   takeDamage(dmg) {
     if (this.ko) return;
-    if (this.v.invulnerable) { this.lastHurt = this.time; return; } // the Champion can be knocked about, never beaten
+    if (this.v.invulnerable) { this.lastHurt = this.time; this.battered = Math.min(0.85, this.battered + dmg / 1500); return; } // the Champion can be knocked about, never beaten
     dmg = Math.min(this.hp, dmg * (this.ctx.dmgMul?.() ?? 1)); // overkill doesn't count
     this.hp -= dmg; this.lastHurt = this.time;
     this.onDamage?.(dmg);

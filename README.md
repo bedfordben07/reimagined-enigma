@@ -74,6 +74,8 @@ All powers can be used as often as you like (no cooldowns).
 - `src/fire.js` — fire spread, burning/exploding cars and petrol pumps, hydrants and rain douse.
 - `src/audio.js` — synthesized sound: reverb bus, layered impacts, rain, thunder, fire, day/night ambience, a procedural combat score.
 - `src/outline.js` — optional inverted-hull ink outline for the characters.
+- `src/wear.js` — battle damage on heroes and villains: scratches, chips, dents, dust and soot, drawn in their materials.
+- `src/people.js` — clothing, skin and faces for the townspeople, and uniforms for the soldiers.
 - `src/cars.js` — parked cars: oriented-box rigid bodies, instanced; liftable, throwable, wall-smashing.
 - `src/powers.js` — singularity, telekinesis and thunderclap.
 - `src/props.js` — street furniture (hydrants that burst, bins, benches, mailboxes, cones).

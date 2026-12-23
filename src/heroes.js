@@ -14,8 +14,8 @@
 //   Magnitude — a size-shifter: grows into a giant or shrinks to the size of a mouse (see size.js).
 // Sentinel (all the original powers) and Spectre are unchanged.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798060951';
-import { brushedMetalTex, pbr } from './textures.js?v=1798060951';
+import { Robot } from './robot.js?v=1798064427';
+import { brushedMetalTex, pbr } from './textures.js?v=1798064427';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 

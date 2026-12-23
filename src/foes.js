@@ -7,7 +7,8 @@
 //           together they drag you down. Shake them off at speed, with a shield, or smash them.
 // Mimic and Vanta follow the same interface as the bosses, so every attack in the game already hits them.
 import * as THREE from 'three';
-import { groundH } from './world.js?v=1798060951';
+import { Wear } from './wear.js?v=1798064427';
+import { groundH } from './world.js?v=1798064427';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
 const inTown = (x, z) => x > -182 && x < 382 && Math.abs(z) < 182; // the voxel town and the waterfront
@@ -428,6 +429,7 @@ export class Swarm {
     this.bots = [];
     this.geo = swarmGeo();
     this.mat = new THREE.MeshStandardMaterial({ color: 0x3c3f45, metalness: 0.8, roughness: 0.35 });
+    const wear = new Wear(new THREE.Mesh(this.geo, this.mat)); wear.follow(0.5); wear.update(); // cheap and well used
     this.eyeGeo = new THREE.SphereGeometry(0.06, 8, 6);
     this.eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.6, 0.3) });
   }

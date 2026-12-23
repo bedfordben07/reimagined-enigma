@@ -5,6 +5,9 @@ Notable changes to Rubble Town.
 ## 2026-12-23
 
 ### Added
+- Battle damage on heroes and villains: scratches, chipped edges, dents, dust and soot build up as they fight. A hero's armour mends itself after 20 seconds out of trouble, and is good as new after a knock-out or a rebuild (T). An enemy's damage follows its health, so rewinding time undoes it. Dents are drawn in the light only: no one's shape changes.
+- Clothes and faces for the townspeople: tees, check shirts, hoodies and open jackets, belts, jeans, shorts and shoes, with woven, creased cloth, and softer skin with hair, beards and features. No two dress quite alike.
+- Soldiers wear camouflage, plate carriers with pouches, helmets with straps, knee pads, gloves and boots.
 - Beveled blocks: the outer edges of buildings (corners, ledges, window reveals, broken edges) are softly rounded in the light. It is done in the shader, so blocks are still 12-triangle cubes and walls stay flat.
 - Noise displacement on breaks: where masonry is knocked out, the blocks round the hole get ragged corners. Rebuilding or rewinding puts them back straight.
 - Town-wide sun shadows. The sharp shadow near you now hands over to a second map that covers the whole town, so far streets and towers no longer lose their shadows. It is redrawn only when the town or the sun changes.

@@ -6,7 +6,8 @@
 // Regent's Dominion turns them); and from wave three, jets that roar in low and drop a stick of bombs.
 // Soldiers are drawn with a few instanced meshes, so a big assault costs little.
 import * as THREE from 'three';
-import { groundH } from './world.js?v=1798060951';
+import { outfit, dress } from './people.js?v=1798064427';
+import { groundH } from './world.js?v=1798064427';
 
 const ROADS = [-176, -132, -88, -44, 0, 44, 88, 132, 176];
 export const BASE = new THREE.Vector3(0, 0, 470);
@@ -130,21 +131,20 @@ export class Army {
     this.on = false; this.state = 'idle'; this.wave = 0; this.parts = []; this.jets = []; this.shells = []; this.flak = []; this.bombs = [];
     this.kills = 0; this.killBank = 0; this.killT = 0; this.queue = []; this.boomQ = [];
     // soldiers: instanced bodies, helmets, faces, limbs and rifles
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
-    const mk = (geo, count) => { const m = new THREE.InstancedMesh(geo, mat, count); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; g.scene.add(m); return m; };
+    const skin = [0xf1c8a8, 0xd9a47e, 0xb07a55, 0x8a5a3a, 0x5e3b26], looks = Array.from({ length: N }, (_, i) => ({ skin: skin[i % skin.length], trim: 0x000000, look: (i * 0.6180339) % 1 }));
+    const mk = (geo, part, per = 1) => { const count = N * per; dress(geo, N, per, (i) => looks[i]); const m = new THREE.InstancedMesh(geo, outfit(part), count); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; g.scene.add(m); return m; };
     const torso = new THREE.CapsuleGeometry(0.22, 0.42, 3, 8); torso.scale(1, 1, 0.75);
-    this.mTorso = mk(torso, N);
+    this.mTorso = mk(torso, 'armyTorso');
     const helmet = new THREE.SphereGeometry(0.17, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6); helmet.scale(1, 0.85, 1.05);
-    this.mHelm = mk(helmet, N);
-    this.mFace = mk(new THREE.BoxGeometry(0.2, 0.18, 0.2), N);
+    this.mHelm = mk(helmet, 'armyHelmet');
+    this.mFace = mk(new THREE.BoxGeometry(0.2, 0.18, 0.2), 'armyFace');
     const leg = new THREE.BoxGeometry(0.17, 0.86, 0.19); leg.translate(0, -0.43, 0);
-    this.mLegs = mk(leg, N * 2);
+    this.mLegs = mk(leg, 'armyLeg', 2);
     const arm = new THREE.BoxGeometry(0.11, 0.6, 0.12); arm.translate(0, -0.28, 0);
-    this.mArms = mk(arm, N * 2);
+    this.mArms = mk(arm, 'armyArm', 2);
     const rifle = new THREE.BoxGeometry(0.07, 0.11, 1.0); rifle.translate(0, 0, 0.25);
-    this.mRifle = mk(rifle, N);
+    this.mRifle = mk(rifle, 'armyRifle');
     this.meshes = [this.mTorso, this.mHelm, this.mFace, this.mLegs, this.mArms, this.mRifle];
-    const skin = [0xf1c8a8, 0xd9a47e, 0xb07a55, 0x8a5a3a, 0x5e3b26];
     this.men = [];
     for (let i = 0; i < N; i++) {
       this.mTorso.setColorAt(i, _c.set(0x5a6440).offsetHSL(0, 0, (Math.random() - 0.5) * 0.04)); this.mHelm.setColorAt(i, _c.set(0x46502f)); this.mFace.setColorAt(i, _c.set(skin[i % skin.length]));

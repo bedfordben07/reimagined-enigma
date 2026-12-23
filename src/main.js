@@ -7,60 +7,61 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1798060951';
-import { installTownShadow, TownShadow } from './shadows.js?v=1798060951';
-import { wet } from './land.js?v=1798060951';
-import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1798060951';
-import { VoxelWorld, VS } from './voxels.js?v=1798060951';
-import { DebrisSystem } from './debris.js?v=1798060951';
-import { Dummy, VARIANTS } from './dummy.js?v=1798060951';
-import { Robot } from './robot.js?v=1798060951';
-import { Spectre } from './spectre.js?v=1798060951';
-import { Volt, Titan, Regent, Zenith, Magnitude, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1798060951';
-import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift, TOWN2 } from './world.js?v=1798060951';
-import { buildWaterfront, Waterfront } from './waterfront.js?v=1798060951';
-import { Crowd } from './crowd.js?v=1798060951';
-import { Behemoth, Raid, PHASES } from './raid.js?v=1798060951';
-import { Army } from './army.js?v=1798060951';
-import { installCurvature, Space, MAX_ALT } from './space.js?v=1798060951';
-import { installBlockNoise } from './blockfx.js?v=1798060951';
+import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1798064427';
+import { installTownShadow, TownShadow } from './shadows.js?v=1798064427';
+import { wet } from './land.js?v=1798064427';
+import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1798064427';
+import { VoxelWorld, VS } from './voxels.js?v=1798064427';
+import { DebrisSystem } from './debris.js?v=1798064427';
+import { Dummy, VARIANTS } from './dummy.js?v=1798064427';
+import { Robot } from './robot.js?v=1798064427';
+import { Spectre } from './spectre.js?v=1798064427';
+import { Volt, Titan, Regent, Zenith, Magnitude, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1798064427';
+import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift, TOWN2 } from './world.js?v=1798064427';
+import { buildWaterfront, Waterfront } from './waterfront.js?v=1798064427';
+import { Crowd } from './crowd.js?v=1798064427';
+import { Behemoth, Raid, PHASES } from './raid.js?v=1798064427';
+import { Army } from './army.js?v=1798064427';
+import { installCurvature, Space, MAX_ALT } from './space.js?v=1798064427';
+import { installBlockNoise } from './blockfx.js?v=1798064427';
 installCurvature(); // the world bends into a planet as you climb (flat at ground level)
 installTownShadow(); // the far half of the sun's shadow
 installBlockNoise(); // broken blocks get ragged corners in every pass
-import { Relays } from './relays.js?v=1798060951';
-import { Overmind } from './mind.js?v=1798060951';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1798060951';
-import { ConstructionSite } from './site.js?v=1798060951';
-import { Underground } from './under.js?v=1798060951';
-import { VoxelTrain } from './train.js?v=1798060951';
-import { Life } from './life.js?v=1798060951';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1798060951';
-import { newStats, rollUpgrades } from './upgrades.js?v=1798060951';
+import { Relays } from './relays.js?v=1798064427';
+import { Overmind } from './mind.js?v=1798064427';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1798064427';
+import { ConstructionSite } from './site.js?v=1798064427';
+import { Underground } from './under.js?v=1798064427';
+import { VoxelTrain } from './train.js?v=1798064427';
+import { Life } from './life.js?v=1798064427';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1798064427';
+import { newStats, rollUpgrades } from './upgrades.js?v=1798064427';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null, army = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1798060951';
-import { Autopilot } from './autopilot.js?v=1798060951';
-import { Effects } from './effects.js?v=1798060951';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1798060951';
-import { CarSystem } from './cars.js?v=1798060951';
-import { Powers } from './powers.js?v=1798060951';
-import { PropSystem } from './props.js?v=1798060951';
-import { Birds } from './birds.js?v=1798060951';
-import { FireSystem } from './fire.js?v=1798060951';
-import { Sfx } from './audio.js?v=1798060951';
-import { Pocket, RY as POCKET_Y } from './pocket.js?v=1798060951';
-import { Rift } from './rift.js?v=1798060951';
-import { MysticArts } from './mystic.js?v=1798060951';
-import { BlockWorks } from './blocks.js?v=1798060951';
-import { buildReachCity, Reach } from './reach.js?v=1798060951';
-import { buildTown2 } from './town2.js?v=1798060951';
-import { Rebuild } from './rebuild.js?v=1798060951';
-import { buildStation, Satellites, Ark, Drone, STATION } from './orbit.js?v=1798060951';
-import { SizeShift } from './size.js?v=1798060951';
-import { Collapses } from './collapse.js?v=1798060951';
+import { addOutline } from './outline.js?v=1798064427';
+import { Autopilot } from './autopilot.js?v=1798064427';
+import { Effects } from './effects.js?v=1798064427';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1798064427';
+import { CarSystem } from './cars.js?v=1798064427';
+import { Powers } from './powers.js?v=1798064427';
+import { PropSystem } from './props.js?v=1798064427';
+import { Birds } from './birds.js?v=1798064427';
+import { FireSystem } from './fire.js?v=1798064427';
+import { Sfx } from './audio.js?v=1798064427';
+import { Pocket, RY as POCKET_Y } from './pocket.js?v=1798064427';
+import { Rift } from './rift.js?v=1798064427';
+import { MysticArts } from './mystic.js?v=1798064427';
+import { BlockWorks } from './blocks.js?v=1798064427';
+import { buildReachCity, Reach } from './reach.js?v=1798064427';
+import { buildTown2 } from './town2.js?v=1798064427';
+import { Rebuild } from './rebuild.js?v=1798064427';
+import { buildStation, Satellites, Ark, Drone, STATION } from './orbit.js?v=1798064427';
+import { SizeShift } from './size.js?v=1798064427';
+import { Wear } from './wear.js?v=1798064427';
+import { Collapses } from './collapse.js?v=1798064427';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -179,7 +180,7 @@ const CHAR_TYPES = [Robot, Spectre, Volt, Titan, Regent, Zenith, Magnitude];
 const chars = [];
 let onNewChar = null;
 function getChar(i) {
-  if (!chars[i]) { const c = new CHAR_TYPES[i](); c.kit = c.kit || (i === 1 ? { ...SENTINEL_KIT, mach: 3 } : SENTINEL_KIT); chars[i] = c; onNewChar?.(c); }
+  if (!chars[i]) { const c = new CHAR_TYPES[i](); c.kit = c.kit || (i === 1 ? { ...SENTINEL_KIT, mach: 3 } : SENTINEL_KIT); chars[i] = c; c.wear = new Wear(c.root); onNewChar?.(c); }
   return chars[i];
 }
 const kit = () => robot.kit;
@@ -1024,7 +1025,7 @@ function knockPlayer(dir, power, kind = 'blast') {
   player.stun = power >= 18 ? 0.5 + power / 60 : power >= 8 ? 0.25 + power / 90 : 0;
   player.grounded = false; player.charging = false; player.punchT = 0;
   if (power >= 30) hitstop = Math.max(hitstop, 0.05 + power / 900);
-  robot.hitReact(power, d);
+  robot.hitReact(power, d); robot.wear.grime(power / 500);
   const c = chestPos(new THREE.Vector3());
   for (let i = 0; i < 24; i++) fx.sparks.emit(c, rndVec(new THREE.Vector3(), 14).addScaledVector(d, 6), new THREE.Color(5, 4, 2.5), 0.2 + Math.random() * 0.25, 0.6, 0.02);
   fx.wave(c, 1.6, 0.22);
@@ -1106,7 +1107,7 @@ function hurtPlayer(d) {
   d *= kit().armor * heroP.armorMul * up.armor * DIFF[settings.diff].taken;
   if (shield.on && shield.e > 0) { shield.e = Math.max(0, shield.e - d * 0.004); shield.flash = 1; sfx.clang(); return; }
   ult.k = Math.min(1, ult.k + d * 0.003 * up.ult);
-  game.php -= d; game.regenT = up.regenDelay;
+  game.php -= d; game.regenT = up.regenDelay; robot.wear.hit(d / (game.pmax * 2.5));
   $('hpBox').classList.add('hit'); setTimeout(() => $('hpBox').classList.remove('hit'), 140);
   if (game.php <= 0 && kit().id === 'zenith' && arts.cheatDeath()) return; // the healing factor won't let go
   if (game.php <= 0 && up.secondWind > (game.windUsed || 0)) {
@@ -1116,10 +1117,22 @@ function hurtPlayer(d) {
   }
   if (game.php <= 0 && survival.on) { endSurvival(); return; }
   if (game.php <= 0) {
-    game.php = game.pmax; game.invuln = 2.5; game.score = Math.max(0, game.score - 500);
+    game.php = game.pmax; game.invuln = 2.5; robot.wear.clean(); game.score = Math.max(0, game.score - 500);
     banner('KNOCKED OUT', 'back on your feet · −500'); mind.event('playerDown');
     dummy.say(['Down goes the robot!', 'Stay down!', 'And THAT is how it is done.'], true);
   }
+}
+// battle damage on everyone in the fight (wear.js). The player's armour mends itself after 20 seconds out of
+// trouble; an enemy's damage follows its health.
+function updateWear(dt) {
+  robot.wear.mend(dt); robot.wear.update();
+  for (const b of bossPool) {
+    if (!b.active || !b.robot || b.isShade) continue; // shades are shadows: nothing to scratch
+    b.robot.wear ||= new Wear(b.robot.root, { detail: b.S >= 5 ? 2 : 1 });
+    b.robot.wear.follow(1 - b.hp / b.max); b.robot.wear.update();
+  }
+  for (const d of dummies) if (d.active) { d.wear.follow(Math.max(1 - d.hp / d.v.hp, d.battered)); d.wear.update(); }
+  for (const d of hounds.dogs) { d.wear ||= new Wear(d.g); d.wear.follow(1 - d.hp / 140); d.wear.update(); }
 }
 function updateGame(dt) {
   game.comboT = Math.max(0, game.comboT - dt); if (game.comboT === 0) game.combo = 0;
@@ -1542,7 +1555,7 @@ function updatePlaces() {
   placeSeen.wasIn = rift.inside;
 }
 function rebuildTown() {
-  rebuild?.reset(); blocks?.reset('town2');
+  rebuild?.reset(); blocks?.reset('town2'); for (const c of chars) c?.wear.clean();
   debris.clear(); collapses.clear(); puddles.clear(); life.reset(); cata.on = false; cata.queue.length = 0; buildVoxelTown(vox, (v) => { buildWaterfront(v); }); waterfront.reset(); farShadow.invalidate(); crowd.reset(); for (const L of landmarks) { L.rem = 0; L.gone = false; } hot.k = 0; fx.clearScorch(); relays.build(); mind.setRelays(relays.alive, relays.total, true); under.clear(); train.newTrain(); RW.snaps.length = 0; RW.log.length = 0;
   player.holding = false; player.throwWind = 0; if (player.holdingCar) { cars.release(player.holdingCar, new THREE.Vector3(), null); player.holdingCar = null; }
 }
@@ -1622,6 +1635,7 @@ function punchImpact0(point, dir, power) {
   sfx.boom(power); sfx.punch(power);
   player.vel.multiplyScalar(0.12);
   player.punchHit = true;
+  robot.wear.grime(0.008 * power, 0.55); if (robot.wear.k < 0.25) robot.wear.hit(0.004 * power); // punching through walls scuffs the armour, but only fights wreck it
 }
 
 function updatePunch(dt) {
@@ -1790,7 +1804,7 @@ function updatePlayer(dt) {
         smashBudget--;
         const hyper = sp > 200;
         const n = smash(head, hyper ? 2.6 : sprinting && sp <= 32 ? 1.7 : 1.9, { vel: hyper ? tmp.clone().multiplyScalar(60) : v, inherit: 0.75, outward: hyper ? 14 : 7, up: 2, max: hyper ? 900 : undefined });
-        if (n) { v.multiplyScalar(sprinting ? 0.995 : 0.985); shake = Math.min(1, shake + 0.12); }
+        if (n) { robot.wear.grime(0.006, 0.55); v.multiplyScalar(sprinting ? 0.995 : 0.985); shake = Math.min(1, shake + 0.12); }
       }
     }
     // Magnitude: a giant wades straight through (size.js does the damage); tiny fits through gaps
@@ -2496,7 +2510,7 @@ function updateSurvival(dt) {
 }
 
 function superLanding(vy) {
-  const p = player.pos.clone();
+  const p = player.pos.clone(); robot.wear.grime(0.03, 0.55);
   if (vy > 40 && p.y < 0.3 && under.breach(p.x, p.z, 3 + vy / 30)) { player.grounded = false; player.vel.y = -vy * 0.4; }
   const onRoof = p.y > 0.2;
   if (onRoof && vy > 30) { // crash through
@@ -3212,6 +3226,7 @@ function tick(rdt) {
     updateCataclysm(wdt);
     raid.update(wdt);
   }
+  updateWear(dt);
   hot.k *= Math.exp(-dt / 30);
   updateNews(rdt);
   sfx.raidSiren?.(Math.max(raid.sirenK || 0, waterfront.Q > 5 || waterfront.y > 0.15 ? 0.8 : 0, cata.on ? 0.7 : 0));

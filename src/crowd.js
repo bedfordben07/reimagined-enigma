@@ -3,6 +3,7 @@
 // knocks them flat (they get back up, dazed, and keep running), and the flood sweeps them along.
 // Built from a few instanced meshes, so a couple of hundred cost very little.
 import * as THREE from 'three';
+import { outfit, dress } from './people.js?v=1798064427';
 
 const ROADS = [-176, -132, -88, -44, 0, 44, 88, 132, 176];
 const OFF = 6.4; // sidewalk centre line from the road centre
@@ -11,6 +12,8 @@ for (const c of ROADS) for (const s of [-1, 1]) { const at = c + s * OFF; if (Ma
 const CROSS = []; for (const c of ROADS) for (const s of [-1, 1]) { const at = c + s * OFF; if (Math.abs(at) < 172) CROSS.push(at); }
 const SHIRTS = [0xb33a2e, 0x2f5f9e, 0xe0c24a, 0x3d8a55, 0xe6e2d8, 0x2a2a2e, 0x8a3d8a, 0xd8732c, 0x6fa3c8, 0x9a9a9a];
 const PANTS = [0x2a3346, 0x1d1d22, 0x5a4a3a, 0x3d4a5a, 0x6a6a6a, 0x2b4a3a];
+const HAIR = [0x16100c, 0x2a1a10, 0x4a2e18, 0x7a5230, 0xb08a4e, 0x8a8680, 0x5a2c16];
+const SHOES = [0x17171a, 0x3a2416, 0xd8d4cc, 0x6a2020, 0x28384e];
 const SKIN = [0xf1c8a8, 0xd9a47e, 0xb07a55, 0x8a5a3a, 0x5e3b26, 0xe8b894];
 const _m = new THREE.Matrix4(), _b = new THREE.Matrix4(), _p = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _v = new THREE.Vector3(), _a = new THREE.Vector3(), _c = new THREE.Color();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -18,15 +21,17 @@ const UP = new THREE.Vector3(0, 1, 0);
 export class Crowd {
   constructor(g, n = 180) {
     this.g = g; // { scene, vox, sfx, water(x, z) -> level|null, current(x, z, out) -> strength, onPanic(n) }
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
-    const mk = (geo, count) => { const m = new THREE.InstancedMesh(geo, mat, count); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.scene.add(m); return m; };
+    // who wears what
+    let s0 = 4242; const r0 = () => { s0 = (s0 * 16807) % 2147483647; return s0 / 2147483647; }, any = (a) => a[Math.floor(r0() * a.length)];
+    const looks = Array.from({ length: n }, () => ({ skin: any(SKIN), pants: any(PANTS), hair: any(HAIR), shoes: any(SHOES), look: r0() }));
+    const mk = (geo, part, trim) => { const count = geo.per * n; dress(geo, n, geo.per, (i) => ({ ...looks[i], trim: looks[i][trim] })); const m = new THREE.InstancedMesh(geo, outfit(part), count); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.scene.add(m); return m; };
     const torso = new THREE.CapsuleGeometry(0.2, 0.42, 3, 8); torso.scale(1, 1, 0.72);
-    this.torso = mk(torso, n);
-    this.head = mk(new THREE.SphereGeometry(0.13, 10, 8), n);
+    torso.per = 1; this.torso = mk(torso, 'torso', 'pants');
+    const head = new THREE.SphereGeometry(0.13, 16, 12); head.per = 1; this.head = mk(head, 'head', 'hair');
     const leg = new THREE.BoxGeometry(0.15, 0.84, 0.17); leg.translate(0, -0.42, 0);
-    this.legs = mk(leg, n * 2);
+    leg.per = 2; this.legs = mk(leg, 'leg', 'shoes');
     const arm = new THREE.BoxGeometry(0.1, 0.6, 0.11); arm.translate(0, -0.28, 0);
-    this.arms = mk(arm, n * 2);
+    arm.per = 2; this.arms = mk(arm, 'arm', 'pants');
     this.people = [];
     let seed = 777; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     for (let i = 0; i < n; i++) {
@@ -39,8 +44,8 @@ export class Crowd {
       };
       this._place(P, along);
       this.torso.setColorAt(i, _c.set(SHIRTS[Math.floor(r() * SHIRTS.length)]));
-      this.head.setColorAt(i, _c.set(SKIN[Math.floor(r() * SKIN.length)]));
-      const pc = PANTS[Math.floor(r() * PANTS.length)];
+      this.head.setColorAt(i, _c.set(looks[i].skin));
+      const pc = looks[i].pants;
       this.legs.setColorAt(i * 2, _c.set(pc)); this.legs.setColorAt(i * 2 + 1, _c.set(pc));
       this.torso.getColorAt(i, _c); this.arms.setColorAt(i * 2, _c); this.arms.setColorAt(i * 2 + 1, _c);
       this.people.push(P);
