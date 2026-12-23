@@ -2,10 +2,10 @@
 // joints and a crimson mono-eye. Built from lathed and bevel-extruded sub-assemblies (no raw
 // boxes) and driven by the shared Robot animation rig.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798068434';
-import { fabricTex, satinTex, paintedArmorTex, pbr } from './textures.js?v=1798068434';
+import { Robot } from './robot.js?v=1798068511';
+import { fabricTex, satinTex, paintedArmorTex, pbr } from './textures.js?v=1798068511';
 
-import { V2, lathe, loft, plate, extrude, roundRect, symShape, smoothSym } from './geom.js?v=1798068434';
+import { V2, lathe, loft, plate, extrude, roundRect, symShape, smoothSym } from './geom.js?v=1798068511';
 
 export class Spectre extends Robot {
   constructor() {

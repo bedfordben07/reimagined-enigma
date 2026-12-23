@@ -2,8 +2,8 @@
 // dark exposed mechanical core, cable bundles at the neck and waist, articulated three-joint
 // fingers and glowing seams. Each part is a smooth dark body with armour plates that follow its curves.
 import * as THREE from 'three';
-import { satinTex, pbr } from './textures.js?v=1798068434';
-import { lathe, loft, plate, extrude, roundRect, smoothSym, cable, mesher, toX } from './geom.js?v=1798068434';
+import { satinTex, pbr } from './textures.js?v=1798068511';
+import { lathe, loft, plate, extrude, roundRect, smoothSym, cable, mesher, toX } from './geom.js?v=1798068511';
 
 const lerpA = (a, b, k) => a + (b - a) * k;
 const _pivot = new THREE.Vector3();

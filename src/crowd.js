@@ -3,7 +3,7 @@
 // knocks them flat (they get back up, dazed, and keep running), and the flood sweeps them along.
 // The bodies, clothes and poses come from people.js, which draws all of them in two calls.
 import * as THREE from 'three';
-import { Troupe, stride } from './people.js?v=1798068434';
+import { Troupe, stride } from './people.js?v=1798068511';
 
 const ROADS = [-176, -132, -88, -44, 0, 44, 88, 132, 176];
 const OFF = 6.4; // sidewalk centre line from the road centre

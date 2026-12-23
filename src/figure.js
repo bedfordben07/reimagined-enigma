@@ -207,7 +207,7 @@ function clothes(B, hi, army) {
     wrap(1.44, (b) => 0.026 * b, 0.08, (b) => 0.021 + 0.007 * b, () => 0.007, { part: PART.jacket, feat: F.jacket, round: 0.86, out: (p) => [p[0], 0.05, p[2]] });
 
     // a skirt that follows the thighs
-    const S = [[1.0, 0.158, 0.114], [0.95, 0.176, 0.128], [0.88, 0.186, 0.139], [0.79, 0.197, 0.155], [0.69, 0.209, 0.172], [0.6, 0.219, 0.186], [0.545, 0.225, 0.194], [0.55, 0.21, 0.18]].map((r) => [...r, 0, -0.004, 2.1]);
+    const S = [[1.0, 0.15, 0.106], [0.945, 0.163, 0.114], [0.915, 0.174, 0.126], [0.87, 0.186, 0.139], [0.79, 0.197, 0.155], [0.69, 0.209, 0.172], [0.6, 0.219, 0.186], [0.545, 0.225, 0.194], [0.55, 0.21, 0.18]].map((r) => [...r, 0, -0.004, 2.1]);
     B.loft(S, hi ? 32 : 12, { part: PART.skirt, feat: F.skirt, at: T_AT, shape: (p, a) => { const k = 1 + (hi ? 0.045 * Math.sin(a * 8) * ss(0.95, 0.56, p[1]) : 0); return [p[0] * k, p[1], p[2] * k]; },
       bone: (p) => [BONE.pelvis, p[0] < 0 ? BONE.thighL : BONE.thighR, 0.9 * ss(0.96, 0.66, p[1]) * ss(0.0, 0.07, Math.abs(p[0]))] });
   }
@@ -220,7 +220,7 @@ function clothes(B, hi, army) {
     for (const s of [-1, 1]) strap(s * 0.105, 1.1, 1.16, 0.021, 0.011, { part: bag, feat: f });
     // a small bag on the hip, its strap across the chest
     B.blob([0.205, 0.93, -0.03], [0.04, 0.085, 0.11], hi ? 8 : 4, hi ? 14 : 6, { part: bag, feat: F.sling, at: T_AT, bone: BONE.pelvis, square: 3.4 });
-    const pts = [], n = hi ? 22 : 9; for (let i = 0; i <= n; i++) { const a = TAU * i / n, h = Math.cos(a) * 0.5 + 0.5, y = 0.975 + 0.462 * (1 - h), R = torsoAt(Math.min(y, 1.4)), k = y > 1.4 ? 0.95 : 1.05; pts.push([R[1] * k * Math.cos(a) * (1 - 0.45 * (1 - h) * (1 - h)), y, R[2] * 1.09 * Math.sin(a) + R[3], 0.014, 0.004]); }
+    const pts = [], n = hi ? 22 : 9; for (let i = 0; i <= n; i++) { const a = TAU * i / n, h = Math.cos(a) * 0.5 + 0.5, y = 0.975 + 0.462 * (1 - h), R = torsoAt(Math.min(y, 1.4)), k = y > 1.4 ? 0.98 : 1.09; pts.push([R[1] * k * Math.cos(a) * (1 - 0.45 * (1 - h) * (1 - h)), y, R[2] * 1.2 * Math.sin(a) + R[3], 0.014, 0.005]); }
     B.tube(pts, 5, { part: bag, feat: F.sling, at: T_AT, bone: spine, out: (p) => [p[0], (p[1] > 1.4 ? 0.2 : 0), p[2]] });
   } else {
     const V = (y) => torsoAt(y), kit = { at: T_AT, bone: spine };

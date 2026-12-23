@@ -6,8 +6,8 @@
 // Regent's Dominion turns them); and from wave three, jets that roar in low and drop a stick of bombs.
 // Soldiers' bodies, kit and poses come from people.js, which draws them all in two calls.
 import * as THREE from 'three';
-import { Troupe, stride } from './people.js?v=1798068434';
-import { groundH } from './world.js?v=1798068434';
+import { Troupe, stride } from './people.js?v=1798068511';
+import { groundH } from './world.js?v=1798068511';
 
 const ROADS = [-176, -132, -88, -44, 0, 44, 88, 132, 176];
 export const BASE = new THREE.Vector3(0, 0, 470);
