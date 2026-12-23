@@ -58,6 +58,8 @@ All powers can be used as often as you like (no cooldowns).
 - `src/voxels.js` — buildings are 0.5 m blocks in a voxel grid, drawn as instanced meshes.
   Removing blocks and a flood-fill "is this still connected to the ground?" check make
   unsupported parts collapse.
+- `src/blockfx.js` — rounded outer edges and ragged, noise-displaced breaks for the blocks (done in the
+  shader, so blocks stay 12-triangle cubes), plus the shape of the rubble. Looks only: collisions use the plain grid.
 - `src/debris.js` — broken blocks become rigid rubble (box corner contacts with friction,
   chunk-to-chunk contacts, sleeping). Fast rubble can knock out more blocks.
 - `src/dummy.js` — Verlet ragdoll. Body parts moving fast enough punch holes in walls.

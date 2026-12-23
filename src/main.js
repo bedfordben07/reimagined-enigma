@@ -20,7 +20,9 @@ import { Crowd } from './crowd.js?v=1796749123';
 import { Behemoth, Raid, PHASES } from './raid.js?v=1796749123';
 import { Army } from './army.js?v=1796749123';
 import { installCurvature, Space, MAX_ALT } from './space.js?v=1796749123';
+import { installBlockNoise } from './blockfx.js?v=1796749123';
 installCurvature(); // the world bends into a planet as you climb (flat at ground level)
+installBlockNoise(); // broken blocks get ragged corners in every pass
 import { Relays } from './relays.js?v=1796749123';
 import { Overmind } from './mind.js?v=1796749123';
 import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796749123';

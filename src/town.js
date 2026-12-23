@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { VS } from './voxels.js?v=1796749123';
 import * as T from './textures.js?v=1796749123';
+import { blockSurface } from './blockfx.js?v=1796749123';
 import { RIVER } from './world.js?v=1796749123';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -44,6 +45,9 @@ export function makeVoxelMaterials() {
   defs[MAT.CONT_G] = { material: std(T.ribbedTex(39, '#2f7048')), dust: 0x60806a, noTint: true };
   defs[MAT.HULL] = { material: std(T.brushedMetalTex(40, '#1f2a36', 0.55), { metalness: 0.5 }), dust: 0x4a5058, noTint: true };
   defs[MAT.BRIDGE] = { material: std(T.brushedMetalTex(41, '#3d6e68', 0.5), { metalness: 0.5 }), dust: 0x5a7a74, noTint: true };
+  // bevels and ragged breaks for everything but glass, signs and screens (they glint too brightly)
+  const PLAIN = new Set([MAT.GLASS, MAT.GLASS_LIT, MAT.SIGN_WARM, MAT.SIGN_CYAN, MAT.SIGN_PINK, MAT.SCREEN]);
+  defs.forEach((d, m) => { if (!d) return; d.plain = PLAIN.has(m); if (!d.plain) blockSurface(d.material); });
   return defs;
 }
 
