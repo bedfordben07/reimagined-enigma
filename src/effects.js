@@ -1,54 +1,107 @@
 // Particles, shockwaves, laser beams and scorch marks.
 import * as THREE from 'three';
-import { radialTex, scorchTex } from './textures.js?v=1796749123';
+import { radialTex, scorchTex, smokeTex } from './textures.js?v=1796749123';
 
 const _v = new THREE.Vector3();
 const _y = new THREE.Vector3(0, 1, 0);
 
 class DustSystem {
-  constructor(scene, cap = 2500) {
-    this.cap = cap; this.i = 0;
+  constructor(cap = 3200) {
+    this.cap = cap; this.i = 0; this.live = 0;
     const g = new THREE.BufferGeometry();
-    this.pos = new Float32Array(cap * 3); this.col = new Float32Array(cap * 4); this.size = new Float32Array(cap);
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('size', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
-    this.vel = new Float32Array(cap * 3); this.life = new Float32Array(cap); this.max = new Float32Array(cap);
-    this.grow = new Float32Array(cap); this.base = new Float32Array(cap * 4);
-    this.uniforms = { uScale: { value: 800 }, uTex: { value: radialTex('rgba(255,255,255,1)', 'rgba(255,255,255,0)') } };
+    // what the GPU draws: the live puffs only, farthest first
+    this.dPos = new Float32Array(cap * 3); this.dCol = new Float32Array(cap * 4); this.dDat = new Float32Array(cap * 4);
+    g.setAttribute('position', new THREE.BufferAttribute(this.dPos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(this.dCol, 4).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('data', new THREE.BufferAttribute(this.dDat, 4).setUsage(THREE.DynamicDrawUsage)); // size, age 0..1, seed, glow
+    this.pos = new Float32Array(cap * 3); this.vel = new Float32Array(cap * 3); this.size = new Float32Array(cap);
+    this.life = new Float32Array(cap); this.max = new Float32Array(cap); this.grow = new Float32Array(cap); this.base = new Float32Array(cap * 4); this.seed = new Float32Array(cap);
+    this.order = []; this.far = new Float32Array(cap);
+    this.uniforms = {
+      uScale: { value: 800 }, uTex: { value: smokeTex() }, uRes: { value: new THREE.Vector2(1, 1) }, tDepth: { value: null }, uProjZ: { value: new THREE.Vector2() },
+      sNear: { value: null }, mNear: { value: new THREE.Matrix4() }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uSky: { value: new THREE.Color(1, 1, 1) },
+      uFogC: { value: new THREE.Color() }, uFogD: { value: 0 },
+    };
     const m = new THREE.ShaderMaterial({
-      uniforms: this.uniforms, transparent: true, depthWrite: false,
-      vertexShader: `attribute float size; attribute vec4 color; varying vec4 vC; uniform float uScale;
-        void main(){ vC=color; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=size*uScale/max(0.1,-mv.z); gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `uniform sampler2D uTex; varying vec4 vC;
-        void main(){ float a=texture2D(uTex,gl_PointCoord).a; gl_FragColor=vec4(vC.rgb, vC.a*a*a); }`,
+      uniforms: this.uniforms, transparent: true, depthWrite: false, depthTest: false, // depth is tested in the shader, softly
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      vertexShader: `precision highp sampler2DShadow;
+        attribute vec4 color; attribute vec4 data; varying vec4 vC; varying vec4 vD; varying float vZ; varying float vSun; varying float vR;
+        uniform float uScale; uniform sampler2DShadow sNear; uniform mat4 mNear;
+        void main(){
+          vC = color; vD = data; vec4 mv = viewMatrix * vec4(position, 1.0); vZ = -mv.z; vR = data.x * 0.5;
+          vec3 s = (mNear * vec4(position + vec3(0.0, data.x * 0.2, 0.0), 1.0)).xyz;
+          vSun = all(greaterThan(s, vec3(0.0))) && all(lessThan(s, vec3(1.0))) ? texture(sNear, vec3(s.xy, s.z - 0.001)) : 1.0;
+          gl_PointSize = data.x * uScale / max(0.1, -mv.z); gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `uniform sampler2D uTex, tDepth; uniform vec2 uRes, uProjZ; uniform vec3 uSunV, uSunC, uSky, uFogC; uniform float uFogD;
+        varying vec4 vC; varying vec4 vD; varying float vZ; varying float vSun; varying float vR;
+        void main(){
+          vec2 q = gl_PointCoord * 2.0 - 1.0; float r2 = dot(q, q);
+          if (r2 > 1.0) discard;
+          // soft where it meets something solid
+          float z = texture2D(tDepth, gl_FragCoord.xy / uRes).x * 2.0 - 1.0;
+          float gap = uProjZ.y / (z + uProjZ.x) - vZ;
+          float soft = clamp(gap / (vR * 0.55 + 0.05) + 0.35, 0.0, 1.0) * smoothstep(0.1, 0.9, vZ);
+          if (soft <= 0.0) discard;
+          // a rolling, ragged puff: two layers of noise turning at different rates, worn away as it ages
+          float a = vD.z * 6.283 + vD.y * (vD.z - 0.5) * 2.0, c = cos(a), s = sin(a);
+          vec2 p = mat2(c, -s, s, c) * q * 0.24;
+          float n1 = texture2D(uTex, p + vD.z * 7.3).r, n2 = texture2D(uTex, p * 2.3 - vD.z * 3.1 + vD.y * 0.12).r;
+          float n = n1 * 0.62 + n2 * 0.38, body = 1.0 - r2;
+          float wear = mix(0.16, 0.42, vD.y);
+          float al = smoothstep(wear, wear + 0.4, body * 0.75 + (n - 0.5) * 1.15) * vC.a * soft;
+          if (al < 0.004) discard;
+          float glow = vD.w; vec3 col;
+          // smoke and dust take the light: round like a ball of cotton, dented by the noise
+          vec3 nrm = normalize(vec3(q.x, -q.y, sqrt(max(0.05, 1.0 - r2))) + vec3(n1 - 0.5, n2 - 0.5, 0.0) * 1.3);
+          float wrap = clamp(dot(nrm, uSunV) * 0.6 + 0.4, 0.0, 1.0);
+          float thru = pow(clamp(-uSunV.z, 0.0, 1.0), 4.0) * (1.0 - al) * 0.8;   // glowing edges against the sun
+          vec3 smoke = vC.rgb * (uSky * (0.75 + 0.25 * nrm.y) + uSunC * vSun * (wrap + thru)) * (0.72 + 0.5 * n);
+          // fire cools from the middle outward and as it climbs
+          float heat = clamp(body * 1.1 + (n - 0.5) * 1.6 - vD.y * 0.85, 0.0, 1.0);
+          vec3 fire = vC.rgb * mix(vec3(0.16, 0.03, 0.01), mix(vec3(0.95, 0.5, 0.25), vec3(1.35, 1.3, 1.1), smoothstep(0.45, 0.95, heat)), smoothstep(0.0, 0.5, heat));
+          float f = 1.0 - exp(-uFogD * uFogD * vZ * vZ);
+          col = mix(mix(smoke, uFogC, f), fire * (1.0 - f), glow);
+          gl_FragColor = vec4(col * al, al * mix(1.0, 0.35, glow));
+        }`,
     });
-    this.points = new THREE.Points(g, m); this.points.frustumCulled = false;
-    scene.add(this.points);
+    this.points = new THREE.Points(g, m); this.points.frustumCulled = false; this.points.matrixAutoUpdate = false;
     this.geo = g;
   }
+  // colours brighter than daylight are taken as fire
   emit(p, v, color, size, life, grow = 1.5, alpha = 0.55) {
     const i = this.i; this.i = (this.i + 1) % this.cap;
     this.pos[i * 3] = p.x; this.pos[i * 3 + 1] = p.y; this.pos[i * 3 + 2] = p.z;
     this.vel[i * 3] = v.x; this.vel[i * 3 + 1] = v.y; this.vel[i * 3 + 2] = v.z;
     this.base[i * 4] = color.r; this.base[i * 4 + 1] = color.g; this.base[i * 4 + 2] = color.b; this.base[i * 4 + 3] = alpha;
-    this.size[i] = size; this.life[i] = life; this.max[i] = life; this.grow[i] = grow;
+    this.size[i] = size; this.life[i] = life; this.max[i] = life; this.grow[i] = grow; this.seed[i] = Math.random();
   }
-  update(dt) {
+  update(dt, camera) {
+    const L = this.order; L.length = 0;
+    const e = camera.matrixWorldInverse.elements, z0 = e[2], z1 = e[6], z2 = e[10];
+    const drag = Math.max(0, 1 - 2.2 * dt);
     for (let i = 0; i < this.cap; i++) {
-      if (this.life[i] <= 0) { this.col[i * 4 + 3] = 0; continue; }
-      this.life[i] -= dt;
-      const t = 1 - this.life[i] / this.max[i];
-      const drag = Math.max(0, 1 - 2.2 * dt);
-      this.vel[i * 3] *= drag; this.vel[i * 3 + 1] = this.vel[i * 3 + 1] * drag + 0.35 * dt; this.vel[i * 3 + 2] *= drag;
-      this.pos[i * 3] += this.vel[i * 3] * dt; this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt; this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
-      if (this.pos[i * 3 + 1] < 0.2) this.pos[i * 3 + 1] = 0.2;
+      if (this.life[i] <= 0) continue;
+      this.life[i] -= dt; if (this.life[i] <= 0) continue;
+      const o = i * 3;
+      this.vel[o] *= drag; this.vel[o + 1] = this.vel[o + 1] * drag + 0.35 * dt; this.vel[o + 2] *= drag;
+      this.pos[o] += this.vel[o] * dt; this.pos[o + 1] += this.vel[o + 1] * dt; this.pos[o + 2] += this.vel[o + 2] * dt;
+      if (this.pos[o + 1] < 0.2 && this.vel[o + 1] < 0 && this.pos[o + 1] > -0.5) this.pos[o + 1] = 0.2;
       this.size[i] += this.grow[i] * dt;
-      const fade = t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.9;
-      this.col[i * 4] = this.base[i * 4]; this.col[i * 4 + 1] = this.base[i * 4 + 1]; this.col[i * 4 + 2] = this.base[i * 4 + 2];
-      this.col[i * 4 + 3] = this.base[i * 4 + 3] * Math.max(0, fade);
+      this.far[i] = this.pos[o] * z0 + this.pos[o + 1] * z1 + this.pos[o + 2] * z2; L.push(i);
     }
-    this.geo.attributes.position.needsUpdate = true; this.geo.attributes.color.needsUpdate = true; this.geo.attributes.size.needsUpdate = true;
+    const far = this.far; L.sort((a, b) => far[a] - far[b]);
+    for (let k = 0; k < L.length; k++) {
+      const i = L[k], t = 1 - this.life[i] / this.max[i], b = i * 4, d = k * 4;
+      this.dPos[k * 3] = this.pos[i * 3]; this.dPos[k * 3 + 1] = this.pos[i * 3 + 1]; this.dPos[k * 3 + 2] = this.pos[i * 3 + 2];
+      const r = this.base[b], g = this.base[b + 1], bl = this.base[b + 2];
+      this.dCol[d] = r; this.dCol[d + 1] = g; this.dCol[d + 2] = bl;
+      this.dCol[d + 3] = Math.min(1, this.base[b + 3] * 1.5 * (t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.9));
+      this.dDat[d] = this.size[i] * 1.25; this.dDat[d + 1] = t; this.dDat[d + 2] = this.seed[i]; this.dDat[d + 3] = Math.max(r, g, bl) > 1.3 ? 1 : 0;
+    }
+    this.live = L.length; this.geo.setDrawRange(0, L.length);
+    for (const [n, s] of [['position', 3], ['color', 4], ['data', 4]]) { const a = this.geo.attributes[n]; a.clearUpdateRanges(); if (L.length) { a.addUpdateRange(0, L.length * s); a.needsUpdate = true; } }
   }
 }
 
@@ -98,7 +151,7 @@ export class Effects {
   constructor(scene) {
     this.scene = scene;
     this.fx = new THREE.Group(); scene.add(this.fx); // hidden from the AO pass
-    this.dust = new DustSystem(scene);
+    this.dust = new DustSystem(); // drawn by the particle pass (gfx.js), not the scene
     this.sparks = new SparkSystem(scene);
     // shockwave spheres
     this.waves = [];
@@ -175,8 +228,7 @@ export class Effects {
   clearScorch() { this.scorch.count = 0; this.scorchI = 0; }
 
   update(dt, camera, frozen = false) {
-    if (!frozen) { this.dust.update(dt); this.sparks.update(dt); } // particles hang in frozen time
-    else { this.dust.update(0); this.sparks.update(0); }
+    this.dust.update(frozen ? 0 : dt, camera); this.sparks.update(frozen ? 0 : dt); // particles hang in frozen time
     for (const w of this.waves) {
       if (w.t <= 0) continue;
       w.t -= dt; const t = 1 - Math.max(0, w.t) / w.d;

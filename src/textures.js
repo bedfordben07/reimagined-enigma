@@ -322,6 +322,16 @@ export function radialTex(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,2
   return t;
 }
 
+// Tileable billows for smoke, dust and flame.
+export function smokeTex() {
+  const n = 256, a = noise2D(n, 501, 4, 6, 0.58), d = new Uint8Array(n * n);
+  let lo = 1, hi = 0; for (const v of a) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  for (let i = 0; i < a.length; i++) d[i] = (a[i] - lo) / (hi - lo) * 255;
+  const t = new THREE.DataTexture(d, n, n, THREE.RedFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+
 export function scorchTex() {
   const n = 128;
   const c = document.createElement('canvas'); c.width = c.height = n;

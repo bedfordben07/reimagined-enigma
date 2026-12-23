@@ -9,6 +9,7 @@ import { VS } from './voxels.js?v=1796749123';
 import { MAT, block } from './town.js?v=1796749123';
 import { RIVER } from './world.js?v=1796749123';
 import * as T from './textures.js?v=1796749123';
+import { waterMaterial, waterMesh, ripple } from './water.js?v=1796749123';
 
 export const DAM = { x0: 240, x1: 288, z0: -180, h: 24, res: 9 }; // h in cells (12 m); res = full reservoir level
 const SHIP = { x0: 270, x1: 280, z0: 30, z1: 100 };
@@ -200,20 +201,6 @@ function ship(vox) {
 }
 
 // ---------------------------------------------------------------- scenery, water and the flood
-function waterNormals() {
-  const n = 256, c = document.createElement('canvas'); c.width = c.height = n;
-  const x = c.getContext('2d'), img = x.createImageData(n, n);
-  // tileable ripples: a sum of waves with whole numbers of cycles across the tile
-  const W = [[3, 1, 0.5, 0], [-2, 5, 0.3, 1.3], [7, -4, 0.18, 2.1], [11, 9, 0.08, 0.7], [-13, 6, 0.06, 4]];
-  const h = (i, j) => { let s = 0; for (const [a, b, k, p] of W) s += k * Math.sin((a * i + b * j) / n * Math.PI * 2 + p); return s; };
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const nx = -(h(i + 1, j) - h(i - 1, j)) * 18, ny = -(h(i, j + 1) - h(i, j - 1)) * 18, l = Math.hypot(nx, ny, 1), o = (j * n + i) * 4;
-    img.data[o] = (nx / l * 0.5 + 0.5) * 255; img.data[o + 1] = (ny / l * 0.5 + 0.5) * 255; img.data[o + 2] = (1 / l * 0.5 + 0.5) * 255; img.data[o + 3] = 255;
-  }
-  x.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
-
 export class Waterfront {
   constructor(g, ids) {
     this.g = g; // { scene, vox, fx, sfx, cars, props, fire, banner, score, news }
@@ -248,34 +235,15 @@ export class Waterfront {
     for (let i = 0; i < 36; i++) bol.setMatrixAt(i, new THREE.Matrix4().makeTranslation(RIVER.x1 + 1.6, 0.35, -175 + i * 10));
     bol.castShadow = true; S.add(bol);
     // water: the river (all the way out through the countryside), the reservoir, and the flood
-    const nrm = waterNormals(); this.nrm = nrm; nrm.repeat.set(4, 60);
-    const wmat = (hex, op = 1) => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1, normalMap: nrm, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.1, transparent: op < 1, opacity: op });
-    const len = 2600 - DAM.z0;
-    this.river = new THREE.Mesh(new THREE.PlaneGeometry(RIVER.x1 - RIVER.x0, len), wmat(0x2b4a4a));
-    this.river.rotation.x = -Math.PI / 2; this.river.position.set((RIVER.x0 + RIVER.x1) / 2, RIVER.water, DAM.z0 + len / 2); this.river.receiveShadow = true; S.add(this.river);
-    const rm = wmat(0x2a4c52); rm.normalMap = nrm.clone(); rm.normalMap.repeat.set(4, 30);
-    this.resMesh = new THREE.Mesh(new THREE.PlaneGeometry(RIVER.x1 - RIVER.x0, DAM.z0 - RIVER.z0), rm);
+    const len = 2600 - DAM.z0, wide = RIVER.x1 - RIVER.x0;
+    this.river = waterMesh(new THREE.PlaneGeometry(wide, len, 16, 700), waterMaterial({ color: 0x1c4540, clarity: 1.7, flow: [0, 0.7], swell: 0.05 }));
+    this.river.rotation.x = -Math.PI / 2; this.river.position.set((RIVER.x0 + RIVER.x1) / 2, RIVER.water, DAM.z0 + len / 2); S.add(this.river);
+    this.resMesh = waterMesh(new THREE.PlaneGeometry(wide, DAM.z0 - RIVER.z0, 16, 120), waterMaterial({ color: 0x174048, clarity: 2.4, flow: [0, 0.12], chop: 0.7, swell: 0.03 }));
     this.resMesh.rotation.x = -Math.PI / 2; this.resMesh.position.set((RIVER.x0 + RIVER.x1) / 2, this.res, (DAM.z0 + RIVER.z0) / 2); S.add(this.resMesh);
     // the flood sheet: muddy water that only exists inside the advancing front, with foam along its edge
-    const fm = wmat(0x3e3a26, 0.92); fm.normalMap = nrm.clone(); fm.normalMap.repeat.set(70, 50); fm.normalScale.set(0.22, 0.22); fm.envMapIntensity = 0.45; fm.clearcoat = 0.6; fm.roughness = 0.18;
-    this.fu = { uFront: { value: 0 }, uOrigin: { value: this.origin }, uTime: { value: 0 } };
-    fm.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.fu);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFW;').replace('#include <project_vertex>', '#include <project_vertex>\nvFW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vFW; uniform float uFront; uniform vec2 uOrigin; uniform float uTime;
-float fh(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1, 0)), f.x), mix(fh(i + vec2(0, 1)), fh(i + vec2(1, 1)), f.x), f.y); }`)
-        .replace('void main() {', `void main() {
-  float fd = distance(vFW.xz, uOrigin) + (fn(vFW.xz * 0.06 + uTime * 0.2) - 0.5) * 22.0;
-  if (fd > uFront) discard;`)
-        .replace('#include <color_fragment>', `#include <color_fragment>
-  float foam = smoothstep(14.0, 0.0, uFront - fd) * (0.55 + 0.45 * fn(vFW.xz * 0.5 + uTime));
-  foam += smoothstep(0.7, 0.95, fn(vFW.xz * 0.35 - uTime * 0.6)) * 0.12;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.76, 0.7), clamp(foam * 0.85, 0.0, 1.0));`);
-    };
-    this.flood = new THREE.Mesh(new THREE.PlaneGeometry(720, 520), fm);
-    this.flood.rotation.x = -Math.PI / 2; this.flood.position.set(100, 0, 0); this.flood.visible = false; this.flood.renderOrder = 2; S.add(this.flood);
+    this.fu = { uFront: { value: 0 }, uOrigin: { value: this.origin } };
+    this.flood = waterMesh(new THREE.PlaneGeometry(720, 520, 144, 104), waterMaterial({ color: 0x4a3f27, clarity: 0.45, flow: [-0.6, 0.3], chop: 0.6, swell: 0.04, foam: 0.7, front: this.fu }));
+    this.flood.rotation.x = -Math.PI / 2; this.flood.position.set(100, 0, 0); this.flood.visible = false; S.add(this.flood);
   }
 
   // where the water stands at (x, z): the flood level if the flood has reached it, else null
@@ -321,7 +289,10 @@ float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 
   update(dt, time) {
     const g = this.g;
-    this.nrm.offset.y -= dt * (0.02 + this.Q * 0.0004); this.fu.uTime.value = time;
+    // a surge makes the river heave
+    const rw = this.river.material.userData.water, surge = Math.min(1, this.Q / 300);
+    rw.uSwell.value = 0.05 + surge * 0.3; rw.uChop.value = 1 + surge * 0.8;
+    this._splashes(dt);
     this.scanT -= dt;
     if (this.scanT <= 0 && this.res > 0.05) { this.scanT = 0.25; this._scan(); }
     // outflow through the breach
@@ -365,6 +336,28 @@ float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       if (x > -190 && x < 390 && Math.abs(z) < 190) g.fx.dust.emit(_v.set(x, this.y + 0.3, z), _a.set(Math.cos(a) * 4, 2.5, Math.sin(a) * 4), new THREE.Color(0.8, 0.8, 0.76), 2.5, 1.2, 1.6, 0.5);
     }
     if (this.y > 0.15) this._sweep(dt);
+  }
+
+  // whatever drops through the surface throws up spray and leaves rings
+  _splashes(dt) {
+    const g = this.g; this.splashT = (this.splashT || 0) - dt; if (this.splashT > 0) return; this.splashT = 0.05;
+    let n = 0;
+    const hit = (o, p, v, size) => {
+      const w = this.waterAt(p.x, p.z), wet = w != null && p.y < w;
+      if (wet && o.wet === false && v.y < -3 && n < 4) { n++; this.splash(p.x, w, p.z, size * Math.min(1.5, -v.y / 9)); }
+      o.wet = wet;
+    };
+    for (const it of g.debris.items) if (!it.asleep && it.p.y < 14) hit(it, it.p, it.v, it.s * 1.2);
+    for (const c of g.cars.cars) if (c.p.y < 14) hit(c, c.p, c.v, 2);
+  }
+  splash(x, y, z, k) {
+    ripple(x, z, 0.4 + k * 0.6);
+    const col = new THREE.Color(0.82, 0.88, 0.92), fx = this.g.fx;
+    for (let i = 0; i < 5 + k * 8; i++) {
+      const a = Math.random() * 6.28, r = Math.random() * 2.4 * (0.5 + k);
+      fx.sparks.emit(_v.set(x, y + 0.05, z), _a.set(Math.cos(a) * r, 3 + Math.random() * 5 * (0.5 + k), Math.sin(a) * r), col, 0.5 + Math.random() * 0.4, 0.9, 0.035);
+    }
+    for (let i = 0; i < 1 + k * 3; i++) fx.dust.emit(_v.set(x, y + 0.2, z), _a.set((Math.random() - 0.5) * 2, 2 + Math.random() * 3 * k, (Math.random() - 0.5) * 2), col, 0.6 + k, 0.7 + Math.random() * 0.5, 1.5, 0.35);
   }
 
   // the flood carries things: cars float off and drift, street furniture tumbles, fires go out

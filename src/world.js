@@ -4,6 +4,7 @@
 // the slopes. The town is the only city: the countryside around it is open ground (the army's base is out
 // there). The far-city tower code is kept but the list is empty.
 import * as THREE from 'three';
+import { waterMaterial, waterMesh } from './water.js?v=1796749123';
 
 // Map size: 'town' (just the town and fields), 'mid' (~10 km of countryside around it), 'big' (24 km).
 export const MAP = 'big';
@@ -123,8 +124,8 @@ export function buildWorld(scene) {
   group.add(terrain);
 
   // sea
-  const seaMat = new THREE.MeshPhysicalMaterial({ color: 0x1d4a66, roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.15, envMapIntensity: 1.2 });
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(2 * WORLD_HALF + 20000, 2 * WORLD_HALF + 20000), seaMat);
+  const seaMat = waterMaterial({ color: 0x0c3a4e, clarity: 5, flow: [-0.5, 0.2], chop: 1.25 });
+  const sea = waterMesh(new THREE.PlaneGeometry(2 * WORLD_HALF + 20000, 2 * WORLD_HALF + 20000), seaMat);
   sea.rotation.x = -Math.PI / 2; sea.position.set(WORLD_HALF, SEA_LEVEL, 0); group.add(sea);
   // keep the sea off the land: only the part beyond the coast shows (terrain covers it elsewhere)
 

@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
+import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1796749123';
+import { installTownShadow, TownShadow } from './shadows.js?v=1796749123';
+import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1796749123';
 import { VoxelWorld, VS } from './voxels.js?v=1796749123';
 import { DebrisSystem } from './debris.js?v=1796749123';
 import { Dummy, VARIANTS } from './dummy.js?v=1796749123';
@@ -21,6 +23,7 @@ import { Behemoth, Raid, PHASES } from './raid.js?v=1796749123';
 import { Army } from './army.js?v=1796749123';
 import { installCurvature, Space, MAX_ALT } from './space.js?v=1796749123';
 installCurvature(); // the world bends into a planet as you climb (flat at ground level)
+installTownShadow(); // the far half of the sun's shadow
 import { Relays } from './relays.js?v=1796749123';
 import { Overmind } from './mind.js?v=1796749123';
 import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1796749123';
@@ -161,7 +164,7 @@ let wfIds = null;
 buildVoxelTown(vox, (v) => { wfIds = buildWaterfront(v); });
 // below street level but in the river (not the tunnels)
 function isUnder() { return player.pos.y < -0.4 && riverK(player.pos.x, player.pos.z) <= 0; }
-const { lampLights, traffic, wetMats, lampMats, leafTime } = buildScenery(scene, renderer);
+const { group: scenery, lampLights, traffic, wetMats, lampMats, leafTime } = buildScenery(scene, renderer);
 const world = buildWorld(scene);
 const MACH = 343;
 const debris = new DebrisSystem(scene, vox, matDefs, 4500);
@@ -324,7 +327,7 @@ const fire = new FireSystem({
 });
 cars.onWreck = (c) => fire.igniteCar(c);
 const waterfront = new Waterfront({
-  scene, vox, fx, sfx, cars, props, fire, banner: (a, b, t) => banner(a, b, t), news: (t, k) => news?.(t, k),
+  scene, vox, fx, sfx, cars, props, fire, debris, banner: (a, b, t) => banner(a, b, t), news: (t, k) => news?.(t, k),
   score: (n, label) => { game.score += n; }, shake: (k) => { shake = Math.min(1, shake + k); },
 }, wfIds);
 const crowd = new Crowd({
@@ -2510,27 +2513,25 @@ function superLanding(vy) {
 
 // ---------------------------------------------------------------- post-processing + quality
 const QUALITY = [
-  { name: 'Low', pr: 0.75, shadow: 2048, ao: false, smaa: true, shafts: false, sharpen: 0, flare: false, aoSamples: 8 },
-  { name: 'Medium', pr: 1, shadow: 2048, ao: true, smaa: true, shafts: true, sharpen: 0.15, flare: true, aoSamples: 12 },
-  { name: 'High', pr: 1.25, shadow: 4096, ao: true, smaa: true, shafts: true, sharpen: 0.25, flare: true, aoSamples: 16 },
-  { name: 'Ultra', pr: 2, shadow: 4096, ao: true, smaa: true, shafts: true, sharpen: 0.3, flare: true, aoSamples: 24 },
+  { name: 'Low', pr: 0.75, shadow: 2048, ao: false, smaa: true, shafts: false, vol: 0, far: 2048, ssr: false, sharpen: 0, flare: false, aoSamples: 8 },
+  { name: 'Medium', pr: 1, shadow: 2048, ao: true, smaa: true, shafts: true, vol: 12, far: 2048, ssr: true, sharpen: 0.15, flare: true, aoSamples: 12 },
+  { name: 'High', pr: 1.25, shadow: 4096, ao: true, smaa: true, shafts: true, vol: 20, far: 4096, ssr: true, sharpen: 0.25, flare: true, aoSamples: 16 },
+  { name: 'Ultra', pr: 2, shadow: 4096, ao: true, smaa: true, shafts: true, vol: 32, far: 4096, ssr: true, sharpen: 0.3, flare: true, aoSamples: 24 },
 ];
 const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
+const scenePass = new ScenePass(scene, camera);
+composer.addPass(scenePass); bindWater(scenePass);
+const farShadow = new TownShadow(scene, sun, () => [...vox.meshes.values(), scenery, waterfront.group]);
+scenePass.after = () => farShadow.after();
 const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
 gtao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.6, thickness: 1.0, scale: 1.1, samples: 16 });
 gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
 gtao.blendIntensity = 0.9;
-{
-  // r186 made the hook private and restores only what it hid, so hide ours through its cache
-  const ov = gtao._overrideVisibility.bind(gtao);
-  gtao._overrideVisibility = () => {
-    ov();
-    const hide = [fx.fx, fx.scorch, sky, clouds, typeof flare !== 'undefined' ? flare : null];
-    for (const o of hide) if (o && o.visible) { o.visible = false; gtao._visibilityCache.push(o); }
-  };
-}
+gtao.setGBuffer(scenePass.depth); // it finds the surfaces from the scene's own depth, rather than drawing everything again
 composer.addPass(gtao);
+const volume = new VolumePass(camera, scenePass, sun, farShadow.light);
+composer.addPass(volume);
+composer.addPass(new ParticlePass(camera, scenePass, fx.dust, sun));
 // threshold above 1: only HDR emissives (eyes, lasers, sparks, bulbs) bloom, never lit surfaces
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.55, 1.0);
 composer.addPass(bloom);
@@ -2681,6 +2682,7 @@ function setQuality(q, manual = false) {
     sun.shadow.mapSize.set(Q.shadow, Q.shadow);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }
+  farShadow.setSize(Q.far); setWaterQuality(Q.ssr); if (Q.vol) volume.setSteps(Q.vol);
   gtao.enabled = Q.ao; smaa.enabled = Q.smaa;
   gtao.updateGtaoMaterial({ samples: Q.aoSamples });
   finish.uniforms.uSharp.value = Q.sharpen; setTexel?.();
@@ -2938,6 +2940,24 @@ function updateSpace() {
   clouds.material.uniforms.uHigh.value = 1 - smooth(700, 2400, y);
 }
 
+// what the lit air, the smoke and the water need to know about the light this frame
+const sunView = new THREE.Vector3();
+function updateLitAir(dt) {
+  farShadow.update(dt, sunDir, vox.total);
+  updateWater(dt, time, camera);
+  const out = pocket.inside || rift.inside || isUnder(), R = atmo.rain, F = atmo.fog;
+  // clear air has a little haze in it, rain a bit more, fog a lot; under rain cloud there's hardly a sun to scatter
+  volume.enabled = QUALITY[quality].vol > 0 && !out && camera.position.y < 400;
+  volume.u.uDensity.value = (0.0032 + 0.003 * R + 0.012 * F) * (1 - smooth(120, 400, camera.position.y));
+  volume.u.uSun.value.copy(sunDir); volume.u.uTime.value = time;
+  volume.mix.material.uniforms.uCol.value.copy(sun.color).multiplyScalar(sun.intensity * 0.11 * (1 - 0.6 * F));
+  const d = fx.dust.uniforms;
+  d.uSunV.value.copy(sunView.copy(sunDir).transformDirection(camera.matrixWorldInverse));
+  d.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity * 0.17);
+  d.uSky.value.copy(hemi.color).lerp(tc.set(0xffffff), 0.6).multiplyScalar(0.12 + 0.36 * hemi.intensity);
+  d.uFogC.value.copy(scene.fog.color); d.uFogD.value = scene.fog.density;
+}
+
 let lampT = 0;
 function updateSunShadow() {
   const t = new THREE.Vector3(player.pos.x, Math.max(groundH(player.pos.x, player.pos.z), player.pos.y - 30), player.pos.z);
@@ -3071,6 +3091,8 @@ function updateWading(dt) {
   if (w == null || player.pos.y > w) { wetT = 0; return; }
   const depth = w - player.pos.y;
   if (wetT === 0 && v.y < -8) { sfx.crumble(80); for (let i = 0; i < 24; i++) fx.dust.emit(tmp.set(player.pos.x, w + 0.2, player.pos.z), rndVec(tmp2, 7).setY(5 + Math.random() * 9), new THREE.Color(0.85, 0.9, 0.95), 1.4, 1.2, 1.8, 0.5); }
+  if (wetT === 0) ripple(player.pos.x, player.pos.z, 1.2);
+  if (Math.hypot(v.x, v.z) > 1 && Math.floor(wetT * 4) !== Math.floor((wetT + dt) * 4)) ripple(player.pos.x, player.pos.z, 0.45);
   wetT += dt;
   if (!player.flying) {
     const drag = Math.min(1, depth / 1.4) * 2.2;
@@ -3238,6 +3260,7 @@ function tick(rdt) {
   clouds.position.copy(camera.position); clouds.material.uniforms.uTime.value = time;
   updateGame(rdt);
   updateAtmo(rdt);
+  updateLitAir(rdt);
   updateHud(rdt);
 }
 // advance the game without rendering (used by automated tests)
