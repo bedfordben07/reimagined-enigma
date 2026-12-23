@@ -6,6 +6,8 @@ export const VS = 0.5;
 
 const _m = new THREE.Matrix4();
 const _c = new THREE.Color();
+// the six neighbours of a block, in the bit order aBlk uses (see blockfx.js)
+const FACES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
 export class VoxelWorld {
   constructor(scene, matDefs) {
@@ -22,7 +24,9 @@ export class VoxelWorld {
     this.meshes = new Map(); this.cells = new Map(); this.slot = new Map();
     this.dirty = new Set();
     this.geo = new THREE.BoxGeometry(1, 1, 1);
-    this.range = new Map();
+    this.range = new Map(); this.blkRange = new Map();
+    this.broken = new Uint8Array(Math.ceil(this.occ.length / 8)); // one bit per cell: masonry knocked out of here
+    this.touched = []; // cells that changed since the last flush
     this.integrityTimer = 0;
     this.total = 0;
   }
@@ -57,10 +61,57 @@ export class VoxelWorld {
     }
   }
 
+  // which sides of a block show (nothing there, or a recessed window pane); at(i) gives the material in a cell
+  openFaces(x, y, z, at) {
+    let bits = 0;
+    for (let f = 0; f < 6; f++) {
+      const X = x + FACES[f][0], Y = y + FACES[f][1], Z = z + FACES[f][2];
+      if (Y < 0) continue; // the ground
+      const m = this.inb(X, Y, Z) ? at(this.idx(X, Y, Z)) : 0;
+      if (!m || this.matDefs[m].glass) bits |= 1 << f;
+    }
+    return bits;
+  }
+  // which corners of a block touch a cell that has lost its masonry
+  brokenCorners(x, y, z) {
+    let bits = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!this.inb(x + dx, y + dy, z + dz)) continue;
+      const i = this.idx(x + dx, y + dy, z + dz);
+      if (!(this.broken[i >> 3] & (1 << (i & 7)))) continue;
+      for (let c = 0; c < 8; c++) {
+        const cx = c & 1, cy = (c >> 1) & 1, cz = c >> 2;
+        if ((dx === 0 || (dx > 0) === (cx > 0)) && (dy === 0 || (dy > 0) === (cy > 0)) && (dz === 0 || (dz > 0) === (cz > 0))) bits |= 1 << c;
+      }
+    }
+    return bits;
+  }
+  _setBroken(i, on) { if (on) this.broken[i >> 3] |= 1 << (i & 7); else this.broken[i >> 3] &= ~(1 << (i & 7)); }
+
+  // Update the look of the blocks round every cell that changed (once a frame, however many went).
+  _refreshTouched() {
+    if (!this.touched.length) return;
+    const at = (i) => this.occ[i], seen = new Set();
+    for (const t of this.touched) {
+      const [x, y, z] = this.decode(t);
+      for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        if (!this.inb(x + dx, y + dy, z + dz)) continue;
+        const i = this.idx(x + dx, y + dy, z + dz), m = this.occ[i];
+        if (!m || this.matDefs[m].plain || seen.has(i)) continue;
+        seen.add(i);
+        const s = this.slot.get(i); if (s === undefined) continue;
+        const key = this._key(m, i);
+        this.meshes.get(key).geometry.attributes.aBlk.array[s] = this.openFaces(x + dx, y + dy, z + dz, at) + 64 * this.brokenCorners(x + dx, y + dy, z + dz);
+        this._mark(key, s, this.blkRange);
+      }
+    }
+    this.touched.length = 0;
+  }
+
   reset() {
-    for (const m of this.meshes.values()) { this.scene.remove(m); m.dispose(); }
-    this.meshes.clear(); this.cells.clear(); this.range.clear(); this.slot.clear();
-    this.occ.fill(0); this.bcol.fill(0);
+    for (const m of this.meshes.values()) { this.scene.remove(m); m.geometry.dispose(); m.dispose(); }
+    this.meshes.clear(); this.cells.clear(); this.range.clear(); this.blkRange.clear(); this.slot.clear();
+    this.occ.fill(0); this.bcol.fill(0); this.broken.fill(0); this.touched.length = 0;
     this.buildings = [null]; this.dirty.clear();
   }
 
@@ -94,17 +145,21 @@ export class VoxelWorld {
     const v = new THREE.Vector3();
     let h = 1234567;
     const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
+    const at = (i) => this.occ[i];
     this.total = 0;
     for (const [key, list] of lists) {
       const m = Math.floor(key / 256);
       counts[m] += list.length;
       const def = this.matDefs[m];
-      const mesh = new THREE.InstancedMesh(this.geo, def.material, list.length);
+      const geo = this.geo.clone(), blk = new Float32Array(list.length);
+      geo.setAttribute('aBlk', new THREE.InstancedBufferAttribute(blk, 1).setUsage(THREE.DynamicDrawUsage));
+      const mesh = new THREE.InstancedMesh(geo, def.material, list.length);
       mesh.castShadow = true; mesh.receiveShadow = true;
       const cells = new Int32Array(list.length);
       for (let s = 0; s < list.length; s++) {
         const i = list[s]; const [x, y, z] = this.decode(i);
         this.center(x, y, z, v);
+        if (!def.plain) blk[s] = this.openFaces(x, y, z, at);
         if (def.glass) {
           // recess window panes: thin along the wall's normal so the surrounding blocks form a reveal
           const thinX = !this.solid(x - 1, y, z) && !this.solid(x + 1, y, z);
@@ -126,13 +181,13 @@ export class VoxelWorld {
       this.scene.add(mesh);
       this.meshes.set(key, mesh); this.cells.set(key, cells);
       this.total += list.length;
-      this.range.set(key, [Infinity, -1]);
+      this.range.set(key, [Infinity, -1]); this.blkRange.set(key, [Infinity, -1]);
     }
     return counts;
   }
 
-  _mark(key, s) {
-    const r = this.range.get(key);
+  _mark(key, s, ranges = this.range) {
+    const r = ranges.get(key);
     if (s < r[0]) r[0] = s; if (s > r[1]) r[1] = s;
   }
 
@@ -151,12 +206,15 @@ export class VoxelWorld {
       const a = mesh.instanceMatrix.array, c = mesh.instanceColor.array;
       for (let k = 0; k < 16; k++) a[s * 16 + k] = a[last * 16 + k];
       for (let k = 0; k < 3; k++) c[s * 3 + k] = c[last * 3 + k];
+      const b = mesh.geometry.attributes.aBlk.array; b[s] = b[last];
       const mi = cells[last]; cells[s] = mi; this.slot.set(mi, s);
-      this._mark(key, s);
+      this._mark(key, s); this._mark(key, s, this.blkRange);
     }
     mesh.count = last;
     this.slot.delete(i);
     this.occ[i] = 0;
+    if (!this.matDefs[m].glass) this._setBroken(i, true); // a popped window leaves a clean frame
+    this.touched.push(i);
     const b = this.bcol[i % this.nxz];
     if (b) this.dirty.add(b);
     this.total--;
@@ -173,7 +231,9 @@ export class VoxelWorld {
     mesh.instanceMatrix.array.set(mat16, s * 16); mesh.instanceColor.array.set(col3, s * 3);
     cells[s] = i; this.slot.set(i, s); mesh.count = s + 1;
     this.occ[i] = m; this.total++;
-    this._mark(key, s);
+    this._setBroken(i, false); this.touched.push(i);
+    mesh.geometry.attributes.aBlk.array[s] = 0; // worked out at the next flush
+    this._mark(key, s); this._mark(key, s, this.blkRange);
   }
 
   // Remove blocks inside a sphere (with a ragged edge). Returns [{x,y,z,m,color}]
@@ -350,7 +410,14 @@ export class VoxelWorld {
   }
 
   flush() {
+    this._refreshTouched();
     for (const [key, mesh] of this.meshes) {
+      const br = this.blkRange.get(key);
+      if (br[1] >= 0) {
+        const a = mesh.geometry.attributes.aBlk;
+        a.clearUpdateRanges(); a.addUpdateRange(br[0], br[1] - br[0] + 1); a.needsUpdate = true;
+        br[0] = Infinity; br[1] = -1;
+      }
       const r = this.range.get(key);
       if (r[1] >= 0) {
         mesh.instanceMatrix.clearUpdateRanges();

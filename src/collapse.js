@@ -16,7 +16,7 @@ export class Collapses {
   }
 
   clear() { for (const C of this.list) this._dispose(C); this.list.length = 0; }
-  _dispose(C) { this.g.scene.remove(C.group); for (const m of C.meshes) m.dispose(); }
+  _dispose(C) { this.g.scene.remove(C.group); for (const m of C.meshes) { m.geometry.dispose(); m.dispose(); } }
 
   // cells: [{x,y,z,m,color}] already removed from the voxel world; info.hinge: world points it pivots on
   add(cells, info, hint, opts = {}) {
@@ -43,11 +43,14 @@ export class Collapses {
     // instanced meshes per material, positioned relative to the pivot
     const byM = new Map();
     for (const c of cells) { let l = byM.get(c.m); if (!l) byM.set(c.m, (l = [])); l.push(c); }
+    const here = new Map(cells.map((c) => [vox.idx(c.x, c.y, c.z), c.m])), at = (i) => here.get(i); // for the bevels
     const group = new THREE.Group(); group.position.copy(pivot);
     const meshes = [];
     for (const [m, l] of byM) {
       const def = matDefs[m]; if (!def) continue;
-      const mesh = new THREE.InstancedMesh(this.geo, def.material, l.length);
+      const geo = this.geo.clone();
+      if (!def.plain) geo.setAttribute('aBlk', new THREE.InstancedBufferAttribute(Float32Array.from(l, (c) => vox.openFaces(c.x, c.y, c.z, at)), 1));
+      const mesh = new THREE.InstancedMesh(geo, def.material, l.length);
       mesh.castShadow = true; mesh.receiveShadow = true;
       l.forEach((c, k) => { vox.center(c.x, c.y, c.z, p).sub(pivot); _m.makeTranslation(p.x, p.y, p.z); mesh.setMatrixAt(k, _m); mesh.setColorAt(k, c.color); });
       mesh.computeBoundingSphere(); mesh.frustumCulled = false;

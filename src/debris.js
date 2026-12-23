@@ -2,6 +2,7 @@
 // sphere contacts between chunks, and sleeping so settled piles cost nothing.
 import * as THREE from 'three';
 import { VS } from './voxels.js?v=1796749123';
+import { rubbleGeometry } from './blockfx.js?v=1796749123';
 
 const G = -20;
 const _m = new THREE.Matrix4();
@@ -17,7 +18,7 @@ const CORNERS = [];
 for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) CORNERS.push(new THREE.Vector3(x, y, z));
 
 function chunkGeometry(seed) {
-  // A box with each corner nudged so pieces look like broken masonry rather than perfect cubes.
+  // A box with each corner nudged: shards of glass (masonry uses rubbleGeometry).
   const g = new THREE.BoxGeometry(1, 1, 1);
   const pos = g.attributes.position;
   const jit = new Map();
@@ -42,7 +43,7 @@ export class DebrisSystem {
     this.onVoxelImpact = null;
     this.dirtyMat = new Set();
     for (let m = 1; m < matDefs.length; m++) {
-      const mesh = new THREE.InstancedMesh(chunkGeometry(m + 3), matDefs[m].material, cap);
+      const mesh = new THREE.InstancedMesh(matDefs[m].glass ? chunkGeometry(m + 3) : rubbleGeometry(m + 3), matDefs[m].material, cap);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.count = 0; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
