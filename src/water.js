@@ -78,6 +78,8 @@ export function waterMaterial({ color, clarity = 2, flow = [0, 0], chop = 1, swe
           if (fd > uFront) discard;
           gFlood = smoothstep(14.0, 0.0, uFront - fd);
         #endif`)
+      // only the sun glints on water: the fill light that follows the camera would draw a false streak
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('i < NUM_DIR_LIGHTS', 'i < 1'))
       .replace('#include <normal_fragment_maps>', `
         {
           float vd = length(vViewPosition);
@@ -107,14 +109,14 @@ export function waterMaterial({ color, clarity = 2, flow = [0, 0], chop = 1, swe
         float bz = viewZ(buv) - zHere; if (bz < 0.0) { buv = suv; bz = under; }
         float ray = length(vViewPosition) / zHere;
         float path = bz * ray, deep = path * abs(normalize(vWater - cameraPosition).y); // metres of water along the ray, and straight down
-        vec3 through = exp(-path / uClear * vec3(1.5, 0.85, 1.0));
+        vec3 through = exp(-path / uClear * vec3(1.3, 0.92, 1.05) - zHere / 700.0); // from the air, water reads as water, not as its bed
         vec3 body = totalDiffuse * (1.0 + 0.5 * uSwell);
         // foam in the shallows and against anything standing in the water, broken up by noise and moving with it
         vec2 fp = vWater.xz - uFlow * uTime;
         float tex = wn(fp * 1.7 + uTime * 0.25) * 0.55 + wn(fp * 5.1 - uTime * 0.4) * 0.45;
         float shore = exp(-under * ray * abs(normalize(vWater - cameraPosition).y) * 1.6);
         gFoam = smoothstep(0.62, 0.95, shore * 0.75 + tex * 0.5 + 0.06 * sin(deep * 7.0 - uTime * 1.6)) * step(0.0005, under) * uFoam;
-        gFoam += smoothstep(0.35, 1.0, gRing) * 0.4;
+        gFoam += smoothstep(0.3, 1.0, gRing * (0.5 + tex)) * 0.28;
         #ifdef FLOOD
           gFoam += gFlood * (0.4 + 0.7 * tex) + smoothstep(0.72, 0.95, wn(fp * 0.35 - uTime * 0.6)) * 0.12;
         #endif

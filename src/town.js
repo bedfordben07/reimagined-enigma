@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { VS } from './voxels.js?v=1796749123';
 import * as T from './textures.js?v=1796749123';
+import { landMaterial, weathered, leafCardTex, leafCardGeometry, trunkGeometry } from './land.js?v=1796749123';
 import { blockSurface } from './blockfx.js?v=1796749123';
 import { RIVER } from './world.js?v=1796749123';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -48,6 +49,9 @@ export function makeVoxelMaterials() {
   // bevels and ragged breaks for everything but glass, signs and screens (they glint too brightly)
   const PLAIN = new Set([MAT.GLASS, MAT.GLASS_LIT, MAT.SIGN_WARM, MAT.SIGN_CYAN, MAT.SIGN_PINK, MAT.SCREEN]);
   defs.forEach((d, m) => { if (!d) return; d.plain = PLAIN.has(m); if (!d.plain) blockSurface(d.material); });
+  // the outdoor materials pick up weather; shop signs and furniture don't
+  for (const m of [MAT.BRICK, MAT.BRICK_TAN, MAT.PLASTER, MAT.PLASTER_BLUE, MAT.CONCRETE, MAT.TRIM, MAT.TRIM_DARK, MAT.ROOF, MAT.TILE, MAT.STEEL, MAT.CONT_R, MAT.CONT_B, MAT.CONT_O, MAT.CONT_G, MAT.HULL, MAT.BRIDGE]) weathered(defs[m].material);
+  for (const m of [MAT.GLASS, MAT.GLASS_LIT]) weathered(defs[m].material, { glass: true });
   return defs;
 }
 
@@ -589,7 +593,17 @@ export function buildScenery(scene, renderer) {
   gShape.holes.push(new THREE.Path([new THREE.Vector2(RIVER.x0, -(gSize / 2 - 1)), new THREE.Vector2(RIVER.x1, -(gSize / 2 - 1)), new THREE.Vector2(RIVER.x1, -RIVER.z0), new THREE.Vector2(RIVER.x0, -RIVER.z0)]));
   setRep(grass, [1 / 6, 1 / 6]);
   const ground = new THREE.Mesh(new THREE.ShapeGeometry(gShape), new THREE.MeshStandardMaterial({ map: grass.map, normalMap: grass.normalMap, aoMap: grass.ormMap, roughnessMap: grass.ormMap, roughness: 1 }));
+  // away from the streets the turf takes on the colour of the open land, so its square edge doesn't show from the air
+  ground.material.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vTown;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTown = (modelMatrix * vec4(position, 1.0)).xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vTown;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float out1 = smoothstep(300.0, 560.0, max(abs(vTown.x), abs(vTown.y)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.125, 0.215, 0.06) * (0.6 + 4.0 * dot(diffuseColor.rgb, vec3(0.3333))), out1);`);
+  };
+  ground.material.customProgramCacheKey = () => 'turf';
   wetMats.push(ground.material);
+  ground.position.y = -0.03; // clear of the roads: over triangles this big, depth rounding let the grass poke through them
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; group.add(ground);
 
   // roads
@@ -635,7 +649,7 @@ export function buildScenery(scene, renderer) {
   bays.count = bi; bays.receiveShadow = true; group.add(bays);
 
   // lane markings
-  const dashMat = new THREE.MeshStandardMaterial({ color: 0xe8e2c8, roughness: 0.7, metalness: 0 });
+  const dashMat = new THREE.MeshStandardMaterial({ color: 0xb5b09c, /* worn paint: any whiter and it glows in the sun */ roughness: 0.7, metalness: 0 });
   const dashGeo = new THREE.PlaneGeometry(0.18, 2.4); dashGeo.rotateX(-Math.PI / 2);
   const dashes = new THREE.InstancedMesh(dashGeo, dashMat, 1200); let di = 0;
   const m4 = new THREE.Matrix4();
@@ -779,7 +793,7 @@ export function buildScenery(scene, renderer) {
         float rim = pow(1.0 - abs(dot(normalize(vNormal), vec3(0.0, 0.0, 1.0))), 2.0);
         totalEmissiveRadiance += diffuseColor.rgb * vec3(0.55, 0.7, 0.2) * rim * 0.22;`);
   };
-  const trunkGeo = new THREE.CylinderGeometry(0.14, 0.24, 3.2, 8); trunkGeo.translate(0, 1.6, 0);
+  const trunkGeo = trunkGeometry(21);
   let leafGeo = new THREE.IcosahedronGeometry(1, 4);
   leafGeo.deleteAttribute('normal'); leafGeo.deleteAttribute('uv');
   leafGeo = mergeVertices(leafGeo);
@@ -824,11 +838,25 @@ export function buildScenery(scene, renderer) {
       li++;
     }
   });
-  trunks.castShadow = leaves.castShadow = true; trunks.receiveShadow = leaves.receiveShadow = true;
-  group.add(trunks, leaves);
+  // a coat of leaf cards over every clump, so crowns have ragged, see-through edges rather than a smooth skin
+  const cardMat = new THREE.MeshStandardMaterial({ map: leafCardTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7, vertexColors: true });
+  cardMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = leafTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec3 tp = instanceMatrix[3].xyz; float ph = tp.x * 0.37 + tp.z * 0.23;
+        transformed += vec3(1.0, 0.3, 0.6) * ((sin(uTime * 1.3 + ph) * 0.06 + sin(uTime * 2.9 + ph * 1.7) * 0.025) * (position.y + 1.0) + sin(uTime * 5.0 + ph + position.x * 5.0 + position.z * 7.0) * 0.018);`);
+    // a leaf lights the same whichever side you see, and lets some sun through
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.5, 0.62, 0.15) * 0.3;');
+  };
+  const cards = new THREE.InstancedMesh(leafCardGeometry(31), cardMat, li);
+  for (let i = 0; i < li; i++) { leaves.getMatrixAt(i, m4); cards.setMatrixAt(i, m4); leaves.getColorAt(i, c); cards.setColorAt(i, c.multiplyScalar(1.05)); }
+  for (let i = 0; i < li; i++) { leaves.getMatrixAt(i, m4); m4.scale(new THREE.Vector3(0.86, 0.86, 0.86)); leaves.setMatrixAt(i, m4); leaves.getColorAt(i, c); leaves.setColorAt(i, c.multiplyScalar(0.6)); }
+  trunks.castShadow = cards.castShadow = true; trunks.receiveShadow = leaves.receiveShadow = cards.receiveShadow = true;
+  group.add(trunks, leaves, cards);
 
   // distant hills to close the horizon
-  const hillMat = new THREE.MeshStandardMaterial({ color: 0x55663f, roughness: 1 });
+  const hillMat = landMaterial({ snow: 9999, sea: -99, rock: 0.15 });
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + r() * 0.2, d = 470 + r() * 90;
     const h = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);

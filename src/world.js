@@ -4,6 +4,7 @@
 // the slopes. The town is the only city: the countryside around it is open ground (the army's base is out
 // there). The far-city tower code is kept but the list is empty.
 import * as THREE from 'three';
+import { landMaterial, pineGeometry, oakGeometry, rockGeometry } from './land.js?v=1796749123';
 import { waterMaterial, waterMesh } from './water.js?v=1796749123';
 
 // Map size: 'town' (just the town and fields), 'mid' (~10 km of countryside around it), 'big' (24 km).
@@ -119,7 +120,7 @@ export function buildWorld(scene) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.computeVertexNormals();
-  const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
+  const terrain = new THREE.Mesh(geo, landMaterial({ snow: CFG.ridgeH * 0.55, sea: SEA_LEVEL }));
   terrain.receiveShadow = true;
   group.add(terrain);
 
@@ -130,7 +131,6 @@ export function buildWorld(scene) {
   // keep the sea off the land: only the part beyond the coast shows (terrain covers it elsewhere)
 
   // forests: instanced trees on gentle grassy slopes
-  const treeGeo = mergeTree();
   const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   const trees = [];
   let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -146,10 +146,38 @@ export function buildWorld(scene) {
     if (sl > 0.5) continue;
     trees.push([x, h, z, 0.7 + rnd() * 0.9, rnd() * 6.28]);
   }
-  const tm = new THREE.InstancedMesh(treeGeo, treeMat, trees.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-  trees.forEach(([x, h, z, sc, yaw], i) => { m.compose(p.set(x, h - 0.5, z), q.setFromAxisAngle(UP, yaw), s.set(sc * 9, sc * 9, sc * 9)); tm.setMatrixAt(i, m); });
-  tm.castShadow = false; tm.receiveShadow = true; group.add(tm);
+  // four kinds: conifers take over as you climb, broadleaves keep to the low ground. Split into 6 km squares so
+  // the forests behind you aren't drawn
+  const kinds = [pineGeometry(5), pineGeometry(6), oakGeometry(7), oakGeometry(8)], tint = new THREE.Color();
+  const scatter = (list, geos, mat, place) => {
+    const cells = new Map();
+    for (const it of list) { const k = `${it.kind},${Math.floor(it.x / 6000)},${Math.floor(it.z / 6000)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(it); }
+    for (const l of cells.values()) {
+      const im = new THREE.InstancedMesh(geos[l[0].kind], mat, l.length);
+      l.forEach((it, i) => { place(it); im.setMatrixAt(i, m); im.setColorAt(i, tint); });
+      im.receiveShadow = true; group.add(im);
+    }
+  };
+  scatter(trees.map(([x, y, z, sc, yaw]) => ({ x, y, z, sc, yaw, kind: (rnd() < sstep(20, 220, y) * 0.8 + 0.15 ? 0 : 2) + (rnd() < 0.5 ? 0 : 1) })), kinds, treeMat, (t) => {
+    const k = t.sc * (t.kind < 2 ? 9 : 7.5);
+    m.compose(p.set(t.x, t.y - 0.6, t.z), q.setFromAxisAngle(UP, t.yaw), s.set(k * (0.85 + rnd() * 0.3), k, k * (0.85 + rnd() * 0.3)));
+    const b = 0.8 + rnd() * 0.45; tint.setRGB(b * (0.9 + rnd() * 0.35), b, b * 0.9);
+  });
+  // boulders: thick on the steep ground and along the shore, now and then alone in a field
+  const rocks = [];
+  for (let i = 0; i < 26000 && rocks.length < 2600; i++) {
+    const a = rnd() * 6.283, rr = FLAT_R + 60 + Math.pow(rnd(), 1.5) * WORLD_HALF * 0.85, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+    if (Math.hypot(x - TOWN2.x, z - TOWN2.z) < TOWN2.r + 40 || riverK(x, z) > 0) continue;
+    const y = terrainH(x, z); if (y < SEA_LEVEL - 1.5) continue;
+    const sl = Math.hypot(terrainH(x + 8, z) - y, terrainH(x, z + 8) - y) / 8;
+    if (rnd() > 0.05 + sl * 1.6 + (y < SEA_LEVEL + 3 ? 0.5 : 0)) continue;
+    rocks.push({ x, y, z, sc: 1.2 + Math.pow(rnd(), 4) * 13, kind: Math.floor(rnd() * 3) });
+  }
+  scatter(rocks, [rockGeometry(11), rockGeometry(12), rockGeometry(13)], new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), (t) => {
+    m.compose(p.set(t.x, t.y + t.sc * 0.08 - 0.35, t.z), q.setFromEuler(new THREE.Euler(rnd() * 0.5, rnd() * 6.28, rnd() * 0.5)), s.set(t.sc * (0.8 + rnd() * 0.5), t.sc * (0.7 + rnd() * 0.4), t.sc));
+    tint.setScalar(0.8 + rnd() * 0.5);
+  });
 
   // cities
   const towers = buildCities(group);
@@ -182,12 +210,6 @@ function mergeGeos(list) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
-}
-function mergeTree() {
-  const trunk = new THREE.CylinderGeometry(0.06, 0.09, 0.5, 5); trunk.translate(0, 0.25, 0);
-  const c1 = new THREE.ConeGeometry(0.42, 0.8, 7); c1.translate(0, 0.75, 0);
-  const c2 = new THREE.ConeGeometry(0.32, 0.65, 7); c2.translate(0, 1.1, 0);
-  return mergeGeos([[trunk, new THREE.Color(0.3, 0.2, 0.12)], [c1, new THREE.Color(0.13, 0.3, 0.14)], [c2, new THREE.Color(0.16, 0.34, 0.16)]]);
 }
 function mergeCloud() {
   const parts = [];

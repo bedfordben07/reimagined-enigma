@@ -9,6 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
 import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1796749123';
 import { installTownShadow, TownShadow } from './shadows.js?v=1796749123';
+import { wet } from './land.js?v=1796749123';
 import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1796749123';
 import { VoxelWorld, VS } from './voxels.js?v=1796749123';
 import { DebrisSystem } from './debris.js?v=1796749123';
@@ -1542,7 +1543,7 @@ function updatePlaces() {
 }
 function rebuildTown() {
   rebuild?.reset(); blocks?.reset('town2');
-  debris.clear(); collapses.clear(); puddles.clear(); life.reset(); cata.on = false; cata.queue.length = 0; buildVoxelTown(vox, (v) => { buildWaterfront(v); }); waterfront.reset(); crowd.reset(); for (const L of landmarks) { L.rem = 0; L.gone = false; } hot.k = 0; fx.clearScorch(); relays.build(); mind.setRelays(relays.alive, relays.total, true); under.clear(); train.newTrain(); RW.snaps.length = 0; RW.log.length = 0;
+  debris.clear(); collapses.clear(); puddles.clear(); life.reset(); cata.on = false; cata.queue.length = 0; buildVoxelTown(vox, (v) => { buildWaterfront(v); }); waterfront.reset(); farShadow.invalidate(); crowd.reset(); for (const L of landmarks) { L.rem = 0; L.gone = false; } hot.k = 0; fx.clearScorch(); relays.build(); mind.setRelays(relays.alive, relays.total, true); under.clear(); train.newTrain(); RW.snaps.length = 0; RW.log.length = 0;
   player.holding = false; player.throwWind = 0; if (player.holdingCar) { cars.release(player.holdingCar, new THREE.Vector3(), null); player.holdingCar = null; }
 }
 
@@ -2858,6 +2859,7 @@ function updateAtmo(dt) {
   matDefs[MAT.GLASS_LIT].material.emissiveIntensity = 0.9 + 2.2 * nk;
   for (const m of [MAT.SIGN_WARM, MAT.SIGN_CYAN, MAT.SIGN_PINK]) matDefs[m].material.emissiveIntensity = 1.5 + 2.5 * nk;
   // wet streets turn glossy
+  wet.value = Math.min(1, R * 1.1);
   for (const m of wetMats) { m.roughness = 1 - 0.6 * R; m.envMapIntensity = 1 + 1.2 * R; }
   // re-capture reflections every so often as the light changes
   const dh = Math.abs(((h - atmo.bakeHour + 36) % 24) - 12);
@@ -2950,12 +2952,12 @@ function updateLitAir(dt) {
   const out = pocket.inside || rift.inside || isUnder(), R = atmo.rain, F = atmo.fog;
   // clear air has a little haze in it, rain a bit more, fog a lot; under rain cloud there's hardly a sun to scatter
   volume.enabled = QUALITY[quality].vol > 0 && !out && camera.position.y < 400;
-  volume.u.uDensity.value = (0.0032 + 0.003 * R + 0.012 * F) * (1 - smooth(120, 400, camera.position.y));
+  volume.u.uDensity.value = (0.005 + 0.002 * R + 0.012 * F) * (1 - smooth(120, 400, camera.position.y)) * (1 - smooth(350, 800, Math.hypot(camera.position.x - 100, camera.position.z))); // beams need something to cast them
   volume.u.uSun.value.copy(sunDir); volume.u.uTime.value = time;
-  volume.mix.material.uniforms.uCol.value.copy(sun.color).multiplyScalar(sun.intensity * 0.11 * (1 - 0.6 * F));
+  volume.mix.material.uniforms.uCol.value.copy(sun.color).multiplyScalar(sun.intensity * 0.085 * (1 - 0.6 * F));
   const d = fx.dust.uniforms;
   d.uSunV.value.copy(sunView.copy(sunDir).transformDirection(camera.matrixWorldInverse));
-  d.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity * 0.17);
+  d.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity * 0.12);
   d.uSky.value.copy(hemi.color).lerp(tc.set(0xffffff), 0.6).multiplyScalar(0.12 + 0.36 * hemi.intensity);
   d.uFogC.value.copy(scene.fog.color); d.uFogD.value = scene.fog.density;
 }

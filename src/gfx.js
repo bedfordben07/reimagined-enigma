@@ -83,11 +83,11 @@ export class VolumePass extends Pass {
             float dt = max(0.0, t - prev); prev = t;
             vec3 p = uEye + dir * t;
             float den = uDensity * exp(-max(p.y, 0.0) / 38.0) * (0.45 + 1.1 * n3(p * vec3(0.07, 0.11, 0.07) + vec3(uTime * 0.12, 0.0, uTime * 0.05)));
-            sum += tr * den * dt * lit(p);
+            sum += tr * den * dt * (lit(p) - 0.62);  // the scene's haze already holds the average, so shaded air comes out darker than it
             tr *= exp(-den * dt);
           }
-          float c = dot(dir, uSun), g = 0.62;
-          float phase = 0.35 + 0.65 * (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*c, 1.5);
+          float c = dot(dir, uSun), g = 0.5;
+          float phase = 0.4 + 0.6 * (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*c, 1.5);
           gl_FragColor = vec4(sum * phase, min(dist, 4000.0), 0.0, 1.0);
         }`,
     }));
@@ -104,7 +104,7 @@ export class VolumePass extends Pass {
             float k = exp(-abs(s.y - d) / (0.06 * d + 0.3)) + 1e-4;
             a += s.x * k; w += k;
           }
-          gl_FragColor = vec4(base.rgb + uCol * a / w, base.a);
+          gl_FragColor = vec4(max(base.rgb * 0.72, base.rgb + uCol * a / w), base.a);
         }`,
     }));
   }

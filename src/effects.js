@@ -60,10 +60,10 @@ class DustSystem {
           vec3 smoke = vC.rgb * (uSky * (0.75 + 0.25 * nrm.y) + uSunC * vSun * (wrap + thru)) * (0.72 + 0.5 * n);
           // fire cools from the middle outward and as it climbs
           float heat = clamp(body * 1.1 + (n - 0.5) * 1.6 - vD.y * 0.85, 0.0, 1.0);
-          vec3 fire = vC.rgb * mix(vec3(0.16, 0.03, 0.01), mix(vec3(0.95, 0.5, 0.25), vec3(1.35, 1.3, 1.1), smoothstep(0.45, 0.95, heat)), smoothstep(0.0, 0.5, heat));
+          vec3 fire = vC.rgb * 0.6 * mix(vec3(0.16, 0.03, 0.01), mix(vec3(0.95, 0.5, 0.25), vec3(1.35, 1.3, 1.1), smoothstep(0.45, 0.95, heat)), smoothstep(0.0, 0.5, heat));
           float f = 1.0 - exp(-uFogD * uFogD * vZ * vZ);
           col = mix(mix(smoke, uFogC, f), fire * (1.0 - f), glow);
-          gl_FragColor = vec4(col * al, al * mix(1.0, 0.35, glow));
+          gl_FragColor = vec4(col * al, al * mix(1.0, 0.7, glow));
         }`,
     });
     this.points = new THREE.Points(g, m); this.points.frustumCulled = false; this.points.matrixAutoUpdate = false;
