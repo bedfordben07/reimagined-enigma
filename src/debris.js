@@ -1,8 +1,8 @@
 // Rigid-body rubble: cube chunks with corner contacts against the ground and voxel world,
 // sphere contacts between chunks, and sleeping so settled piles cost nothing.
 import * as THREE from 'three';
-import { VS } from './voxels.js?v=1798068511';
-import { rubbleGeometry } from './blockfx.js?v=1798068511';
+import { VS } from './voxels.js?v=1798101375';
+import { rubbleGeometry } from './blockfx.js?v=1798101375';
 
 const G = -20;
 const _m = new THREE.Matrix4();

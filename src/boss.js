@@ -3,10 +3,9 @@
 // off chunks of building to throw, and sweeps a heat beam from its eyes. Everything that hurts the dummy
 // hurts it too: punches, blasts, missiles, meteors, the laser.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798068511';
-import { retint } from './heroes.js?v=1798068511';
-import { satinTex, pbr } from './textures.js?v=1798068511';
-import { groundH } from './world.js?v=1798068511';
+import { Robot } from './robot.js?v=1798101375';
+import { COLOSSUS, WARLORD, PRIME } from './designs.js?v=1798101375';
+import { groundH } from './world.js?v=1798101375';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _r1 = new THREE.Vector3(), _r2 = new THREE.Vector3();
 const inTown = (x, z) => x > -182 && x < 382 && Math.abs(z) < 182; // the voxel town and the waterfront
@@ -32,17 +31,11 @@ export class Colossus {
     this.rockMat = new THREE.MeshStandardMaterial({ color: 0x8a8278, roughness: 0.95, flatShading: true });
   }
 
-  _build() {
-    const r = new Robot();
-    retint(r, {
-      silver: pbr(satinTex(81, '#2a2c31', 0.3), { metalness: 0.9, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 1.6 }, THREE.MeshPhysicalMaterial),
-      steel: pbr(satinTex(82, '#7a1414', 0.32), { metalness: 0.85 }),
-      graphite: pbr(satinTex(83, '#141518', 0.4), { metalness: 0.8 }),
-    }, 0xff2010, 0xff3010);
-    r.eyeIntensity = 12;
+  _build() { this.robot = this._rig(COLOSSUS, 12); }
+  _rig(design, eyes) {
+    const eye = design.mats().eye.emissive, r = new Robot(design, { name: this.name, eyeIntensity: eyes, eyeColor: eye.clone(), laserGlow: eye.clone().multiplyScalar(4) });
     r.root.scale.setScalar(this.S);
-    r.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
-    this.robot = r;
+    return r;
   }
 
   spawn(near, level = 0, at = null) {
@@ -295,9 +288,6 @@ const _q1 = new THREE.Quaternion(), _y1 = new THREE.Vector3(0, 1, 0);
 // violet-black plate with gold trim, swept-back horns, and a massive power gauntlet on the right hand
 // with a burning core. Smaller than Colossus but fast, cunning and brutal: it blinks behind you,
 // hammers you up close, fires gauntlet orbs, leaps in for crushing slams and flings cars with its mind.
-class BruteRig extends Robot {
-  _physique() { super._physique({ chest: 1.5, shoulders: 1.42, arms: 1.6, hands: 1.35, waist: 1.12, thigh: 1.42, calf: 1.32 }); }
-}
 export class Warlord extends Colossus {
   constructor(g) {
     super(g);
@@ -307,32 +297,10 @@ export class Warlord extends Colossus {
     this.orbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.2, 7) });
   }
   _build() {
-    const r = new BruteRig();
-    const gold = pbr(satinTex(92, '#c9a23a', 0.25), { metalness: 1 });
-    retint(r, {
-      silver: pbr(satinTex(91, '#6a4f8c', 0.28), { metalness: 0.75, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.6 }, THREE.MeshPhysicalMaterial),
-      steel: gold,
-      graphite: pbr(satinTex(93, '#16121c', 0.4), { metalness: 0.8 }),
-    }, 0xb040ff, 0xd070ff);
-    r.eyeIntensity = 10;
-    const M = (geo, mat, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
-    // swept-back horns and a crest
-    for (const sx of [-1, 1]) {
-      const h = M(new THREE.ConeGeometry(0.055, 0.5, 12), gold, r.head, 0.1 * sx, 0.16, -0.04);
-      h.rotation.set(-0.9, 0, -sx * 0.55);
-    }
-    M(new THREE.ConeGeometry(0.02, 0.16, 6), gold, r.head, 0, 0.17, 0.04).rotation.x = -0.4;
-    // the power gauntlet: an armoured shell over the right fist, a burning core, gold knuckle plates
-    const hand = r.arms[1].hand;
-    const shell = M(new THREE.SphereGeometry(0.11, 20, 14), gold, hand, 0, -0.06, 0); shell.scale.set(1, 1.3, 1);
-    const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 1.6, 8) });
-    this.core = M(new THREE.SphereGeometry(0.045, 16, 10), coreMat, hand, 0, -0.04, 0.1); this.core.castShadow = false;
-    for (let i = 0; i < 4; i++) M(new THREE.BoxGeometry(0.03, 0.05, 0.03), gold, hand, -0.05 + i * 0.033, -0.17, 0.06);
-    // shoulder spikes
-    for (const sx of [-1, 1]) M(new THREE.ConeGeometry(0.03, 0.18, 8), gold, r.arms[sx].sh, 0.06 * sx, 0.09, 0).rotation.z = -sx * 0.5;
-    r.root.scale.setScalar(this.S);
-    r.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    this.robot = r;
+    const r = this.robot = this._rig(WARLORD, 10);
+    // the burning core of the gauntlet, on the back of the fist
+    this.core = new THREE.Mesh(new THREE.SphereGeometry(0.036, 20, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 1.6, 8) }));
+    this.core.position.set(0, -0.05, -0.08); this.core.userData.noOutline = true; r.arms[1].hand.add(this.core);
   }
   spawn(near, level = 0, at = null) {
     super.spawn(near, level, at || near.clone().add(new THREE.Vector3(Math.cos(Math.random() * 6.28) * 30, 0, Math.sin(Math.random() * 6.28) * 30)));
@@ -498,19 +466,11 @@ export class AxiomPrime extends Colossus {
     this.phase = 1; this.rockMat = new THREE.MeshStandardMaterial({ color: 0x401010, emissive: 0xff2010, emissiveIntensity: 1.2, roughness: 0.6, flatShading: true });
   }
   _build() {
-    const r = new Robot();
-    retint(r, {
-      silver: pbr(satinTex(95, '#1a1b1f', 0.18), { metalness: 1, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 2 }, THREE.MeshPhysicalMaterial),
-      steel: pbr(satinTex(96, '#5a0d0d', 0.25), { metalness: 0.9 }),
-      graphite: pbr(satinTex(97, '#0c0c0e', 0.35), { metalness: 0.85 }),
-    }, 0xff1a0a, 0xff2010);
-    r.eyeIntensity = 14;
+    const r = this.robot = this._rig(PRIME, 14);
     const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.6, 0.3), wireframe: true });
-    this.halo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), red); this.halo.position.y = 0.42; r.head.add(this.halo);
+    this.halo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), red); this.halo.position.y = 0.5; r.head.add(this.halo);
     this.rings = [0, 1].map((i) => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.42 + i * 0.1, 0.012, 6, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.6, 0.3) })); r.body.add(t); t.position.y = 0.35; return t; });
     for (const o of [this.halo, ...this.rings]) o.userData.noOutline = true;
-    r.root.scale.setScalar(this.S); r.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    this.robot = r;
   }
   spawn(near, level = 0, at = null) { super.spawn(near, level, at || near.clone().add(new THREE.Vector3(40, 0, 40))); this.phase = 1; this.levT = 0; this.g.say?.('Enough proxies. I will do this myself.'); }
   _choose(d, pl) {

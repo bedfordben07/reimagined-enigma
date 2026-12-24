@@ -7,28 +7,31 @@
 //           together they drag you down. Shake them off at speed, with a shield, or smash them.
 // Mimic and Vanta follow the same interface as the bosses, so every attack in the game already hits them.
 import * as THREE from 'three';
-import { Wear } from './wear.js?v=1798068511';
-import { groundH } from './world.js?v=1798068511';
+import { Wear } from './wear.js?v=1798101375';
+import { groundH } from './world.js?v=1798101375';
+import { Robot } from './robot.js?v=1798101375';
+import { rig, figure, skinned } from './body.js?v=1798101375';
+import { VANTA, SNIPER, STALKER } from './designs.js?v=1798101375';
+import { HOUND, SWARMBOT, BUILDER, solid } from './machines.js?v=1798101375';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
 const inTown = (x, z) => x > -182 && x < 382 && Math.abs(z) < 182; // the voxel town and the waterfront
 const floorAt = (x, z) => (inTown(x, z) ? 0 : groundH(x, z));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-function darken(root, eye, glow) {
-  root.traverse((o) => {
-    if (!o.isMesh || !o.material || o.material.isMeshBasicMaterial) return;
-    const m = o.material.clone();
-    if (m.emissive && m.emissiveIntensity > 1) { m.emissive.set(glow); }
-    else if (m.color) { m.color.multiplyScalar(0.22); if ('metalness' in m) { m.metalness = 1; m.roughness = Math.min(m.roughness ?? 0.3, 0.22); } }
-    o.material = m;
-  });
+// the hero's own armour, gone to black chrome with burning eyes
+function darken(r, glow) {
+  const all = new Set(); r.root.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) all.add(o.material); });
+  for (const m of all) {
+    if (m.emissiveIntensity > 1) m.emissive.set(glow);
+    else { m.color.multiplyScalar(0.22); if (m.metalness > 0.1) { m.metalness = 1; m.roughness = Math.min(m.roughness, 0.22); } }
+  }
 }
 
 // ---------------------------------------------------------------- flying foes (Mimic, Vanta)
 export class FlyerFoe {
   constructor(g, kind) {
-    this.g = g; // { scene, fx, sfx, vox, smash, blastAll, player, chest(), knockPlayer, hurtPlayer, heroClass(), voltClass, lastPower(), sonicBoomAt(p, level), score }
+    this.g = g; // { scene, fx, sfx, vox, smash, blastAll, player, chest(), knockPlayer, hurtPlayer, heroClass(), lastPower(), sonicBoomAt(p, level), score }
     this.kind = kind;
     this.name = kind === 'mimic' ? 'MIMIC' : 'VANTA';
     this.baseHp = kind === 'mimic' ? 1600 : 2200; this.score = kind === 'mimic' ? 8000 : 10000;
@@ -42,13 +45,9 @@ export class FlyerFoe {
   }
   _build() {
     if (this.robot) { this.g.scene.remove(this.robot.root); }
-    const Cls = this.kind === 'mimic' ? this.g.heroClass() : this.g.voltClass;
-    const r = new Cls();
-    darken(r.root, 0xff2010, this.kind === 'mimic' ? 0xff2a10 : 0xd01030);
-    r.eyeColor = new THREE.Color(1, 0.1, 0.05);
-    r.laserGlow = new THREE.Color(4, 0.4, 0.2);
-    if (r.root.scale.x !== 1) r.root.scale.setScalar(r.root.scale.x); // keep a hero's own size (Titan is big)
-    this.robot = r; this.heroCls = Cls;
+    const eye = { eyeColor: new THREE.Color(1, 0.1, 0.05), laserGlow: new THREE.Color(4, 0.4, 0.2) };
+    if (this.kind === 'mimic') { const Cls = this.heroCls = this.g.heroClass(); this.robot = Object.assign(new Cls(), eye); darken(this.robot, 0xff2a10); }
+    else this.robot = new Robot(VANTA, { name: 'Vanta', eyeIntensity: 7, ...eye });
   }
   get radius() { return 0.55 * this.robot.root.scale.x; }
   _axis(a, b) { a.copy(this.pos); b.copy(this.pos).y += 1.95 * this.robot.root.scale.x; }
@@ -412,23 +411,12 @@ export class FlyerFoe {
 }
 
 // ---------------------------------------------------------------- the swarm
-function swarmGeo() {
-  const parts = [];
-  const add = (g, x, y, z) => { g.translate(x, y, z); parts.push(g.toNonIndexed()); };
-  add(new THREE.BoxGeometry(0.46, 0.4, 0.36), 0, 0.62, 0);
-  add(new THREE.SphereGeometry(0.17, 10, 8), 0, 0.98, 0.02);
-  for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.1, 0.42, 0.12), s * 0.14, 0.22, 0); add(new THREE.BoxGeometry(0.09, 0.34, 0.09), s * 0.3, 0.6, 0.06); }
-  const pos = [], nor = [];
-  for (const p of parts) { p.computeVertexNormals(); pos.push(...p.attributes.position.array); nor.push(...p.attributes.normal.array); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  return g;
-}
 export class Swarm {
   constructor(g) {
     this.g = g; // { scene, fx, sfx, vox, player, chest(), knockPlayer, hurtPlayer, score, shieldOn() }
     this.bots = [];
-    this.geo = swarmGeo();
-    this.mat = new THREE.MeshStandardMaterial({ color: 0x3c3f45, metalness: 0.8, roughness: 0.35 });
+    this.geo = solid(SWARMBOT);
+    this.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.7, roughness: 0.38, vertexColors: true });
     const wear = new Wear(new THREE.Mesh(this.geo, this.mat)); wear.follow(0.5); wear.update(); // cheap and well used
     this.eyeGeo = new THREE.SphereGeometry(0.06, 8, 6);
     this.eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.6, 0.3) });
@@ -442,7 +430,7 @@ export class Swarm {
       const p = new THREE.Vector3(c.x + Math.cos(a) * r, 0, c.z + Math.sin(a) * r);
       p.y = at ? at.y : floorAt(p.x, p.z);
       const m = new THREE.Mesh(this.geo, this.mat); m.castShadow = true;
-      const e = new THREE.Mesh(this.eyeGeo, this.eyeMat); e.position.set(0, 0.99, 0.16); m.add(e);
+      const e = new THREE.Mesh(this.eyeGeo, this.eyeMat); e.position.set(0, 0.99, 0.2); m.add(e);
       this.g.scene.add(m);
       this.bots.push({ m, p, v: at ? new THREE.Vector3((Math.random() - 0.5) * 12, 6 + Math.random() * 6, (Math.random() - 0.5) * 12) : new THREE.Vector3(), hp: 30, ph: Math.random() * 6, latched: null, climb: false, jumpT: Math.random() * 2, spd: 8 + Math.random() * 4 });
     }
@@ -532,13 +520,8 @@ const roofTop = (vox, x, z) => { for (let y = 64; y > 0; y -= 0.5) if (vox.solid
 export class Sniper extends FlyerFoe {
   constructor(g) { super(g, 'sniper'); this.name = 'SNIPER'; this.baseHp = 650; this.score = 4000; }
   _build() {
-    const r = new (this.g.robotClass)();
-    darken(r.root, 0, 0x30ff60);
-    r.eyeColor = new THREE.Color(0.2, 1, 0.3);
-    const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 1.5), new THREE.MeshStandardMaterial({ color: 0x15171b, metalness: 0.8, roughness: 0.3 }));
-    rifle.position.set(0, -0.12, 0.55); r.arms[1].hand.add(rifle);
-    this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, -0.12, 1.3); r.arms[1].hand.add(this.muzzle);
-    this.robot = r;
+    const c = new THREE.Color(0x30ff60), r = this.robot = new Robot(SNIPER, { name: 'Sniper', eyeIntensity: 6, eyeColor: c, laserGlow: c.clone().multiplyScalar(4) });
+    this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, -1.07, 0.045); r.arms[1].hand.add(this.muzzle); // the rifle lies along the hand
   }
   spawn(near) {
     if (!this.robot) this._build();
@@ -607,11 +590,8 @@ export class Sniper extends FlyerFoe {
 export class Stalker extends FlyerFoe {
   constructor(g) { super(g, 'stalker'); this.name = 'STALKER'; this.baseHp = 520; this.score = 4000; }
   _build() {
-    const r = new (this.g.robotClass)();
-    this.cloakMats = [];
-    r.root.traverse((o) => { if (o.isMesh && o.material && !o.material.isMeshBasicMaterial) { const m = o.material.clone(); m.transparent = true; m.color?.multiplyScalar(0.35); o.material = m; this.cloakMats.push(m); } });
-    r.eyeColor = new THREE.Color(0.6, 0.3, 1);
-    this.robot = r;
+    const r = this.robot = new Robot(STALKER, { name: 'Stalker', eyeColor: new THREE.Color(0.6, 0.3, 1), laserGlow: new THREE.Color(1.5, 0.6, 4) });
+    this.cloakMats = Object.values(r.mats); for (const m of this.cloakMats) m.transparent = true;
   }
   spawn(near) {
     if (!this.robot) this._build();
@@ -664,10 +644,8 @@ export class Builder extends FlyerFoe {
   get radius() { return 0.9; }
   _axis(a, b) { a.copy(this.pos); b.copy(this.pos).y += 0.8; }
   _build() {
-    const root = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), new THREE.MeshStandardMaterial({ color: 0x2a2f36, metalness: 0.8, roughness: 0.3 })); body.scale.y = 0.6; body.castShadow = true; root.add(body);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 6, 1.4) })); eye.position.z = 0.45; root.add(eye);
-    for (let i = 0; i < 4; i++) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.7), body.material); arm.rotation.y = i * Math.PI / 2 + Math.PI / 4; arm.position.set(Math.sin(arm.rotation.y) * 0.5, 0.1, Math.cos(arm.rotation.y) * 0.5); root.add(arm); }
+    const root = new THREE.Group(), K = rig(BUILDER); root.add(K.body);
+    skinned(figure(BUILDER), BUILDER.mats(), K.list, root);
     this.robot = { root, hitReact() {}, animate() {}, eyeWorld: (i, out) => out.copy(this.pos), handWorld: (s, out) => out.copy(this.pos) };
     this.beam.material.color.setRGB(1, 6, 1.4);
   }
@@ -704,30 +682,9 @@ export class Builder extends FlyerFoe {
 // until you shake it off (boost, shield, or a charged punch). They bound onto rooftops after you and follow
 // you down into the tunnels. Each one is fragile; the pack is not.
 function houndModel() {
-  const g = new THREE.Group();
-  const shell = new THREE.MeshPhysicalMaterial({ color: 0x1b1d22, metalness: 0.9, roughness: 0.28, clearcoat: 0.6 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x0d0e10, metalness: 0.6, roughness: 0.5 });
-  const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 0.5, 0.25) });
-  const M = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
-  const body = new THREE.Group(); body.position.y = 0.85; g.add(body);
-  M(new THREE.BoxGeometry(0.42, 0.34, 1.15), shell, 0, 0, 0, body);           // chest-to-hips
-  M(new THREE.BoxGeometry(0.36, 0.22, 0.5), dark, 0, 0.18, -0.1, body);        // spine plate
-  const neck = new THREE.Group(); neck.position.set(0, 0.12, 0.55); body.add(neck);
-  const head = new THREE.Group(); head.position.set(0, 0.18, 0.2); neck.add(head);
-  M(new THREE.BoxGeometry(0.28, 0.24, 0.42), shell, 0, 0, 0.1, head);
-  M(new THREE.BoxGeometry(0.2, 0.1, 0.3), dark, 0, -0.1, 0.28, head);          // jaw
-  const visor = M(new THREE.BoxGeometry(0.26, 0.04, 0.02), red, 0, 0.04, 0.32, head); visor.castShadow = false; visor.userData.noOutline = true;
-  for (const s of [-1, 1]) { const ear = M(new THREE.ConeGeometry(0.05, 0.18, 4), dark, s * 0.1, 0.18, 0, head); ear.rotation.x = -0.3; }
-  const tail = M(new THREE.CylinderGeometry(0.015, 0.025, 0.6, 6), dark, 0, 0.12, -0.75, body); tail.rotation.x = -0.9;
-  const legs = [];
-  for (const [x, z] of [[-0.17, 0.42], [0.17, 0.42], [-0.17, -0.42], [0.17, -0.42]]) {
-    const hip = new THREE.Group(); hip.position.set(x, -0.1, z); body.add(hip);
-    M(new THREE.BoxGeometry(0.09, 0.42, 0.11), shell, 0, -0.21, 0, hip);
-    const knee = new THREE.Group(); knee.position.y = -0.42; hip.add(knee);
-    M(new THREE.BoxGeometry(0.07, 0.4, 0.08), dark, 0, -0.2, 0, knee);
-    legs.push({ hip, knee, front: z > 0 });
-  }
-  return { g, body, neck, head, legs, tail };
+  const g = new THREE.Group(), K = rig(HOUND); g.add(K.body);
+  skinned(figure(HOUND), HOUND.mats(), K.list, g);
+  return { g, body: K.body, neck: K.neck, head: K.head, legs: K.legs, tail: K.tail };
 }
 export class Hounds {
   constructor(g) {

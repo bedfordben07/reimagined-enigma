@@ -4,7 +4,7 @@
 // says who each person is (colours, clothes, build), the other where their bones are this frame. The material draws the
 // cloth, seams, faces and kit from each part's own shape, so nobody needs image textures.
 import * as THREE from 'three';
-import { figure, BONES, JOINT, PART, FEATURE } from './figure.js?v=1798068511';
+import { figure, BONES, JOINT, PART, FEATURE } from './figure.js?v=1798101375';
 
 const WHO = 8; // texels per person in the first texture
 const VERT = `

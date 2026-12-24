@@ -8,10 +8,8 @@
 //   3 FURY       · back on its feet and faster; the core is in its head.
 // Bring it down and it topples full length across the town.
 import * as THREE from 'three';
-import { Colossus } from './boss.js?v=1798068511';
-import { Robot } from './robot.js?v=1798068511';
-import { retint } from './heroes.js?v=1798068511';
-import { satinTex, paintedArmorTex, pbr } from './textures.js?v=1798068511';
+import { Colossus } from './boss.js?v=1798101375';
+import { BEHEMOTH } from './designs.js?v=1798101375';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 export const PHASES = [
@@ -28,16 +26,7 @@ export class Behemoth extends Colossus {
   }
 
   _build() {
-    const r = new Robot();
-    retint(r, {
-      silver: pbr(paintedArmorTex(91, '#d4ccb8', 0.5), { metalness: 0.15 }),
-      steel: pbr(satinTex(92, '#3a3430', 0.45), { metalness: 0.8 }),
-      graphite: pbr(satinTex(93, '#121212', 0.5), { metalness: 0.7 }),
-    }, 0xff6a14, 0xff8a20);
-    r.eyeIntensity = 16;
-    r.root.scale.setScalar(this.S);
-    r.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    this.robot = r;
+    const r = this.robot = this._rig(BEHEMOTH, 16);
     // weak-point cores: glowing spheres on the knees, the chest and the forehead
     const geo = new THREE.IcosahedronGeometry(1, 2);
     const mk = (parent, x, y, z, s) => {
@@ -49,9 +38,9 @@ export class Behemoth extends Colossus {
     };
     const legs = Object.values(r.legs);
     this.cores = {
-      knees: legs.map((L) => mk(L.kn, 0, 0.02, 0.085, 0.05)),
-      chest: [mk(r.chest, 0, 0.12, 0.17, 0.075)],
-      head: [mk(r.head, 0, 0.1, 0.12, 0.045)],
+      knees: legs.map((L) => mk(L.kn, 0, 0.01, 0.1, 0.05)),
+      chest: [mk(r.chest, 0, 0.15, 0.2, 0.075)],
+      head: [mk(r.head, 0, 0.14, 0.1, 0.03)],
     };
   }
 

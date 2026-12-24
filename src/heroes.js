@@ -1,5 +1,5 @@
-// Extra playable heroes. Each reuses the shared android rig (springs, poses, hand jets) with its own
-// armour finish, proportions and glow, plus its own kit: movement stats and a set of powers.
+// Extra playable heroes. Each shares the rig (springs, poses, hand jets) and wears its own design from designs.js,
+// plus its own kit: movement stats and a set of powers.
 //   Volt  — a lean speedster: very fast flight and sprint, quick punches, overdrive (the world slows
 //           around them), a called-down lightning storm and a lightning dash.
 //   Titan — a huge bruiser that cannot fly: enormous jumps and punches, takes less damage, tears up
@@ -14,21 +14,12 @@
 //   Magnitude — a size-shifter: grows into a giant or shrinks to the size of a mouse (see size.js).
 // Sentinel (all the original powers) and Spectre are unchanged.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798068511';
-import { satinTex, pbr } from './textures.js?v=1798068511';
+import { Robot } from './robot.js?v=1798101375';
+import { VOLT, TITAN, REGENT, ZENITH, MAGNITUDE } from './designs.js?v=1798101375';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
-export function retint(robot, swaps, glow, eye) {
-  const map = new Map();
-  for (const [k, mat] of Object.entries(swaps)) if (robot.mats[k]) map.set(robot.mats[k], mat);
-  robot.root.traverse((o) => { if (o.isMesh && map.has(o.material)) o.material = map.get(o.material); });
-  robot.glowMat.emissive.set(glow); robot.glowMat.color.set(glow).multiplyScalar(0.12);
-  robot.eyeColor.set(eye);
-  robot.jetMat.color.copy(robot.laserGlow);
-  robot.handJetMats[1].color.copy(robot.laserGlow).multiplyScalar(0.9);
-}
-
+const col = (r, g, b) => new THREE.Color(r, g, b);
 export const SENTINEL_KIT = {
   id: 'sentinel', canFly: true, fly: 26, boost: 125, mach: 4, walk: 8, sprint: 17, jump: 13, punch: 1, charge: 1, armor: 1, allowed: null,
   hud: [['Z', 'HOLE'], ['N', 'CLAP'], ['B', 'LIFT'], ['M', 'METEOR'], ['P', 'GRAVITY'], ['U', 'DECOY'], ['1', 'MISSILES'], ['2', 'QUAKE']],
@@ -36,136 +27,44 @@ export const SENTINEL_KIT = {
 
 export class Volt extends Robot {
   constructor() {
-    super();
-    this.name = 'Volt';
+    super(VOLT, { name: 'Volt', eyeIntensity: 7, eyeColor: new THREE.Color(0x60e0ff), laserCore: col(5, 8, 12), laserGlow: col(0.4, 2.2, 5) });
     this.blurb = 'speedster · overdrive · lightning';
-    this.eyeIntensity = 7;
-    this.laserCore = new THREE.Color(5, 8, 12);
-    this.laserGlow = new THREE.Color(0.4, 2.2, 5);
-    retint(this, {
-      silver: pbr(satinTex(61, '#3a66c4', 0.28), { metalness: 0.9, envMapIntensity: 1.8, clearcoat: 0.6, clearcoatRoughness: 0.2 }, THREE.MeshPhysicalMaterial),
-      steel: pbr(satinTex(62, '#f0cf3a', 0.3), { metalness: 0.95, envMapIntensity: 1.6 }),
-      graphite: pbr(satinTex(63, '#1b2230', 0.4), { metalness: 0.85 }),
-    }, 0x38c8ff, 0x60e0ff);
     this.kit = {
       id: 'volt', canFly: true, fly: 38, boost: 190, mach: 5, walk: 11, sprint: 34, jump: 15, punch: 0.85, charge: 2, armor: 0.9,
       allowed: new Set(['KeyX', 'KeyN', 'KeyB']),
       hud: [['1', 'OVERDRIVE'], ['2', 'STORM'], ['3', 'BOLT DASH'], ['N', 'CLAP'], ['B', 'LIFT'], ['X', 'STOP TIME']],
     };
   }
-  _physique() { super._physique({ chest: 1.04, shoulders: 1.02, arms: 1.05, hands: 1.0, waist: 0.8, thigh: 1.02, calf: 1.0 }); }
 }
 
 export class Titan extends Robot {
   constructor() {
-    super();
-    this.name = 'Titan';
+    super(TITAN, { name: 'Titan', eyeIntensity: 6, eyeColor: new THREE.Color(0x7dff5a), laserCore: col(5, 12, 4), laserGlow: col(0.6, 4, 0.3) });
     this.blurb = 'bruiser · no flight · boulders, ground pound';
-    this.eyeIntensity = 6;
-    this.laserCore = new THREE.Color(5, 12, 4);
-    this.laserGlow = new THREE.Color(0.6, 4, 0.3);
-    retint(this, {
-      silver: pbr(satinTex(71, '#a39d8e', 0.4), { metalness: 0.8, envMapIntensity: 1.3, clearcoat: 0.1 }, THREE.MeshPhysicalMaterial),
-      steel: pbr(satinTex(72, '#c4632c', 0.45), { metalness: 0.75 }),
-      graphite: pbr(satinTex(73, '#6e604c', 0.45), { metalness: 0.85 }),
-      core: new THREE.MeshStandardMaterial({ color: 0x3a3128, roughness: 0.5, metalness: 0.6 }),
-    }, 0x4cff3a, 0x7dff5a);
-    this.root.scale.setScalar(1.32);
     this.kit = {
       id: 'titan', canFly: false, fly: 0, boost: 0, walk: 7, sprint: 16, jump: 24, punch: 1.7, charge: 0.8, armor: 0.5,
       allowed: new Set(['KeyX', 'KeyN', 'KeyM', 'KeyB', 'KeyP']),
       hud: [['1', 'BOULDER'], ['2', 'GROUND POUND'], ['3', 'RAGE'], ['N', 'CLAP'], ['M', 'METEOR'], ['B', 'LIFT'], ['P', 'GRAVITY'], ['X', 'STOP TIME']],
     };
   }
-  _physique() { super._physique({ chest: 1.42, shoulders: 1.3, arms: 1.55, hands: 1.35, waist: 1.08, thigh: 1.38, calf: 1.32 }); }
 }
 
 export class Regent extends Robot {
   constructor() {
-    super();
-    this.name = 'Regent';
+    super(REGENT, { name: 'Regent', eyeIntensity: 8, eyeColor: new THREE.Color(0x8dffa8), laserCore: col(5, 12, 6), laserGlow: col(0.5, 4.5, 1.2) });
     this.blurb = 'sorcerer-monarch · hex bolts, ward, dominion';
-    this.eyeIntensity = 8;
-    this.laserCore = new THREE.Color(5, 12, 6);
-    this.laserGlow = new THREE.Color(0.5, 4.5, 1.2);
-    const cloth = new THREE.MeshStandardMaterial({ color: 0x082a12, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide });
-    const RM = {
-      silver: pbr(satinTex(81, '#c3c8cd', 0.3), { metalness: 0.95, envMapIntensity: 1.5, clearcoat: 0.25, clearcoatRoughness: 0.35 }, THREE.MeshPhysicalMaterial),
-      steel: pbr(satinTex(82, '#7a8088', 0.36), { metalness: 0.92, envMapIntensity: 1.3 }),
-      graphite: pbr(satinTex(83, '#25292d', 0.45), { metalness: 0.85 }),
-      core: new THREE.MeshStandardMaterial({ color: 0x1a4a26, roughness: 0.85, metalness: 0.05 }),
-    };
-    retint(this, RM, 0x3dff7a, 0x8dffa8);
-    const dark = RM.graphite;
-    // ---- the iron mask: a riveted faceplate with narrow glowing slits and a grille mouth
-    const mask = new THREE.Group(); mask.position.set(0, 0.075, 0.148); this.head.add(mask);
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.25, 0.035), RM.silver); plate.castShadow = true; mask.add(plate);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.03, 0.05), RM.steel); brow.position.set(0, 0.045, 0.012); mask.add(brow);
-    for (const sx of [-1, 1]) {
-      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.011, 0.01), this.eyeMat); slit.position.set(0.045 * sx, 0.025, 0.02); slit.rotation.z = -0.12 * sx; slit.userData.noOutline = true; mask.add(slit);
-      for (const ry of [0.09, -0.09]) { const r = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 4), RM.steel); r.position.set(0.085 * sx, ry, 0.02); mask.add(r); }
-      const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.17, 0.05), RM.steel); cheek.position.set(0.1 * sx, -0.02, -0.015); cheek.rotation.y = 0.35 * sx; mask.add(cheek);
-    }
-    for (let k = -2; k <= 2; k++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.06, 0.012), dark); bar.position.set(k * 0.022, -0.075, 0.02); mask.add(bar); }
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.07, 0.025), RM.silver); nose.position.set(0, -0.01, 0.025); mask.add(nose);
-    // ---- hood: open at the front, draped over the helmet
-    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.2, 28, 16, Math.PI * 0.78, Math.PI * 1.44, 0, Math.PI * 0.62), cloth);
-    hood.position.set(0, 0.1, -0.02); hood.scale.set(0.98, 1.18, 1.08); hood.castShadow = true; this.head.add(hood);
-    // ---- mantle over the shoulders, and a heavy cloak in hinged panels that streams out behind
-    const mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.42, 0.22, 24, 1, true, Math.PI * 0.62, Math.PI * 1.76), cloth);
-    mantle.position.set(0, 0.47, -0.02); mantle.castShadow = true; this.chest.add(mantle);
-    this.cloak = [];
-    let parent = this.chest, y = 0.5;
-    for (let i = 0; i < 4; i++) {
-      const hinge = new THREE.Group(); hinge.position.set(0, y, i === 0 ? -0.24 : 0); parent.add(hinge);
-      const w = 0.78 + i * 0.1, h = 0.34;
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.018), cloth); panel.position.y = -h / 2; panel.castShadow = true; hinge.add(panel);
-      // a scalloped hem on the last panel
-      if (i === 3) for (let k = -3; k <= 3; k++) { const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.12, 4), cloth); tip.rotation.x = Math.PI; tip.position.set(k * w / 7, -h - 0.05, 0); hinge.add(tip); }
-      this.cloak.push(hinge); parent = hinge; y = -h;
-    }
-    // a belt with a green clasp
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 28), RM.steel); belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.8, 1); belt.position.y = -0.02; this.spine.add(belt);
-    const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 16), this.glowMat); clasp.rotation.x = Math.PI / 2; clasp.position.set(0, -0.02, 0.165); this.spine.add(clasp);
-    this.cloakSwing = 0;
     this.kit = {
       id: 'regent', canFly: true, fly: 24, boost: 115, mach: 3, walk: 7.5, sprint: 15, jump: 12, punch: 1.35, charge: 1, armor: 0.6,
       allowed: new Set(['KeyX', 'KeyN', 'KeyB', 'KeyM']),
       hud: [['1', 'HEX BOLTS'], ['2', 'WARD'], ['3', 'DOMINION'], ['L', 'PORTAL'], ['N', 'CLAP'], ['B', 'LIFT'], ['M', 'METEOR'], ['X', 'STOP TIME']],
     };
   }
-  _physique() { super._physique({ chest: 1.16, shoulders: 1.14, arms: 1.1, hands: 1.08, waist: 0.95, thigh: 1.08, calf: 1.05 }); }
-  animate(s) {
-    super.animate(s);
-    // the cloak streams back with speed, lifts when falling and ripples as it goes
-    const sp = Math.max(0, s.fwdSpeed || 0), t = this.t || 0;
-    const want = Math.min(1.25, 0.06 + sp * (s.flying ? 0.045 : 0.03) + Math.max(0, -(s.vSpeed || 0)) * 0.03 + Math.abs(s.sideSpeed || 0) * 0.01);
-    this.cloakSwing += (want - this.cloakSwing) * Math.min(1, (s.dt || 0.016) * 5);
-    this.cloak.forEach((h, i) => {
-      h.rotation.x = (i === 0 ? this.cloakSwing * 0.9 : this.cloakSwing * 0.25) + Math.sin(t * (3 + sp * 0.15) - i * 0.9) * (0.04 + this.cloakSwing * 0.08);
-      h.rotation.z = Math.sin(t * 1.7 - i) * 0.02 * (1 + (s.sideSpeed || 0) * 0.1);
-    });
-  }
 }
 
 export class Zenith extends Robot {
   constructor() {
-    super();
-    this.name = 'Zenith';
+    super(ZENITH, { name: 'Zenith', eyeIntensity: 9, eyeColor: new THREE.Color(0xf0e6ff), laserCore: col(9, 7, 14), laserGlow: col(2.2, 1, 6) });
     this.blurb = 'chrome star-rider · hover skiff, cosmic blast, comet run, cosmic wave';
-    this.eyeIntensity = 9;
-    this.laserCore = new THREE.Color(9, 7, 14);
-    this.laserGlow = new THREE.Color(2.2, 1, 6);
-    const chrome = (hex, r, env = 1.35) => new THREE.MeshPhysicalMaterial({ color: hex, metalness: 1, roughness: r, envMapIntensity: env, clearcoat: 0.5, clearcoatRoughness: 0.22 });
-    const ZM = { silver: chrome(0xd8dce4, 0.2), steel: chrome(0xb0b6c2, 0.26), graphite: chrome(0x7d8494, 0.32, 1.1), core: chrome(0xc4c9d2, 0.22) }; // polished, not mirror: a mirror throws the low sun straight into the bloom
-    retint(this, ZM, 0xa678ff, 0xf0e6ff);
-    // ---- a swept crest fin over the skull, and fine glowing seams: a constellation across the chrome
-    const crest = new THREE.Shape(); crest.moveTo(0, 0); crest.quadraticCurveTo(0.05, 0.1, -0.06, 0.16); crest.quadraticCurveTo(-0.16, 0.12, -0.26, 0.02); crest.lineTo(0, 0);
-    const fin = new THREE.Mesh(new THREE.ExtrudeGeometry(crest, { depth: 0.014, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 }), ZM.silver);
-    fin.rotation.y = Math.PI / 2; fin.position.set(-0.007, 0.15, 0.07); fin.castShadow = true; this.head.add(fin);
-    const star = (parent, x, y, z, r = 0.012) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), this.glowMat); m.position.set(x, y, z); m.userData.noOutline = true; parent.add(m); };
-    for (const [x, y, z, r] of [[0, 0.3, 0.2, 0.022], [0.07, 0.36, 0.18], [-0.08, 0.24, 0.19], [0.11, 0.2, 0.17], [-0.03, 0.12, 0.2], [0.05, 0.42, 0.15]]) star(this.chest, x, y, z, r);
-    for (const side of [-1, 1]) { const a = this.arms[side]; star(a.sh, 0.06 * side, -0.12, 0.05); star(a.el, 0.03 * side, -0.14, 0.05, 0.01); }
     // ---- the skiff: a pearl crescent board with a violet energy rim, carried in a group under the feet that
     // banks into turns (the body rides on top of it)
     this.surfG = new THREE.Group();
@@ -194,7 +93,6 @@ export class Zenith extends Robot {
       hud: [['1', 'COSMIC BLAST'], ['2', 'COMET RUN'], ['3', 'COSMIC WAVE'], ['L', 'RIFT'], ['Z', 'MEND'], ['M', 'SIGIL SHIELD'], ['U', 'BINDING'], ['+', 'HEALING'], ['N', 'CLAP'], ['B', 'LIFT'], ['X', 'STOP TIME']],
     };
   }
-  _physique() { super._physique({ chest: 1.06, shoulders: 1.05, arms: 1.0, hands: 1.0, waist: 0.82, thigh: 1.0, calf: 0.98 }); }
   // standing on the skiff: side-on, knees soft, arms out for balance; the cosmic blast squares up to fire
   posePatch(P, s, t) {
     const beam = this.beamK > 0.05;
@@ -251,23 +149,9 @@ export class Zenith extends Robot {
 // hit, fast in the air, and still punching with full-size force.
 export class Magnitude extends Robot {
   constructor() {
-    super();
-    this.name = 'Magnitude';
+    super(MAGNITUDE, { name: 'Magnitude', eyeIntensity: 7, eyeColor: new THREE.Color(0xffd890), laserCore: col(9, 6, 2), laserGlow: col(3, 1.5, 0.2) });
     this.blurb = 'size-shifter · grows into a giant, shrinks to the size of a mouse';
-    this.eyeIntensity = 7;
-    this.laserCore = new THREE.Color(9, 6, 2);
-    this.laserGlow = new THREE.Color(3, 1.5, 0.2);
-    retint(this, {
-      silver: new THREE.MeshPhysicalMaterial({ color: 0xe8eaec, metalness: 0.1, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.15, envMapIntensity: 1.1 }),
-      steel: pbr(satinTex(91, '#1f6f78', 0.32), { metalness: 0.8 }),
-      graphite: pbr(satinTex(92, '#20262c', 0.4), { metalness: 0.75 }),
-    }, 0xffa030, 0xffd890);
-    this.ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.6, 0.35), toneMapped: false });
-    this.rings = [];
-    const ring = (parent, r, y, z = 0) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 28), this.ringMat); m.rotation.x = Math.PI / 2; m.position.set(0, y, z); m.userData.noOutline = true; parent.add(m); this.rings.push(m); };
-    for (const side of [-1, 1]) { ring(this.arms[side].el, 0.065, -0.12); ring(this.arms[side].el, 0.06, -0.2); }
-    ring(this.spine, 0.2, 0.0);
-    this.ringK = 0;
+    this.ringMat = this.mats.ring; this.ringK = 0;
     this.kit = {
       id: 'magnitude', canFly: true, fly: 28, boost: 140, mach: 4, walk: 8, sprint: 18, jump: 14, punch: 1.1, charge: 1, armor: 0.85,
       allowed: new Set(['KeyX', 'KeyN', 'KeyB']),
@@ -275,13 +159,11 @@ export class Magnitude extends Robot {
     };
     this.base = { ...this.kit };
   }
-  _physique() { super._physique({ chest: 1.08, shoulders: 1.06, arms: 1.02, hands: 1.0, waist: 0.86, thigh: 1.04, calf: 1.0 }); }
   animate(s) {
     super.animate(s);
     const dt = s.dt || 0.016; this.ringK = Math.max(0, this.ringK - dt * 1.5);
     const k = 1 + this.ringK * 2.5 + Math.sin((this.t || 0) * 3) * 0.15;
     this.ringMat.color.setRGB(3 * k, 1.6 * k, 0.35 * k);
-    for (const r of this.rings) r.scale.setScalar(1 + this.ringK * 0.6);
   }
 }
 

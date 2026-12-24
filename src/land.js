@@ -2,7 +2,7 @@
 // Everything here is generated: textures are blended in the shader by height, slope and noise, and the trees
 // and boulders are modelled from a seed.
 import * as THREE from 'three';
-import { noise2D, rng } from './textures.js?v=1798068511';
+import { noise2D, rng } from './textures.js?v=1798101375';
 
 export const wet = { value: 0 }; // 0 dry .. 1 pouring; shared by everything that gets wet
 

@@ -1,10 +1,11 @@
 // Crash-test dummy: a Verlet ragdoll. Standing still until something hits it, then pure physics.
 // Fast-moving body parts smash through walls.
 import * as THREE from 'three';
-import { satinTex, pbr } from './textures.js?v=1798068511';
-import { lathe, extrude, roundRect, smoothShape } from './geom.js?v=1798068511';
-import { Wear } from './wear.js?v=1798068511';
-import { groundH, WORLD_HALF, inRift } from './world.js?v=1798068511';
+import { extrude, roundRect } from './geom.js?v=1798101375';
+import { rig, figure, skinned } from './body.js?v=1798101375';
+import { REVENANT } from './designs.js?v=1798101375';
+import { Wear } from './wear.js?v=1798101375';
+import { groundH, WORLD_HALF, inRift } from './world.js?v=1798101375';
 
 // Lines it says, by situation.
 // Boss waves: each variant tunes the same dummy (health, armour, speed, damage, dodging, colour).
@@ -56,21 +57,6 @@ const LINES = {
   laser: ['Hot hot hot!', "I'm melting!", 'Smells like toast!', 'OW, that burns!'],
 };
 
-// Paint the chest plate: crash-test target and a stencilled number.
-function chestTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const x = c.getContext('2d');
-  x.fillStyle = '#e9b52a'; x.fillRect(0, 0, 256, 256);
-  x.fillStyle = '#121212'; x.beginPath(); x.arc(128, 150, 54, 0, Math.PI * 2); x.fill();
-  x.fillStyle = '#f0c030'; x.beginPath(); x.arc(128, 150, 48, 0, Math.PI * 2); x.fill();
-  x.fillStyle = '#121212';
-  x.beginPath(); x.moveTo(128, 150); x.arc(128, 150, 48, 0, Math.PI / 2); x.closePath(); x.fill();
-  x.beginPath(); x.moveTo(128, 150); x.arc(128, 150, 48, Math.PI, Math.PI * 1.5); x.closePath(); x.fill();
-  x.font = 'bold 44px Arial, sans-serif'; x.textAlign = 'center'; x.fillText('07', 128, 72);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return t;
-}
-
 const POSE = {
   head: [0, 1.72, 0.0, 0.15],
   neck: [0, 1.47, 0.04, 0.1],
@@ -108,7 +94,10 @@ const _up = new THREE.Vector3(), _rt = new THREE.Vector3(), _fw = new THREE.Vect
 const _mat = new THREE.Matrix4(), _y = new THREE.Vector3(0, 1, 0), _yN = new THREE.Vector3(0, -1, 0);
 const _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
-const _char = new THREE.Color(0x231a12);
+const _char = new THREE.Color(0x231a12), _q4 = new THREE.Quaternion();
+const SIZE = 0.87, BROW = 0.112; // the ragdoll is a little smaller than the heroes the body was drawn for
+// Turn a limb from hanging straight down the body (whose rotation is q) to the direction v, without twisting it.
+const swing = (v, q) => _q4.setFromUnitVectors(_e.copy(_y).applyQuaternion(q), v).multiply(q);
 
 export class Dummy {
   constructor(scene, voxels, ctx) {
@@ -143,15 +132,7 @@ export class Dummy {
     this.greetReady = true; this.wasThreat = false; this.heldSince = 0; this.bigHit = 0;
     this.player = new THREE.Vector3(); this.headQ = new THREE.Quaternion();
     this._buildMeshes();
-    this._restPose(); this.wear = new Wear(this.group, { detail: 1.5 });
-  }
-
-  // Stand the loose parts where they belong on the body, so battle damage knows which part is where.
-  _restPose() {
-    const at = (o, i) => o.position.fromArray(POSE[NAMES[i]]);
-    at(this.head, ID.head); this.neckM.position.set(0, 1.56, 0); this.torso.position.set(0, 1.22, 0); this.pelvis.position.set(0, 0.92, 0);
-    for (const [a, b, m] of this.limbs) { at(m, a); m.position.lerp(_v.fromArray(POSE[NAMES[b]]), 0.5); m.quaternion.setFromUnitVectors(_y, _a.fromArray(POSE[NAMES[b]]).sub(_b.fromArray(POSE[NAMES[a]])).normalize()); }
-    for (const [i, g] of [...this.joints, ...this.hands, ...this.feet]) at(g, i);
+    this.wear = new Wear(this.group, { detail: 1.5 });
   }
 
   _con(a, b, stiff, minOnly = 0) {
@@ -161,148 +142,39 @@ export class Dummy {
   }
 
   _buildMeshes() {
-    // "Revenant": a sleek, menacing hunter. Dark brushed-gunmetal armour over a black carbon frame, a long
-    // blade-crested helm with narrow slanted eye slits, a glowing core in the chest, angular pauldrons,
-    // forearm blades, clawed hands and pointed greaves, all edged in a variant-coloured glow.
-    const armor = pbr(satinTex(64, '#9aa2ad', 0.24), { metalness: 0.75, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.7 }, THREE.MeshPhysicalMaterial);
-    const plate = pbr(satinTex(65, '#5d646e', 0.28), { metalness: 0.8, clearcoat: 0.6, clearcoatRoughness: 0.25 }, THREE.MeshPhysicalMaterial);
-    const carbon = new THREE.MeshPhysicalMaterial({ color: 0x15171b, roughness: 0.35, metalness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.3 });
-    const edge = pbr(satinTex(66, '#8d939c', 0.22), { metalness: 1 });
-    const visor = new THREE.MeshPhysicalMaterial({ color: 0x040506, roughness: 0.3, metalness: 0.2, clearcoat: 0.5, clearcoatRoughness: 0.2, envMapIntensity: 0.35 });
-    this.glowMat = new THREE.MeshStandardMaterial({ color: 0x1a0000, emissive: 0xff2214, emissiveIntensity: 3.2, roughness: 0.3 });
+    // The Revenant's skin hangs on ordinary bones (designs.js), but no pose drives them: each frame they are put
+    // where the ragdoll's points are, so every bone sits directly in the group.
+    this.group = new THREE.Group();
+    const K = this.K = rig(REVENANT), mats = REVENANT.mats(), drive = [K.body, K.spine, K.chest, K.neck, K.head];
+    for (const s of [-1, 1]) drive.push(K.arms[s].sh, K.arms[s].el, K.arms[s].hand, K.legs[s].hip, K.legs[s].kn, K.legs[s].an);
+    this.group.add(K.body);
+    const skins = skinned(figure(REVENANT), mats, K.list, this.group);
+    for (const b of drive) { this.group.add(b); b.scale.setScalar(SIZE); }
+    for (const s of [-1, 1]) { const a = K.arms[s]; a.fingers.rotation.x = -0.45; a.f2.rotation.x = -0.7; a.f3.rotation.x = -0.5; }
+    this.glowMat = mats.glow;
     this.eyeMat = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2a18, emissiveIntensity: 9, roughness: 0.2 });
-    const eyeCore = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 3.2, 2.6) });
-    this.mats = [armor, plate, edge];
+    this.mats = [mats.armor, mats.plate, mats.edge];
     this.baseColors = this.mats.map((m) => m.color.clone());
-    this.group = new THREE.Group(); this.shedable = [];
+    this.shedable = Array.from({ length: 8 }, (_, i) => {
+      const m = skins['shed' + i], s = i % 2 ? 1 : -1, bone = [K.arms[s].sh, K.arms[s].el, K.legs[s].kn, K.head][i >> 1];
+      m.getWorldPosition = (out) => bone.getWorldPosition(out); return m;
+    });
     const M = (geo, mat, parent = this.group) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
     const poly = (pts) => { const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]); sh.closePath(); return sh; };
-
-    // ---- head: a long, narrow helm swept back to a point, with a blade crest and a black visor band
-    this.head = new THREE.Group(); this.group.add(this.head);
-    const skull = M(lathe([[0, 0.165], [0.055, 0.158], [0.095, 0.12], [0.112, 0.05], [0.108, -0.03], [0.09, -0.095], [0.055, -0.145], [0, -0.16]], 48, 0, Math.PI * 2, 4), armor, this.head);
-    skull.scale.set(0.9, 1, 1.15);
-    // jaw guard: a pointed chin plate
-    const jaw = M(extrude(poly([[-0.075, 0.0], [0.075, 0.0], [0.05, -0.06], [0, -0.1], [-0.05, -0.06]]), 0.05, 0.008, 2), new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.6, metalness: 0.3 }), this.head);
-    jaw.position.set(0, -0.06, 0.06); jaw.scale.set(0.85, 0.8, 1); jaw.rotation.x = -0.25;
-    // visor band across the eyes
-    const vb = M(new THREE.SphereGeometry(0.115, 40, 20, -Math.PI * 0.34 + Math.PI / 2, Math.PI * 0.68, Math.PI * 0.32, Math.PI * 0.66), visor, this.head);
-    vb.position.z = 0.004;
-    vb.scale.set(0.93, 1, 1.17);
-    // crest: a thin blade running from the brow over the crown
-    const crest = M(extrude(poly([[0.1, 0.11], [0.06, 0.19], [-0.06, 0.215], [-0.19, 0.17], [-0.12, 0.15], [0.0, 0.16]]), 0.012, 0.004, 2), edge, this.head);
-    crest.rotation.y = Math.PI / 2; this.shedable.push(crest);
-    // swept-back cheek blades
-    for (const sx of [-1, 1]) {
-      const fin = M(extrude(poly([[0.05, 0.0], [-0.12, 0.05], [-0.16, 0.02], [-0.02, -0.04]]), 0.01, 0.004, 2), plate, this.head);
-      fin.position.set(0.1 * sx, 0.02, -0.01); fin.rotation.y = Math.PI / 2 + sx * 0.15; this.shedable.push(fin);
-    }
-    // eyes: narrow slits slanting down toward the centre, a white-hot core in each
+    // eyes: narrow slits slanting down toward the centre, under brows that move with its mood
     this.eyesD = [];
     for (const sx of [-1, 1]) {
-      const eye = new THREE.Group(); eye.position.set(0.045 * sx, 0.042, 0.128); eye.rotation.y = sx * 0.3; this.head.add(eye);
-      const ball = M(extrude(poly([[-0.036 * sx, -0.014], [0.036 * sx, 0.004], [0.034 * sx, 0.016], [-0.038 * sx, -0.002]]), 0.008, 0.002, 1), this.eyeMat, eye);
-      ball.castShadow = false; ball.scale.z = 0.6;
-      const pu = M(new THREE.SphereGeometry(0.004, 8, 6), eyeCore, eye); pu.castShadow = false; pu.visible = false;
-      // brow ridge: an armour plate that juts over the eye, angled into a permanent scowl
-      const brow = M(extrude(poly([[-0.04 * sx, -0.016], [0.034 * sx, 0.006], [0.034 * sx, 0.0], [-0.04 * sx, -0.026]]), 0.03, 0.003, 1), plate, this.head);
-      brow.position.set(0.045 * sx, 0.078, 0.11);
-      this.eyesD.push({ eye, ball, pu, brow, sx });
+      const eye = new THREE.Group(); eye.position.set(0.037 * sx, 0.088, 0.098); eye.rotation.y = sx * 0.42; K.head.add(eye);
+      const ball = M(extrude(poly([[-0.026 * sx, -0.01], [0.012 * sx, 0.0], [0.03 * sx, 0.015], [-0.004 * sx, 0.008]]), 0.006, 0.002, 1), this.eyeMat, eye); ball.castShadow = false; ball.userData.noOutline = true;
+      const brow = M(extrude(poly([[-0.03 * sx, -0.012], [0.034 * sx, 0.01], [0.03 * sx, 0.015], [-0.03 * sx, -0.002]]), 0.012, 0.002, 1), mats.armor, K.head);
+      brow.position.set(0.039 * sx, BROW, 0.088); brow.rotation.y = sx * 0.42;
+      this.eyesD.push({ eye, ball, brow, sx });
     }
-    // mouth: a faint grille slit that flares when it talks
-    M(extrude(roundRect(0.05, 0.005, 0.0025), 0.006, 0.002), this.glowMat, this.head).position.set(0, -0.055, 0.118);
-    this.mouth = this.head.children[this.head.children.length - 1];
-    // neck: stacked carbon rings
-    const rib = []; for (let i = 0; i <= 8; i++) rib.push([i % 2 ? 0.036 : 0.046, 0.075 - i * 0.019]);
-    this.neckM = M(lathe(rib, 24), carbon);
-
-    // ---- torso: a V-shaped armoured chest over a narrow carbon waist, a glowing core at the sternum
-    this.torso = new THREE.Group(); this.group.add(this.torso);
-    M(lathe([[0, 0.27], [0.14, 0.26], [0.205, 0.2], [0.2, 0.1], [0.16, -0.02], [0.12, -0.14], [0.1, -0.2], [0, -0.21]], 48, 0, Math.PI * 2, 3), carbon, this.torso).scale.z = 0.62;
-    const chestPlate = extrude(poly([[0, -0.14], [0.06, -0.1], [0.17, 0.08], [0.19, 0.17], [0.1, 0.2], [0.03, 0.13], [0, 0.14], [-0.03, 0.13], [-0.1, 0.2], [-0.19, 0.17], [-0.17, 0.08], [-0.06, -0.1]]), 0.04, 0.012, 2);
-    M(chestPlate, armor, this.torso).position.set(0, 0.04, 0.095);
-    for (const sx of [-1, 1]) { const seam = M(extrude(poly([[0.0, -0.12], [0.012 * sx, -0.12], [0.175 * sx, 0.09], [0.163 * sx, 0.1]]), 0.006, 0.002, 1), this.glowMat, this.torso); seam.position.set(0, 0.04, 0.125); seam.castShadow = false; }
-    const core = M(new THREE.OctahedronGeometry(0.03, 0), this.glowMat, this.torso); core.position.set(0, 0.11, 0.135); core.scale.set(0.8, 1.2, 0.5); core.castShadow = false;
-    // abdomen plates
-    for (let i = 0; i < 3; i++) { const ab = M(extrude(roundRect(0.11 - i * 0.012, 0.035, 0.01), 0.02, 0.006, 2), plate, this.torso); ab.position.set(0, -0.08 - i * 0.045, 0.085 - i * 0.008); }
-    // spine fins down the back
-    for (let i = 0; i < 4; i++) { const f = M(extrude(poly([[0, 0], [-0.07, 0.04], [-0.05, -0.01]]), 0.008, 0.003, 1), edge, this.torso); f.position.set(0, 0.22 - i * 0.08, -0.115); f.rotation.y = Math.PI / 2; f.scale.setScalar(1 - i * 0.15); }
-    const waist = []; for (let i = 0; i <= 6; i++) waist.push([i % 2 ? 0.1 : 0.115, 0.06 - i * 0.02]);
-    M(lathe(waist, 32), carbon, this.torso).position.y = -0.24;
-    this.torso.children[this.torso.children.length - 1].scale.z = 0.7;
-    this.pelvis = new THREE.Group(); this.group.add(this.pelvis);
-    M(lathe([[0, 0.07], [0.125, 0.065], [0.15, 0.0], [0.12, -0.07], [0.05, -0.11], [0, -0.11]], 40, 0, Math.PI * 2, 3), plate, this.pelvis).scale.z = 0.7;
-    // a tasset plate hanging at each hip and a glowing belt line
-    for (const sx of [-1, 1]) { const t = M(extrude(poly([[-0.05, 0.03], [0.05, 0.03], [0.04, -0.09], [0, -0.12], [-0.04, -0.09]]), 0.015, 0.005, 1), armor, this.pelvis); t.position.set(0.12 * sx, -0.03, 0.03); t.rotation.y = sx * 1.1; this.shedable.push(t); }
-    const belt = M(new THREE.TorusGeometry(0.142, 0.007, 8, 48), this.glowMat, this.pelvis); belt.rotation.x = Math.PI / 2; belt.position.y = 0.05; belt.scale.y = 0.72; belt.castShadow = false;
-
-    // ---- limbs: slim and tapered, armour shells over the upper segments, blades on the forearms
-    this.limbs = [];
-    const limb = (a, b, r0, r1, mat) => {
-      const A = POSE[a], B = POSE[b];
-      const L = Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]);
-      const g = lathe([[0, -L / 2 - r0 * 0.4], [r0 * 0.8, -L / 2], [r0, -L / 2 + L * 0.25], [r1 * 1.08, L * 0.2], [r1, L / 2], [0, L / 2 + r1 * 0.35]], 28, 0, Math.PI * 2, 3);
-      const m = M(g, mat);
-      this.limbs.push([ID[a], ID[b], m]);
-      return m;
-    };
-    limb('lsh', 'lel', 0.05, 0.036, armor); limb('rsh', 'rel', 0.05, 0.036, armor);
-    for (const [a, b] of [['lel', 'lha'], ['rel', 'rha']]) {
-      const fa = limb(a, b, 0.044, 0.03, plate);
-      // forearm blade along the outside edge
-      const sx = a[0] === 'l' ? -1 : 1;
-      const bl = new THREE.Mesh(extrude(poly([[0, 0.12], [0.035, 0.07], [0.03, -0.12], [0.0, -0.08]]), 0.008, 0.003, 1), edge);
-      const be = new THREE.Mesh(extrude(poly([[0.035, 0.07], [0.039, 0.07], [0.034, -0.12], [0.03, -0.12]]), 0.009, 0.001, 1), this.glowMat); bl.add(be);
-      bl.castShadow = true; bl.position.set(0.038 * sx, 0.0, -0.01); bl.rotation.y = sx > 0 ? 0 : Math.PI; bl.rotation.z = 0;
-      fa.add(bl);
-    }
-    limb('lhp', 'lkn', 0.07, 0.046, armor); limb('rhp', 'rkn', 0.07, 0.046, armor);
-    for (const [a, b] of [['lkn', 'lft'], ['rkn', 'rft']]) {
-      const sh = limb(a, b, 0.052, 0.032, plate);
-      // greave: a pointed shin guard
-      const gv = new THREE.Mesh(extrude(poly([[-0.045, 0.17], [0.045, 0.17], [0.035, -0.12], [0, -0.16], [-0.035, -0.12]]), 0.012, 0.005, 1), armor);
-      gv.castShadow = true; gv.position.set(0, 0.0, 0.042); sh.add(gv); this.shedable.push(gv);
-    }
-    // joints: carbon balls with a thin glowing ring
-    this.joints = [];
-    for (const k of ['lel', 'rel', 'lkn', 'rkn', 'lsh', 'rsh']) {
-      const g = new THREE.Group(); this.group.add(g);
-      const big = k.endsWith('kn');
-      M(new THREE.SphereGeometry(big ? 0.05 : 0.04, 18, 12), carbon, g);
-      this.joints.push([ID[k], g]);
-    }
-    // clawed hands
-    this.hands = [ID.lha, ID.rha].map((i, n) => {
-      const g = new THREE.Group(); this.group.add(g);
-      M(lathe([[0, 0.02], [0.036, 0.0], [0.042, -0.045], [0.032, -0.07], [0, -0.075]], 20, 0, Math.PI * 2, 3), carbon, g).scale.z = 0.6;
-      for (let f = 0; f < 3; f++) {
-        const c = M(new THREE.ConeGeometry(0.009, 0.07, 6), edge, g);
-        c.position.set((f - 1) * 0.022, -0.1, 0.012); c.rotation.x = 0.35;
-      }
-      const th = M(new THREE.ConeGeometry(0.009, 0.05, 6), edge, g); th.position.set((n ? -1 : 1) * 0.04, -0.05, 0.02); th.rotation.z = (n ? -1 : 1) * 0.8;
-      const cuff = M(lathe([[0.044, 0.03], [0.05, 0.0], [0.044, -0.02]], 20), armor, g); cuff.position.y = 0.025; cuff.scale.z = 0.7;
-      return [i, g];
-    });
-    // pointed armoured boots
-    const shoe = extrude(smoothShape([[-0.07, 0], [0.12, 0], [0.2, 0.015], [0.1, 0.06], [0.0, 0.085], [-0.07, 0.08]]), 0.08, 0.015, 3);
-    this.feet = [ID.lft, ID.rft].map((i) => { const g = new THREE.Group(); this.group.add(g); const sh = M(shoe, plate, g); sh.rotation.y = -Math.PI / 2; sh.position.y = -0.07; return [i, g]; });
-
-    // ---- pauldrons: layered, angled plates with a spike, plus knee spikes and glowing elbow/knee rings
-    for (const [i, g] of this.joints) {
-      const name = NAMES[i], sx = name[0] === 'l' ? -1 : 1;
-      if (name.endsWith('sh')) {
-        for (let l = 0; l < 2; l++) {
-          const p = M(lathe([[0, 0.085], [0.06, 0.08], [0.105, 0.045], [0.12, 0.0], [0.11, -0.025], [0, -0.025]], 6, 0, Math.PI * 2, 0), l ? plate : armor, g);
-          p.position.set((0.04 + l * 0.02) * sx, 0.04 - l * 0.045, 0); p.rotation.z = -sx * (0.55 + l * 0.25); p.scale.set(1 - l * 0.15, 0.85, 1.2 - l * 0.15); this.shedable.push(p);
-        }
-        const sp = M(new THREE.ConeGeometry(0.018, 0.11, 8), edge, g); sp.position.set(0.07 * sx, 0.1, -0.01); sp.rotation.z = -sx * 0.6;
-      }
-      if (name.endsWith('kn')) { const s2 = M(new THREE.ConeGeometry(0.02, 0.08, 6), edge, g); s2.position.set(0, 0.0, 0.07); s2.rotation.x = Math.PI / 2; }
-      if (name.endsWith('el') || name.endsWith('kn')) { const r = M(new THREE.TorusGeometry(name.endsWith('kn') ? 0.052 : 0.043, 0.005, 8, 32), this.glowMat, g); r.rotation.y = Math.PI / 2; r.castShadow = false; }
-    }
+    // mouth: a faint slit that flares when it talks
+    this.mouth = M(extrude(roundRect(0.042, 0.005, 0.0025), 0.006, 0.002), this.glowMat, K.head); this.mouth.position.set(0, 0.012, 0.087); this.mouth.castShadow = false; this.mouth.userData.noOutline = true;
     // scarf: two tails simulated as short Verlet chains, drawn as ribbons
     this.scarfMat = new THREE.MeshStandardMaterial({ color: 0x4a0b0e, roughness: 0.8, side: THREE.DoubleSide });
-    const knot = M(new THREE.TorusGeometry(0.07, 0.022, 10, 28), carbon, this.group); this.scarfKnot = knot;
+    this.scarfKnot = M(new THREE.TorusGeometry(0.062, 0.022, 12, 32).rotateX(Math.PI / 2 + 0.25).scale(1.12, 1.4, 1), this.scarfMat);
     this.scarf = [0, 1].map((k) => {
       const n = 8, pts = [], prev = [];
       for (let i = 0; i < n; i++) { pts.push(new THREE.Vector3()); prev.push(new THREE.Vector3()); }
@@ -585,8 +457,8 @@ export class Dummy {
   _updateScarf(dt, mid, sh) {
     const P = this.p;
     const anchor = _e.copy(P[ID.neck]).addScaledVector(_fw, -0.07).addScaledVector(_up, -0.02);
-    this.scarfKnot.position.copy(P[ID.neck]).addScaledVector(_up, -0.03);
-    this.scarfKnot.quaternion.setFromUnitVectors(_y, _up);
+    this.scarfKnot.position.copy(P[ID.neck]).addScaledVector(_up, 0.02).addScaledVector(_fw, -0.014);
+    this.scarfKnot.quaternion.copy(this.K.chest.quaternion);
     const h = Math.min(dt, 1 / 30), frozen = this.frozen;
     for (const t of this.scarf) {
       const { pts, prev } = t;
@@ -605,6 +477,7 @@ export class Dummy {
         for (let it = 0; it < 4; it++) for (let i = 1; i < pts.length; i++) {
           _d.subVectors(pts[i], pts[i - 1]); const L = _d.length() || 1e-6;
           pts[i].copy(pts[i - 1]).addScaledVector(_d, t.len / L);
+          const into = _d.subVectors(pts[i], P[ID.neck]).dot(_fw) + 0.12; if (into > 0 && Math.abs(_d.dot(_rt)) < 0.25) pts[i].addScaledVector(_fw, -into); // lies on the back, never through it
           if (pts[i].y < 0.02) pts[i].y = 0.02;
         }
       }
@@ -1236,8 +1109,10 @@ export class Dummy {
     _rt.crossVectors(_up, _fw).normalize();
     _mat.makeBasis(_rt, _up, _fw);
     const q = _q1.setFromRotationMatrix(_mat);
-    this.torso.position.lerpVectors(mid, sh, 0.5).addScaledVector(_up, 0.04); this.torso.quaternion.copy(q);
-    this.pelvis.position.copy(mid).addScaledVector(_up, -0.03); this.pelvis.quaternion.copy(q);
+    // the torso runs from the hips to the shoulders, the waist taking up the difference
+    const K = this.K; for (const b of [K.body, K.spine, K.chest]) b.quaternion.copy(q);
+    K.body.position.copy(mid).addScaledVector(_up, 0.07 * SIZE); K.chest.position.copy(sh).addScaledVector(_up, -0.265 * SIZE);
+    K.spine.position.lerpVectors(K.body.position, K.chest.position, 0.36);
     // head: follow the torso, but look at the player while standing
     const hd = P[ID.head];
     _v.subVectors(hd, P[ID.neck]).normalize();
@@ -1254,9 +1129,8 @@ export class Dummy {
       if (qh.angleTo(ql) < 1.3) qh.slerp(ql, lookW * 0.85);
     }
     this.headQ.slerp(qh, Math.min(1, dt * 10));
-    this.head.position.copy(hd); this.head.quaternion.copy(this.headQ);
-    this.neckM.position.lerpVectors(hd, P[ID.neck], 0.62);
-    this.neckM.quaternion.setFromUnitVectors(_y, _v);
+    K.head.quaternion.copy(this.headQ); K.head.position.copy(hd).addScaledVector(_d.copy(_y).applyQuaternion(this.headQ), -0.125);
+    K.neck.position.copy(K.chest.position).addScaledVector(_up, 0.315 * SIZE); K.neck.quaternion.copy(swing(_v, q));
     // face: blinking, darting pupils, brows and mouth show the mood
     this.blinkT -= dt;
     if (this.blinkT < -0.12) this.blinkT = 1.5 + Math.random() * 3.5;
@@ -1269,35 +1143,21 @@ export class Dummy {
     for (const e of this.eyesD) {
       const open = (1 + scared * 0.35) * blink;
       e.ball.scale.set(1 + scared * 0.25, open * (ragdoll ? 0.25 + Math.abs(Math.sin(this.time * 3)) * 0.2 : 1), 0.6);
-      const sp = dizzy > 0.1 ? [Math.cos(this.time * 9 * e.sx) * 0.012, Math.sin(this.time * 9) * 0.012] : [Math.sin(this.time * 0.7 + e.sx) * 0.004, 0];
-      e.pu.position.set(sp[0], sp[1], 0.017);
-      e.pu.scale.setScalar(1 - scared * 0.35);
+      if (dizzy > 0.1) e.ball.position.set(Math.cos(this.time * 9 * e.sx) * 0.008, Math.sin(this.time * 9) * 0.008, 0); else e.ball.position.set(0, 0, 0);
       e.brow.rotation.z = e.sx * (angry * 0.45 - scared * 0.35 - happy * 0.15) + (smug && e.sx < 0 ? -0.25 : 0);
-      e.brow.position.y = 0.078 + scared * 0.012 - angry * 0.006 + happy * 0.008 + (smug && e.sx < 0 ? 0.012 : 0);
+      e.brow.position.y = BROW + scared * 0.012 - angry * 0.006 + happy * 0.008 + (smug && e.sx < 0 ? 0.012 : 0);
     }
     this.mouth.scale.set(1 - scared * 0.3 + angry * 0.2 + happy * 0.45 + smug * 0.2, 1 + scared * 3.5 + talking * 3, 1);
     this.mouth.rotation.z = smug ? 0.25 : 0;
-    for (const [a, b, m] of this.limbs) {
-      m.position.lerpVectors(P[a], P[b], 0.5);
-      _v.subVectors(P[b], P[a]).normalize();
-      m.quaternion.setFromUnitVectors(_y, _v);
-    }
-    for (const [i, g] of this.joints) { g.position.copy(P[i]); g.quaternion.copy(q); }
     this._updateScarf(dt, mid, sh);
-    for (const [i, g] of this.hands) {
-      g.position.copy(P[i]);
-      const el = i === ID.lha ? P[ID.lel] : P[ID.rel];
-      _v.subVectors(P[i], el).normalize();
-      g.quaternion.setFromUnitVectors(_yN, _v);
-    }
-    for (const [i, g] of this.feet) {
-      g.position.copy(P[i]);
-      const knee = i === ID.lft ? P[ID.lkn] : P[ID.rkn];
-      _v.subVectors(knee, P[i]).normalize();
-      const f = _c.copy(_fw).addScaledVector(_v, -_fw.dot(_v)).normalize();
-      const r = _d.crossVectors(_v, f).normalize();
-      _mat.makeBasis(r, _v, f);
-      g.quaternion.setFromRotationMatrix(_mat);
+    for (const [s, k] of [[-1, 'l'], [1, 'r']]) {
+      const A = K.arms[s], L = K.legs[s], at = (n) => P[ID[k + n]], along = (bone, a, b) => { bone.position.copy(a); bone.quaternion.copy(swing(_v.subVectors(a, b).normalize(), q)); };
+      along(A.sh, at('sh'), at('el')); A.sh.position.addScaledVector(_rt, 0.012 * s); along(A.el, at('el'), at('ha')); along(L.hip, _c.lerpVectors(at('hp'), mid, 0.28), at('kn')); along(L.kn, at('kn'), at('ft'));
+      A.hand.position.copy(at('ha')); A.hand.quaternion.copy(A.el.quaternion).multiply(_q3.setFromAxisAngle(_y, -1.15 * s));
+      // the foot keeps facing the way the body does
+      _v.subVectors(at('kn'), at('ft')).normalize();
+      const f = _c.copy(_fw).addScaledVector(_v, -_fw.dot(_v)).normalize(), r = _d.crossVectors(_v, f).normalize();
+      _mat.makeBasis(r, _v, f); L.an.quaternion.setFromRotationMatrix(_mat); L.an.position.copy(at('ft')).addScaledVector(_v, 0.02);
     }
   }
 }

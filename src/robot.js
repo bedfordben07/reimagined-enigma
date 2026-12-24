@@ -1,22 +1,22 @@
-// The player avatar ("Sentinel"): an original sleek android. Brushed-silver sculpted armour over a
-// dark exposed mechanical core, cable bundles at the neck and waist, articulated three-joint
-// fingers and glowing seams. Each part is a smooth dark body with armour plates that follow its curves.
+// The animated figure behind every hero and humanoid villain: a design (designs.js) on a skeleton, brought to
+// life by springs. Sentinel, the first hero, is the design it wears unless told otherwise.
 import * as THREE from 'three';
-import { satinTex, pbr } from './textures.js?v=1798068511';
-import { lathe, loft, plate, extrude, roundRect, smoothSym, cable, mesher, toX } from './geom.js?v=1798068511';
+import { skeleton, figure, skinned } from './body.js?v=1798101375';
+import { SENTINEL } from './designs.js?v=1798101375';
 
 const lerpA = (a, b, k) => a + (b - a) * k;
 const _pivot = new THREE.Vector3();
 
 export class Robot {
-  constructor() {
+  constructor(design = SENTINEL, look = {}) {
     this.name = 'Sentinel';
     this.eyeColor = new THREE.Color(1, 0.32, 0.08);
     this.eyeIntensity = 5;
     this.laserCore = new THREE.Color(12, 5, 2.2);
     this.laserGlow = new THREE.Color(4, 0.7, 0.1);
+    Object.assign(this, look);
+    this.design = design;
     this.build();
-    this._physique();
     this._addHandJets();
     // a pivot between the root and the body, so a heavy hit can send the whole figure tumbling
     this.tumbleG = new THREE.Group();
@@ -47,205 +47,25 @@ export class Robot {
     this.thrust = 0;
   }
 
-  // Heroic proportions applied to whichever model was built: broad V-taper chest and shoulders,
-  // heavy arms and fists, a narrow waist and powerful legs.
-  _physique({ chest = 1.16, shoulders = 1.14, arms = 1.24, hands = 1.12, waist = 0.86, thigh = 1.16, calf = 1.12, feet = (calf + 1) / 2 } = {}) {
-    const meshes = (g) => g.children.filter((c) => c.isMesh);
-    for (const m of meshes(this.chest)) { m.scale.x *= chest; m.scale.z *= 1.08; m.position.x *= chest; }
-    for (const m of meshes(this.spine)) { m.scale.x *= waist; m.scale.z *= waist; m.position.x *= waist; }
-    for (const side of [-1, 1]) {
-      const a = this.arms[side];
-      a.sh.position.x *= shoulders;
-      for (const m of meshes(a.sh)) { m.scale.x *= arms; m.scale.z *= arms; m.scale.y *= 1.06; }
-      for (const m of meshes(a.el)) { m.scale.x *= arms; m.scale.z *= arms; }
-      a.hand.scale.setScalar(hands);
-      const l = this.legs[side];
-      for (const m of meshes(l.hip)) { m.scale.x *= thigh; m.scale.z *= thigh; }
-      for (const m of meshes(l.kn)) { m.scale.x *= calf; m.scale.z *= calf; }
-      l.an.scale.set(feet, 1, feet);
-    }
-  }
-
   handJetWorld(i, out) { const j = this.handJets[i]; j.g.updateWorldMatrix(true, false); return out.setFromMatrixPosition(j.g.matrixWorld); }
   handJetDir(i, out) { const j = this.handJets[i]; j.g.updateWorldMatrix(true, false); return out.set(0, -1, 0).transformDirection(j.g.matrixWorld); }
 
+  // Put the design on a skeleton of its own. The skin and armour are shared with everyone else in that design.
   build() {
-    const silver = pbr(satinTex(51, '#d4d8dc', 0.3), { metalness: 0.82, envMapIntensity: 1.9, clearcoat: 0.35, clearcoatRoughness: 0.35 }, THREE.MeshPhysicalMaterial);
-    const steel = pbr(satinTex(52, '#9aa1a8', 0.34), { metalness: 0.85, envMapIntensity: 1.6 });
-    const graphite = pbr(satinTex(53, '#33383e', 0.4), { metalness: 0.85 });
-    const core = new THREE.MeshStandardMaterial({ color: 0x111316, roughness: 0.5, metalness: 0.5 });
-    const rubber = new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.7, metalness: 0.1 });
-    this.mats = { silver, steel, graphite, core, rubber };
-    this.eyeMat = new THREE.MeshStandardMaterial({ color: 0x220800, emissive: 0xff4a14, emissiveIntensity: 5, roughness: 0.2 });
-    this.glowMat = new THREE.MeshStandardMaterial({ color: 0x200500, emissive: 0xff3a10, emissiveIntensity: 2.6, roughness: 0.3 });
-    this.jetMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.4, 0.4), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-    const glow = this.glowMat;
-    const M = mesher();
-
-    this.root = new THREE.Group();
-    this.body = new THREE.Group(); this.body.position.y = 1.15; this.root.add(this.body);
-
-    // ---------------- pelvis: silver girdle over a dark core, glowing hip seams
-    const HIPS = [[0.105, 0.12, 0.085], [0.09, 0.155, 0.108, 0, 2.3], [0.04, 0.18, 0.128, 0, 2.4], [-0.03, 0.178, 0.132, 0, 2.3], [-0.09, 0.14, 0.112], [-0.14, 0.08, 0.078], [-0.16, 0.0, 0.0]];
-    M(loft(HIPS), core, this.body);
-    for (const back of [0, Math.PI]) M(plate(HIPS, [[back - 0.95, 0.07], [back + 0.95, 0.07], [back + 0.34, -0.1], [back - 0.34, -0.1]], 0.016, [-0.012, 0.022]), silver, this.body);
-    for (const sx of [-1, 1]) M(plate(HIPS, [[1.12 * sx, 0.075], [2.02 * sx, 0.075], [1.9 * sx, 0.015], [1.24 * sx, 0.015]], 0.014, [0, 0.012], 10, 6), steel, this.body);
-    for (const sx of [-1, 1]) {
-      M(toX(lathe([[0, 0.04], [0.07, 0.04], [0.08, 0.0], [0.07, -0.04], [0, -0.04]], 32)), graphite, this.body, 0.2 * sx, -0.03, 0);
-      M(new THREE.TorusGeometry(0.052, 0.008, 8, 32), glow, this.body, 0.235 * sx, -0.03, 0).rotation.y = Math.PI / 2;
-    }
-
-    // ---------------- exposed mechanical abdomen: ribbed spine, cables, glowing core line
-    this.spine = new THREE.Group(); this.spine.position.y = 0.12; this.body.add(this.spine);
-    const rib = [];
-    for (let i = 0; i <= 8; i++) rib.push([i % 2 ? 0.11 : 0.135, 0.22 - i * 0.026]);
-    M(lathe([[0, 0.23], ...rib, [0, 0.0]], 40), core, this.spine, 0, 0, -0.01).scale.z = 0.78;
-    for (const sx of [-1, 1]) {
-      M(cable([[0.1 * sx, -0.02, 0.05], [0.13 * sx, 0.1, 0.08], [0.12 * sx, 0.24, 0.06]], 0.014), rubber, this.spine);
-      M(cable([[0.06 * sx, -0.02, -0.09], [0.08 * sx, 0.1, -0.11], [0.07 * sx, 0.25, -0.1]], 0.012), rubber, this.spine);
-      // oblique armour plates
-      const obl = smoothSym([[0.0, -0.06], [0.03, -0.05], [0.04, 0.06], [0.02, 0.1], [0.0, 0.1]]);
-      const o = M(extrude(obl, 0.02, 0.012), steel, this.spine, 0.12 * sx, 0.1, 0.06); o.rotation.y = 0.9 * sx;
-    }
-    M(extrude(roundRect(0.022, 0.2, 0.01), 0.01, 0.005), glow, this.spine, 0, 0.11, 0.105);
-
-    // ---------------- chest: dark core with layered, sculpted silver plates
-    this.chest = new THREE.Group(); this.chest.position.y = 0.22; this.spine.add(this.chest);
-    const TORSO = [[0.555, 0.07, 0.06, -0.012], [0.54, 0.115, 0.082, -0.012, 2.1], [0.5, 0.19, 0.108, -0.008, 2.3], [0.43, 0.24, 0.132, -0.002, 2.5], [0.33, 0.238, 0.144, 0.004, 2.5], [0.21, 0.205, 0.132, 0.006, 2.4], [0.1, 0.162, 0.112, 0.003, 2.3], [0.02, 0.13, 0.095, 0, 2.2], [-0.005, 0.1, 0.075], [-0.012, 0, 0]];
-    M(loft(TORSO, 48), core, this.chest);
-    for (const sx of [-1, 1]) {
-      // pectoral plate wrapped round to the armpit, with a glowing seam underneath
-      M(plate(TORSO, [[0.07 * sx, 0.455], [0.98 * sx, 0.475], [1.12 * sx, 0.29], [0.07 * sx, 0.265]], 0.024, [0.012, 0.022], 22, 14), silver, this.chest);
-      M(plate(TORSO, [[0.12 * sx, 0.249], [0.92 * sx, 0.262], [0.92 * sx, 0.252], [0.12 * sx, 0.239]], 0.012, [0, 0.016], 16, 2), glow, this.chest);
-      // ribs, a pair of stomach plates that narrow toward the waist, and the shoulder blade
-      M(plate(TORSO, [[1.12 * sx, 0.25], [1.95 * sx, 0.28], [1.8 * sx, 0.12], [1.0 * sx, 0.11]], 0.014, [0, 0], 14, 8), steel, this.chest);
-      for (let i = 0; i < 2; i++) M(plate(TORSO, [[0.07 * sx, 0.205 - i * 0.078], [(0.78 - i * 0.06) * sx, 0.22 - i * 0.082], [(0.74 - i * 0.06) * sx, 0.155 - i * 0.078], [0.07 * sx, 0.14 - i * 0.076]], 0.013, [0, 0.004], 12, 6), silver, this.chest);
-      M(plate(TORSO, [[(Math.PI - 0.1) * sx, 0.47], [(Math.PI - 1.02) * sx, 0.465], [(Math.PI - 0.95) * sx, 0.27], [(Math.PI - 0.1) * sx, 0.2]], 0.022, [0.006, 0], 20, 14), silver, this.chest);
-      M(plate(TORSO, [[(Math.PI - 0.1) * sx, 0.175], [(Math.PI - 0.8) * sx, 0.235], [(Math.PI - 0.72) * sx, 0.1], [(Math.PI - 0.1) * sx, 0.05]], 0.013, [0, 0], 12, 8), steel, this.chest);
-      // collarbone ridge
-      const cb = M(lathe([[0.0, 0.1], [0.018, 0.09], [0.022, 0.0], [0.018, -0.09], [0, -0.1]], 16), steel, this.chest, 0.115 * sx, 0.505, 0.05);
-      cb.rotation.z = (Math.PI / 2 - 0.3) * sx;
-    }
-    // neck collar ring
-    M(lathe([[0.075, 0.03], [0.085, 0.035], [0.1, 0.02], [0.115, -0.02], [0.11, -0.035]], 40, 0, Math.PI * 2, 4), steel, this.chest, 0, 0.545, -0.01);
-
-    // ---------------- neck: vertebrae and a cable bundle
-    this.neck = new THREE.Group(); this.neck.position.y = 0.5; this.chest.add(this.neck);
-    for (let i = 0; i < 3; i++) M(lathe([[0.045, 0.012], [0.055, 0.0], [0.045, -0.012]], 20), graphite, this.neck, 0, 0.04 + i * 0.045, -0.015);
-    for (const [x, z] of [[-0.04, 0.02], [0.04, 0.02], [0, 0.04], [-0.055, -0.02], [0.055, -0.02]]) {
-      M(cable([[x, -0.02, z], [x * 1.1, 0.08, z + 0.01], [x * 0.8, 0.17, z]], 0.011, 12), rubber, this.neck);
-    }
-
-    // ---------------- head: elongated helmet, recessed dark face, angular glowing eyes, central ridge
-    this.head = new THREE.Group(); this.head.position.y = 0.16; this.neck.add(this.head);
-    const skull = [[0, 0.3], [0.06, 0.29], [0.11, 0.25], [0.135, 0.18], [0.14, 0.09], [0.125, 0.0], [0.09, -0.06], [0.04, -0.08], [0, -0.085]];
-    M(lathe(skull, 64, 0, Math.PI * 2, 4), silver, this.head, 0, 0, -0.01).scale.set(0.88, 1, 1.05);
-    // faceplate: a smooth shield shape set slightly into the helmet front
-    const face = smoothSym([[0.0, -0.075], [0.05, -0.06], [0.085, 0.04], [0.095, 0.13], [0.06, 0.19], [0.0, 0.2]]);
-    M(extrude(face, 0.03, 0.015), core, this.head, 0, 0.0, 0.115);
-    // brow ridge and centre crest
-    M(extrude(smoothSym([[0.0, 0.0], [0.09, 0.0], [0.1, 0.02], [0.05, 0.035], [0.0, 0.04]]), 0.04, 0.012), silver, this.head, 0, 0.14, 0.12).rotation.x = -0.25;
-    const crest = new THREE.Shape(); crest.moveTo(-0.15, 0); crest.quadraticCurveTo(0.0, 0.05, 0.16, 0.0); crest.lineTo(0.13, -0.02); crest.lineTo(-0.14, -0.02);
-    M(extrude(crest, 0.018, 0.008), steel, this.head, 0, 0.29, -0.02).rotation.y = Math.PI / 2;
-    // angled eye slits
-    this.eyes = [];
-    for (const sx of [-1, 1]) {
-      const sl = new THREE.Shape(); sl.moveTo(0, 0); sl.lineTo(0.055, 0.018); sl.lineTo(0.05, 0.03); sl.lineTo(-0.002, 0.016);
-      const e = M(extrude(sl, 0.006, 0.004), this.eyeMat, this.head, 0.012 * sx, 0.095, 0.145);
-      e.scale.x = sx; e.castShadow = false; e.userData.noOutline = true;
-      const anchor = new THREE.Object3D(); anchor.position.set(0.04 * sx, 0.107, 0.15); this.head.add(anchor);
-      this.eyes.push(anchor);
-      // side sensor discs
-      M(toX(lathe([[0, 0.012], [0.04, 0.012], [0.045, 0.0], [0.04, -0.012], [0, -0.012]], 24)), graphite, this.head, 0.125 * sx, 0.1, -0.02);
-      M(new THREE.TorusGeometry(0.028, 0.005, 8, 24), glow, this.head, 0.138 * sx, 0.1, -0.02).rotation.y = Math.PI / 2;
-    }
-
-    // ---------------- arms
-    this.arms = {};
+    const G = this.design, K = skeleton(G.dims);
+    this.K = K; this.root = new THREE.Group(); this.root.add(K.body);
+    for (const k of ['body', 'spine', 'chest', 'neck', 'head', 'arms', 'legs', 'cape']) this[k] = K[k];
+    this.mats = G.mats();
+    this.eyeMat = this.mats.eye; this.glowMat = this.mats.glow;
+    this.skins = skinned(figure(G), this.mats, K.list, this.root);
+    this.eyes = G.eyes.map((p) => { const o = new THREE.Object3D(); o.position.fromArray(p); this.head.add(o); return o; });
+    this.jetMat = new THREE.MeshBasicMaterial({ color: this.laserGlow, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
     for (const side of [-1, 1]) {
-      const sh = new THREE.Group(); sh.position.set(0.335 * side, 0.42, 0); this.chest.add(sh);
-      // shoulder: a domed cap over a lower band, with a dark gap between them
-      const cap = [[0, 0.118], [0.066, 0.109], [0.113, 0.076], [0.134, 0.024], [0.136, -0.018], [0.129, -0.032], [0.111, -0.028]], band = [[0.106, -0.018], [0.124, -0.042], [0.126, -0.066], [0.116, -0.104], [0.1, -0.113], [0.084, -0.102]];
-      const dl = M(lathe(cap, 48, 0, Math.PI * 2, 4), silver, sh, 0.045 * side, 0.005, 0); dl.rotation.z = -0.16 * side; dl.scale.z = 1.03;
-      const db = M(lathe(band, 48, 0, Math.PI * 2, 4), steel, sh, 0.045 * side, 0.005, 0); db.rotation.z = -0.16 * side;
-      M(new THREE.SphereGeometry(0.111, 28, 18), core, sh, 0.04 * side, 0, 0);
-      M(toX(lathe([[0, 0.05], [0.07, 0.05], [0.08, 0.0], [0.07, -0.05], [0, -0.05]], 28)), graphite, sh, -0.02 * side, 0, 0);
-      // upper arm: a dark core with a biceps plate in front and a triceps plate behind
-      const UPPER = [[0.0, 0.03, 0.03], [-0.03, 0.068, 0.07], [-0.12, 0.084, 0.092, 0.004, 2.1], [-0.22, 0.087, 0.096, 0.004, 2.1], [-0.33, 0.076, 0.08, 0, 2.1], [-0.4, 0.062, 0.064], [-0.42, 0, 0]], ux = 0.04 * side, uy = -0.05;
-      M(loft(UPPER, 32), core, sh, ux, uy);
-      M(plate(UPPER, [[-1.38, -0.05], [1.38, -0.05], [1.2, -0.36], [-1.2, -0.36]], 0.013, [0, 0.02], 22), silver, sh, ux, uy);
-      M(plate(UPPER, [[Math.PI - 1.5, -0.05], [Math.PI + 1.5, -0.05], [Math.PI + 1.3, -0.34], [Math.PI - 1.3, -0.34]], 0.013, [0, 0.03], 22), silver, sh, ux, uy);
-      M(cable([[0.04 * side - 0.06 * side, -0.12, -0.06], [0.04 * side - 0.08 * side, -0.3, -0.05], [0.04 * side - 0.05 * side, -0.45, -0.03]], 0.012, 12), rubber, sh);
-      const el = new THREE.Group(); el.position.set(0.04 * side, -0.48, 0); sh.add(el);
-      M(toX(lathe([[0, 0.065], [0.055, 0.065], [0.07, 0.03], [0.07, -0.03], [0.055, -0.065], [0, -0.065]], 28)), graphite, el, 0, 0, 0);
-      M(lathe([[0, 0.02], [0.05, 0.015], [0.06, -0.02], [0, -0.03]], 20), steel, el, 0, 0.02, -0.06).scale.set(1, 1, 0.7);
-      // forearm: swells below the elbow then tapers to the wrist; a gauntlet outside, a plate inside, a glowing strip between
-      const FORE = [[0.0, 0.03, 0.03], [-0.02, 0.064, 0.068], [-0.09, 0.084, 0.094, 0.004, 2.2], [-0.18, 0.082, 0.092, 0.003, 2.2], [-0.31, 0.066, 0.072, 0, 2.1], [-0.4, 0.054, 0.056], [-0.42, 0, 0]], out = side * Math.PI / 2;
-      M(loft(FORE, 32), core, el, 0, -0.03, 0);
-      M(plate(FORE, [[out - 1.55, -0.055], [out - 0.1, -0.03], [out - 0.1, -0.385], [out - 1.4, -0.385]], 0.014, [0.01, 0], 16), silver, el, 0, -0.03, 0);
-      M(plate(FORE, [[out + 0.1, -0.03], [out + 1.55, -0.055], [out + 1.4, -0.385], [out + 0.1, -0.385]], 0.014, [0.01, 0], 16), silver, el, 0, -0.03, 0);
-      M(plate(FORE, [[out + Math.PI - 1.35, -0.07], [out + Math.PI + 1.35, -0.07], [out + Math.PI + 1.3, -0.37], [out + Math.PI - 1.3, -0.37]], 0.01, [0, 0], 18), steel, el, 0, -0.03, 0);
-      M(plate(FORE, [[out - 0.05, -0.1], [out + 0.05, -0.1], [out + 0.05, -0.3], [out - 0.05, -0.3]], 0.008, [0, 0], 4, 10), glow, el, 0, -0.03, 0);
-      M(plate(FORE, [[out - 1.38, -0.33], [out + 1.38, -0.33], [out + 1.38, -0.395], [out - 1.38, -0.395]], 0.021, [0, 0], 20, 4), steel, el, 0, -0.03, 0); // cuff
-      M(lathe([[0.062, 0.02], [0.066, 0.0], [0.06, -0.025], [0, -0.03]], 28), graphite, el, 0, -0.45, 0);
-      // hand: sculpted palm, knuckle discs, three-joint fingers with pointed tips
-      const hand = new THREE.Group(); hand.position.set(0, -0.5, 0); el.add(hand);
-      const palm = smoothSym([[0.04, -0.075], [0.065, -0.05], [0.068, 0.02], [0.05, 0.05], [0.0, 0.055]]);
-      M(extrude(palm, 0.04, 0.02), graphite, hand, 0, -0.06, 0);
-      M(extrude(smoothSym([[0.0, -0.05], [0.055, -0.045], [0.058, 0.02], [0.03, 0.04], [0.0, 0.04]]), 0.01, 0.008), silver, hand, 0, -0.06, 0.03);
-      const fingers = new THREE.Group(); fingers.position.set(0, -0.13, 0); hand.add(fingers);
-      const segG = [0.04, 0.032, 0.026].map((l) => lathe([[0, 0.004], [0.012, 0.0], [0.013, -l * 0.5], [0.011, -l], [0, -l - 0.004]], 12));
-      const knG = toX(lathe([[0, 0.012], [0.012, 0.012], [0.013, 0], [0.012, -0.012], [0, -0.012]], 12));
-      const tipG = lathe([[0, 0], [0.011, -0.003], [0.008, -0.02], [0, -0.034]], 10);
-      for (let f = 0; f < 4; f++) {
-        const x = -0.045 + f * 0.03, len = f === 1 || f === 2 ? 1 : 0.88;
-        let parent = new THREE.Group(); parent.position.set(x, 0, 0); fingers.add(parent);
-        for (let k = 0; k < 3; k++) {
-          M(knG, core, parent, 0, 0, 0);
-          M(segG[k], k === 0 ? steel : silver, parent, 0, 0, 0).scale.y = len;
-          const next = new THREE.Group(); next.position.y = -[0.04, 0.032, 0.026][k] * len - 0.006; next.rotation.x = -0.18; parent.add(next);
-          parent = next;
-        }
-        M(tipG, steel, parent, 0, 0.004, 0);
-      }
-      const th = new THREE.Group(); th.position.set(-0.06 * side, -0.07, 0.025); th.rotation.set(0.3, 0, 0.6 * side); hand.add(th);
-      M(knG, core, th); M(segG[0], steel, th);
-      const th2 = new THREE.Group(); th2.position.y = -0.046; th2.rotation.x = -0.2; th.add(th2); M(segG[1], silver, th2); M(tipG, steel, th2, 0, -0.034, 0);
-      this.arms[side] = { sh, el, hand, fingers };
+      const jet = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.45, 16, 1, true), this.jetMat);
+      jet.rotation.x = Math.PI; jet.position.set(0, -0.33, 0.02); jet.userData.noOutline = true;
+      this.legs[side].an.add(jet); this.legs[side].jet = jet;
     }
-
-    // ---------------- legs
-    this.legs = {};
-    const THIGH = [[0.02, 0.04, 0.04], [-0.01, 0.082, 0.088], [-0.08, 0.1, 0.116, 0.002, 2.1], [-0.18, 0.105, 0.122, 0.004, 2.1], [-0.31, 0.092, 0.104, 0.002, 2.1], [-0.42, 0.074, 0.08], [-0.465, 0.062, 0.066], [-0.48, 0, 0]];
-    const CALF = [[0.0, 0.03, 0.03], [-0.02, 0.06, 0.064], [-0.1, 0.073, 0.09, -0.014, 2.1], [-0.19, 0.071, 0.088, -0.014, 2.1], [-0.31, 0.057, 0.066, -0.004, 2.1], [-0.41, 0.047, 0.052], [-0.43, 0, 0]];
-    const thigh = loft(THIGH, 36), calf = loft(CALF, 36);
-    // boot: [distance forward, half width, half height, height of its middle]
-    const boot = loft([[0.222, 0, 0, -0.084], [0.212, 0.032, 0.019, -0.084, 2.4], [0.175, 0.052, 0.026, -0.078, 2.6], [0.11, 0.058, 0.036, -0.068, 2.6], [0.05, 0.054, 0.05, -0.054, 2.5], [-0.01, 0.05, 0.064, -0.04, 2.4], [-0.07, 0.047, 0.06, -0.044, 2.4], [-0.105, 0.034, 0.045, -0.058, 2.3], [-0.118, 0, 0, -0.06]], 32, true);
-    const toe = loft([[0.236, 0, 0, -0.084], [0.226, 0.034, 0.022, -0.083, 2.5], [0.185, 0.0565, 0.031, -0.076, 2.7], [0.135, 0.0625, 0.039, -0.067, 2.7], [0.132, 0.05, 0.03, -0.067, 2.6]], 32, true);
-    const heel = loft([[-0.05, 0.044, 0.03, -0.07, 2.6], [-0.053, 0.0535, 0.038, -0.066, 2.6], [-0.09, 0.048, 0.037, -0.067, 2.5], [-0.12, 0.032, 0.03, -0.073, 2.4], [-0.13, 0, 0, -0.075]], 28, true);
-    const sole = loft([[0.234, 0, 0, -0.1], [0.228, 0.036, 0.007, -0.1, 3], [0.18, 0.06, 0.0085, -0.1, 3.4], [0.11, 0.065, 0.0085, -0.1, 3.4], [0.02, 0.055, 0.0085, -0.1, 3.4], [-0.08, 0.053, 0.0085, -0.1, 3.4], [-0.125, 0.036, 0.007, -0.1, 3], [-0.132, 0, 0, -0.1]], 24, true);
-    for (const side of [-1, 1]) {
-      const hip = new THREE.Group(); hip.position.set(0.12 * side, -0.07, 0); this.body.add(hip);
-      const outer = side * Math.PI / 2, W = (a) => side * a; // headings that mirror from leg to leg: positive = outward
-      M(thigh, core, hip, 0, -0.02, 0.005);
-      M(plate(THIGH, [[W(-0.85), -0.05], [W(1.38), -0.02], [W(1.38), -0.41], [W(-0.95), -0.41]], 0.014, [0, 0.022], 22, 16), silver, hip, 0, -0.02, 0.005);
-      M(plate(THIGH, [[W(1.72), -0.02], [W(4.0), -0.07], [W(3.95), -0.38], [W(1.72), -0.38]], 0.014, [0, 0.02], 22, 16), silver, hip, 0, -0.02, 0.005);
-      M(cable([[-0.06 * side, -0.05, -0.07], [-0.07 * side, -0.25, -0.08], [-0.04 * side, -0.46, -0.05]], 0.012, 12), rubber, hip);
-      M(plate(THIGH, [[outer - 0.055 * side, -0.12], [outer + 0.055 * side, -0.12], [outer + 0.055 * side, -0.32], [outer - 0.055 * side, -0.32]], 0.007, [0, 0], 4, 10), glow, hip, 0, -0.02, 0.005);
-      const kn = new THREE.Group(); kn.position.set(0, -0.5, 0); hip.add(kn);
-      M(toX(lathe([[0, 0.06], [0.06, 0.06], [0.072, 0.0], [0.06, -0.06], [0, -0.06]], 28)), graphite, kn, 0, 0, 0);
-      M(lathe([[0, 0.06], [0.045, 0.05], [0.06, 0.0], [0.045, -0.05], [0, -0.06]], 28, 0, Math.PI * 2, 3), silver, kn, 0, 0.0, 0.065).scale.set(1, 1.15, 0.6);
-      M(calf, core, kn, 0, -0.03, -0.005);
-      M(plate(CALF, [[-0.72, -0.05], [0.72, -0.05], [0.62, -0.385], [-0.62, -0.385]], 0.018, [0.016, 0.012], 16, 14), steel, kn, 0, -0.03, -0.005);
-      for (const k of [-1, 1]) M(plate(CALF, [[0.98 * k, -0.04], [3.04 * k, -0.075], [3.04 * k, -0.35], [0.9 * k, -0.385]], 0.014, [0.004, 0], 18, 14), silver, kn, 0, -0.03, -0.005);
-      const an = new THREE.Group(); an.position.set(0, -0.47, 0); kn.add(an);
-      M(lathe([[0, 0.035], [0.05, 0.035], [0.058, 0.0], [0.05, -0.03], [0, -0.03]], 24), graphite, an, 0, 0, 0);
-      M(boot, silver, an); M(toe, steel, an); M(heel, steel, an); M(sole, rubber, an);
-      const jet = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.5, 16, 1, true), this.jetMat);
-      jet.rotation.x = Math.PI; jet.position.set(0, -0.36, 0.03); jet.userData.noOutline = true;
-      an.add(jet);
-      this.legs[side] = { hip, kn, an, jet };
-    }
+    if (G.scale) this.root.scale.setScalar(G.scale);
   }
 
   // Kick a joint's spring (e.g. absorb a landing): positive dy pushes the body down.
@@ -358,7 +178,18 @@ export class Robot {
 
   eyeWorld(i, out) { i %= this.eyes.length; this.eyes[i].updateWorldMatrix(true, false); return out.setFromMatrixPosition(this.eyes[i].matrixWorld); }
 
-  // s: {dt, flying, grounded, hSpeed, fwdSpeed, sideSpeed, vSpeed, boost, aimPitch, aimYawRel, charge, punchT, holding, throwT, laser}
+  // A cloak streams back with speed, lifts when falling and ripples as it goes.
+  _drape(s) {
+    const S = this.root.scale.x, sp = Math.max(0, s.fwdSpeed || 0) / S, t = this.t / Math.sqrt(S), side = (s.sideSpeed || 0) / S;
+    const want = Math.min(1.25, 0.06 + sp * (s.flying ? 0.045 : 0.03) + Math.max(0, -(s.vSpeed || 0) / S) * 0.03 + Math.abs(side) * 0.01);
+    const k = this.cloakSwing = lerpA(this.cloakSwing || 0, want, Math.min(1, s.dt * 5));
+    const lean = this.body.rotation.x + this.spine.rotation.x + this.chest.rotation.x; // it hangs straight down however far the body tips
+    this.cape.forEach((h, i) => {
+      h.rotation.x = (i === 0 ? k * 0.9 - Math.min(1.2, Math.max(-0.1, lean)) : k * 0.2) + Math.sin(t * (3 + sp * 0.15) - i * 0.9) * (0.04 + k * 0.08);
+      h.rotation.z = Math.sin(t * 1.7 - i) * 0.015 * (1 + side * 0.1);
+    });
+  }
+
   // Procedural animation. s: {dt, flying, grounded, hSpeed, fwdSpeed, sideSpeed, vSpeed, boost, aimPitch,
   // aimYawRel, turnRate, charge (0..1+), punchT (1 -> 0), holding, throwWind (0 -> 1), throwT (1 -> 0), laser}
   animate(s) {
@@ -585,7 +416,9 @@ export class Robot {
       r1.uuid = a.sh.uuid; r2.uuid = a.el.uuid; r3.uuid = a.fingers.uuid;
       spring(r1, 'x', A.sx, wArm, 0.42); spring(r1, 'y', A.sy, wArm, 0.5); spring(r1, 'z', A.sz, wArm, 0.45);
       spring(r2, 'x', A.el, wArm * 1.25, 0.38); // forearm lags and whips past the upper arm
-      spring(r3, 'x', -A.curl * 1.7, 20, 0.8);
+      spring(r3, 'x', -0.12 - A.curl * 1.25, 20, 0.8);
+      const c = Math.max(0, -r3.x) / 1.37; // the finger joints close after the knuckles, and the thumb folds over them
+      a.f2.rotation.x = -0.1 - c * 1.6; a.f3.rotation.x = -0.08 - c * 1.1; a.t1.rotation.set(-0.35 - c * 0.35, -0.9 * c * side, (0.75 - 0.5 * c) * side); a.t2.rotation.x = -0.1; a.t2.rotation.z = -0.8 * c * side;
     }
     const lg = this.legs;
     for (const [side, hip, kn, an, hz] of [[-1, P.lHip, P.lKn, P.lAn, -P.lHipZ], [1, P.rHip, P.rKn, P.rAn, -P.rHipZ]]) {
@@ -613,6 +446,7 @@ export class Robot {
       this.handJetMats[0].opacity = Math.min(1, this.thrust * 1.2);
       this.handJetMats[1].opacity = Math.min(0.75, this.thrust * 0.8);
     }
+    if (this.cape.length) this._drape(s);
     if (this.glowMat) this.glowMat.emissiveIntensity = 2.4 + Math.sin(t * 2.2) * 0.3 + (s.charge > 0 ? Math.min(1, s.charge) * 4 : 0) + (s.laser ? 1.5 : 0);
     for (const side of [-1, 1]) lg[side].jet.scale.set(1, 0.6 + jet * 1.4 + Math.random() * 0.2, 1);
     const eyeBoost = s.laser ? 2.2 : 1 + (s.charge > 0 ? Math.min(1, s.charge) * 0.6 : 0);

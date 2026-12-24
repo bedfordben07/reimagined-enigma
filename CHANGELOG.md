@@ -2,6 +2,17 @@
 
 Notable changes to Rubble Town.
 
+## 2026-12-24
+
+### Changed
+- Every hero, villain and robot has been remodelled from scratch. Bodies used to be about 200 separate parts pushed together; each is now one continuous skin over a human skeleton that bends at the joints, with muscle under it and bevelled armour plates cut to follow it.
+- Seven new hero designs (Sentinel, Spectre, Volt, Titan, Regent, Zenith, Magnitude), each with its own proportions, helmet, plates and finish. Hands have fingers and thumbs that close into fists.
+- New designs for Colossus, Warlord, Behemoth, Axiom Prime, the Umbral Sovereign, Vanta, the Sniper and the Stalker, and for the shades and wraiths. Before, most of them were a recoloured Sentinel. Mimic still copies whichever hero you play.
+- The Revenant has a new body that stays in one piece when it is thrown about. Pauldrons, blades and knee guards still get knocked off.
+- Hounds are sculpted dogs with haunches, hocks, paws, teeth and a spined back instead of boxes. Swarm bots and the builder drone are new too.
+- Cloaks on Regent, Warlord, the Sovereign and shades are cloth that hangs, ripples and streams back with speed.
+- About 40% fewer draw calls in the street view (1,322 to 790) for about 1% more triangles. The game sculpts the villains between frames after loading, so they don't cause a pause when they appear.
+
 ## 2026-12-23
 
 ### Added

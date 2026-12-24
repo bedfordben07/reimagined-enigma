@@ -121,18 +121,17 @@ export class Wear {
     root.updateMatrixWorld(true); _inv.copy(root.matrixWorld).invert();
     root.traverse((o) => {
       if (!o.isMesh || !wears(o.material)) return;
+      if (o.isSkinnedMesh) { if (!mats.has(o.material)) this._add(mats, o.material, detail, seed); return; } // its geometry was sculpted at rest and already knows (sculpt.js)
       if (seen.has(o.geometry) || o.geometry.attributes.aRest) o.geometry = o.geometry.clone(); // parts that share a shape need their own place on the body
       seen.add(o.geometry);
       const pos = o.geometry.attributes.position, rest = new Float32Array(pos.count * 3);
       _m.multiplyMatrices(_inv, o.matrixWorld);
       for (let i = 0; i < pos.count; i++) _p.fromBufferAttribute(pos, i).applyMatrix4(_m).toArray(rest, i * 3);
       o.geometry.setAttribute('aRest', new THREE.BufferAttribute(rest, 3));
-      if (mats.has(o.material)) return;
-      mats.add(o.material);
-      const m = o.material, armour = m.metalness > 0.12 || m.clearcoat > 0;
-      patch(m, this.u, new THREE.Vector3(armour ? 1 : 0, detail, seed));
+      if (!mats.has(o.material)) this._add(mats, o.material, detail, seed);
     });
   }
+  _add(mats, m, detail, seed) { mats.add(m); patch(m, this.u, new THREE.Vector3(m.metalness > 0.12 || m.clearcoat > 0 ? 1 : 0, detail, seed)); }
   // took a hit worth k of its strength
   hit(k) { this.k = Math.min(1, this.k + k); this.grime(k * 0.6); }
   // masonry dust; wrecking walls alone only gets you as dusty as cap

@@ -279,17 +279,6 @@ export function scuffTex(seed, baseHex) {
   return t;
 }
 
-export function fabricTex(seed, baseHex = '#6b7550') {
-  const n = 256; const base = hexRGB(baseHex);
-  const nz = noise2D(n, seed, 8, 4);
-  return build(n, (x, y) => {
-    const w = (Math.sin(x * 0.8) * 0.5 + 0.5) * (Math.sin(y * 0.8 + 1.5) * 0.5 + 0.5);
-    const v = nz[y * n + x];
-    const k = 0.82 + w * 0.15 + v * 0.15;
-    return [base[0] * k, base[1] * k, base[2] * k, w * 0.6 + v * 0.4, 0.95, 0];
-  }, { normalStrength: 3.5 });
-}
-
 export function dummyTex(markerOnly = false) {
   const n = 256;
   const c = document.createElement('canvas'); c.width = c.height = n;
@@ -363,32 +352,6 @@ export function brushedMetalTex(seed, baseHex, roughness = 0.35) {
     const k = 0.9 + s * 0.12 + (v - 0.5) * 0.1;
     return [base[0] * k, base[1] * k, base[2] * k, s * 0.5 + f * 0.15, roughness - 0.08 + s * 0.12 + v * 0.06, 1];
   }, { normalStrength: 1.2, aoStrength: 0.6 });
-}
-
-// Satin armour for characters: smooth to the eye, with a faint grain in the finish instead of machined grooves.
-export function satinTex(seed, baseHex, roughness = 0.35) {
-  const n = 128, base = hexRGB(baseHex), nz = noise2D(n, seed, 4, 4), fine = noise2D(n, seed + 3, 48, 2);
-  return build(n, (x, y) => {
-    const v = nz[y * n + x] - 0.5, f = fine[y * n + x] - 0.5, k = 0.97 + v * 0.08;
-    return [base[0] * k, base[1] * k, base[2] * k, 0.5 + f * 0.012, roughness + v * 0.1 + f * 0.03, 1];
-  }, { normalStrength: 0.4, aoStrength: 0 });
-}
-
-// Matte painted armour: soft mottling, micro-scratches in roughness.
-export function paintedArmorTex(seed, baseHex, roughness = 0.45) {
-  const n = 512, base = hexRGB(baseHex);
-  const nz = noise2D(n, seed, 4, 5), fine = noise2D(n, seed + 9, 256, 1);
-  const r = rng(seed + 1);
-  const scratches = new Uint8Array(n * n);
-  for (let i = 0; i < 180; i++) {
-    let x = r() * n, y = r() * n; const a = r() * Math.PI, l = 6 + r() * 30;
-    for (let t = 0; t < l; t++) { scratches[(Math.floor(y + Math.sin(a) * t + n) % n) * n + Math.floor(x + Math.cos(a) * t + n) % n] = 1; }
-  }
-  return build(n, (x, y) => {
-    const i = y * n + x, v = nz[i], f = fine[i], sc = scratches[i];
-    const k = (0.93 + v * 0.1) * (sc ? 1.12 : 1);
-    return [base[0] * k, base[1] * k, base[2] * k, v * 0.3 + f * 0.05 - sc * 0.15, roughness - 0.05 + v * 0.1 - sc * 0.15, sc ? 0.4 : 0];
-  }, { normalStrength: 1.0, aoStrength: 0.8 });
 }
 
 // Wire a generated texture set into a PBR material (map, normal, AO, roughness, metalness).

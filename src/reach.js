@@ -11,12 +11,12 @@
 // All of them use the boss interface, so every power hits them, and they follow you home through an open
 // rift and keep fighting in town. Close the rift and the ones still in the Reach wait there.
 import * as THREE from 'three';
-import { RIFT, inRift, groundH } from './world.js?v=1798068511';
-import { FlyerFoe } from './foes.js?v=1798068511';
-import { Colossus } from './boss.js?v=1798068511';
-import { Robot } from './robot.js?v=1798068511';
-import { retint } from './heroes.js?v=1798068511';
-import { facadeMaterial } from './blocks.js?v=1798068511';
+import { RIFT, inRift, groundH } from './world.js?v=1798101375';
+import { FlyerFoe } from './foes.js?v=1798101375';
+import { Colossus } from './boss.js?v=1798101375';
+import { Robot } from './robot.js?v=1798101375';
+import { SHADE, SOVEREIGN } from './designs.js?v=1798101375';
+import { facadeMaterial } from './blocks.js?v=1798101375';
 
 const C = new THREE.Vector3(RIFT.x, 0, RIFT.z);
 export const THRONE = new THREE.Vector3(RIFT.x, 0, RIFT.z - 260);
@@ -71,23 +71,16 @@ export function buildReachCity(blocks, parent, obsidianId) {
 }
 
 // ---------------------------------------------------------------- shades and wraiths
-function shadeTint(r, glow) {
-  r.root.traverse((o) => {
-    if (!o.isMesh || !o.material || o.material.isMeshBasicMaterial) return;
-    const m = o.material.clone();
-    if (m.emissive && m.emissiveIntensity > 1) m.emissive.set(glow);
-    else if (m.color) { m.color.setRGB(0.03, 0.022, 0.055); if ('metalness' in m) { m.metalness = 0.7; m.roughness = 0.32; } if (m.emissive) { m.emissive.set(0x12052a); m.emissiveIntensity = 1; m.emissiveMap = null; } }
-    o.material = m; o.castShadow = true;
-  });
-  r.eyeColor = new THREE.Color(0.9, 0.35, 2);
-}
 export class Shade extends FlyerFoe {
   constructor(g, kind = 'shade') {
     super(g, kind);
     this.name = kind === 'wraith' ? 'WRAITH' : 'SHADE';
     this.baseHp = kind === 'wraith' ? 180 : 260; this.score = 1200; this.isShade = true;
   }
-  _build() { const r = new (this.g.robotClass)(); shadeTint(r, this.kind === 'wraith' ? 0x40c0ff : 0xb050ff); this.robot = r; }
+  _build() {
+    const c = new THREE.Color(this.kind === 'wraith' ? 0x40c0ff : 0xb050ff), r = this.robot = new Robot(SHADE, { name: this.name, eyeIntensity: 7, eyeColor: c, laserGlow: c.clone().multiplyScalar(4) });
+    r.glowMat.emissive.copy(c);
+  }
   spawnAt(p) {
     if (!this.robot) this._build();
     this.max = this.baseHp; this.hp = this.max; this.active = true; this.dead = false; this.state = 'rise'; this.rt = 0; this.t = 0;
@@ -203,24 +196,16 @@ export class Sovereign extends Colossus {
     this.spikes = [];
   }
   _build() {
-    const r = new Robot();
-    retint(r, {
-      silver: new THREE.MeshPhysicalMaterial({ color: 0x1d142c, metalness: 0.9, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25, envMapIntensity: 0.8 }),
-      steel: new THREE.MeshStandardMaterial({ color: 0x4a2690, metalness: 0.8, roughness: 0.35 }),
-      graphite: new THREE.MeshStandardMaterial({ color: 0x0b0910, metalness: 0.7, roughness: 0.45 }),
-    }, 0xa050ff, 0xe0b0ff);
+    const r = this.robot = this._rig(SOVEREIGN, 10);
     // a crown of crystal spikes and crystals growing from the shoulders
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2, m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), this.crysMat);
-      m.scale.set(0.035, 0.13 + (i % 2) * 0.06, 0.035); m.position.set(Math.cos(a) * 0.1, 0.2, Math.sin(a) * 0.1); m.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3); m.userData.noOutline = true; r.head.add(m);
+      m.scale.set(0.035, 0.13 + (i % 2) * 0.06, 0.035); m.position.set(Math.cos(a) * 0.085, 0.24, Math.sin(a) * 0.095 - 0.015); m.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3); m.userData.noOutline = true; r.head.add(m);
     }
     for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
       const m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), this.crysMat); m.scale.set(0.04, 0.16 - i * 0.03, 0.04);
-      m.position.set(side * (0.06 + i * 0.03), 0.1, -0.02 - i * 0.03); m.rotation.z = -side * (0.5 + i * 0.2); m.userData.noOutline = true; r.arms[side].sh.add(m);
+      m.position.set(side * (0.02 + i * 0.035), 0.15 - i * 0.02, -0.03 - i * 0.03); m.rotation.z = -side * (0.5 + i * 0.2); m.userData.noOutline = true; r.arms[side].sh.add(m);
     }
-    r.eyeIntensity = 10; r.root.scale.setScalar(this.S);
-    r.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    this.robot = r;
   }
   spawn(near, level = 0, at = null) {
     super.spawn(near, level, at);
