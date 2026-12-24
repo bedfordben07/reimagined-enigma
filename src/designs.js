@@ -3,8 +3,8 @@
 //   heroes:   SENTINEL SPECTRE REND TITAN REGENT ZENITH MAGNITUDE
 //   villains: COLOSSUS WARLORD BEHEMOTH PRIME SOVEREIGN VANTA SNIPER STALKER SHADE, and the REVENANT (dummy.js)
 import * as THREE from 'three';
-import { Part, sheet, blade, front, back, side, wrap, band, cap, less } from './sculpt.js?v=1798104823';
-import { anatomy, suit, metal, enamel, visor, light } from './body.js?v=1798104823';
+import { Part, sheet, blade, front, back, side, wrap, band, cap, less } from './sculpt.js?v=1798107675';
+import { anatomy, suit, metal, enamel, visor, light } from './body.js?v=1798107675';
 
 const SIDES = [-1, 1], eyes = (x, y, z) => SIDES.map((s) => [x * s, y, z]);
 

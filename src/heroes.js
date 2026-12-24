@@ -1,6 +1,7 @@
 // Extra playable heroes. Each shares the rig (springs, poses, hand jets) and wears its own design from designs.js,
 // plus its own kit: movement stats and a set of powers.
-//   Rend  — a stocky brawler (an original design) with a ruby visor and three claws in each gauntlet. Punches
+//   Rend  — a stocky brawler (an original design) with a ruby visor and three claws in each gauntlet. Cannot fly:
+//           flips, wall runs, rolls and dashes instead (acro.js). Punches
 //           are slashes, a healing factor closes wounds even in a fight, and the visor lets go one wide beam.
 //   Titan — a huge bruiser that cannot fly: enormous jumps and punches, takes less damage, tears up
 //           boulders to throw, ground-pounds from the sky and goes into a rage.
@@ -14,9 +15,9 @@
 //   Magnitude — a size-shifter: grows into a giant or shrinks to the size of a mouse (see size.js).
 // Sentinel (all the original powers) and Spectre are unchanged.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798104823';
-import { springTo } from './motion.js?v=1798104823';
-import { REND, TITAN, REGENT, ZENITH, MAGNITUDE } from './designs.js?v=1798104823';
+import { Robot } from './robot.js?v=1798107675';
+import { springTo } from './motion.js?v=1798107675';
+import { REND, TITAN, REGENT, ZENITH, MAGNITUDE } from './designs.js?v=1798107675';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
@@ -39,7 +40,7 @@ function claw() {
 export class Rend extends Robot {
   constructor() {
     super(REND, { name: 'Rend', eyeIntensity: 4.2, eyeColor: new THREE.Color(0xff1c14), laserCore: col(12, 3, 2.2), laserGlow: col(5, 0.3, 0.15) });
-    this.blurb = 'brawler · claws, visor blast, healing factor';
+    this.blurb = 'acrobat brawler · no flight · claws, wall runs, visor blast, healing factor';
     this.beamWide = 2.6; // one broad beam from the visor instead of two thin ones
     this.clawMat = new THREE.MeshPhysicalMaterial({ color: 0xb4bcc6, metalness: 1, roughness: 0.24, envMapIntensity: 1.1 });
     this.claws = []; this.clawK = 0; this.clawT = 0; this.beamK = 0; this.cutT = 9; this.cutSide = -1; this.lastPunch = 0;
@@ -49,9 +50,9 @@ export class Rend extends Robot {
       this.arms[side].hand.add(m); this.claws.push(m);
     }
     this.kit = {
-      id: 'rend', canFly: true, fly: 26, boost: 125, mach: 3, walk: 9, sprint: 24, jump: 17, punch: 1.15, charge: 1.6, armor: 0.75, regen: 9,
+      id: 'rend', canFly: false, acro: true, fly: 0, boost: 0, walk: 9.5, sprint: 24, jump: 17, punch: 1.15, charge: 1.6, armor: 0.75, regen: 9,
       allowed: new Set(['KeyX', 'KeyN', 'KeyB']),
-      hud: [['1', 'VISOR BLAST'], ['2', 'FRENZY'], ['3', 'HEAL SURGE'], ['+', 'REGENERATION'], ['N', 'CLAP'], ['B', 'LIFT'], ['X', 'STOP TIME']],
+      hud: [['1', 'VISOR BLAST'], ['2', 'FRENZY'], ['3', 'HEAL SURGE'], ['Space', 'FLIP'], ['C', 'DODGE'], ['+', 'REGENERATION'], ['N', 'CLAP'], ['B', 'LIFT'], ['X', 'STOP TIME']],
     };
   }
   // claws out, low and wide when there's a fight on; punches are slashes from alternate hands; a hand goes to
@@ -59,10 +60,13 @@ export class Rend extends Robot {
   posePatch(P, s, t) {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), step = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
     const dt = s.dt || 0.016, blend = (A, B, k) => { for (const q of ['sx', 'sy', 'sz', 'el', 'curl']) A[q] = mix(A[q], B[q], k); };
-    if (s.punchT > this.lastPunch + 0.05) { this.cutSide = -this.cutSide; this.cutT = 0; }
+    if (s.punchT > this.lastPunch + 0.05) {
+      this.cutSide = -this.cutSide; this.cutT = 0; this.cuts = (this.cuts || 0) + 1;
+      if (!this.spin && !this.wall && !s.flying && (!s.grounded || this.cuts % 3 === 0)) this.spin = { axis: 'y', ang: -this.cutSide * Math.PI * 2, twist: 0, t: 0, dur: 0.36, style: 'slash' }; // in the air, and on every third cut: a spinning slash
+    }
     this.lastPunch = s.punchT; this.cutT += dt;
     const beam = s.laser || this.beamK > 0.05, fight = s.punchT > 0 || s.charge > 0 || this.frenzied;
-    this.clawT = fight ? 2.6 : Math.max(0, this.clawT - dt);
+    this.clawT = fight || this.wall ? 2.6 : Math.max(0, this.clawT - dt);
     this.guard = mix(this.guard || 0, this.clawT > 0 ? 1 : 0, 1 - Math.exp(-9 * dt));
     const still = s.grounded && !s.flying ? 1 - clamp((s.hSpeed || 0) / 5, 0, 1) : 0, g = this.guard * still;
     let quick = null;
@@ -93,9 +97,49 @@ export class Rend extends Robot {
       P.headX = mix(P.headX, clamp(-(s.aimPitch || 0) - P.bodyX - this.att.p.x, -1.2, 0.9), k); P.chestY = mix(P.chestY, 0.12, k);
       if (still) { P.bodyY -= 0.07 * this.beamK; P.spineX += 0.1 * this.beamK; P.fl = [-0.22, mix(P.fl[1], 0.3, this.beamK), 0]; P.fr = [0.23, mix(P.fr[1], -0.32, this.beamK), 0]; }
     }
-    return quick ? [quick] : null;
+    return this._acroPose(P, s, clamp, mix, blend) || (quick ? [quick] : null);
+  }
+  // how the body holds itself on a wall and in a flip
+  _acroPose(P, s, clamp, mix, blend) {
+    const W = this.wall, F = this.spin, busy = s.punchT > 0;
+    if (W && !s.flying) {
+      const c = Math.cos(W.ph * Math.PI * 2), n = Math.sin(W.ph * Math.PI * 2);
+      if (W.kind === 'run') { // feet on the wall, body out from it, the near hand dragging its claws
+        const near = W.side > 0 ? P.R : P.L, far = W.side > 0 ? P.L : P.R;
+        P.lHip = 0.25 + 0.95 * c; P.rHip = 0.25 - 0.95 * c; P.lKn = 0.75 - 0.65 * n; P.rKn = 0.75 + 0.65 * n; P.lAn = P.rAn = 0.2;
+        P.spineX = 0.22; P.chestY = 0.2 * c; P.headX = -0.2; P.headZ = -W.side * 0.3; P.bodyY = 1.08;
+        if (!busy) { Object.assign(near, { sx: 0.35, sy: 0, sz: W.side * 1.15, el: -0.35, curl: 1 }); Object.assign(far, { sx: -0.35 + 0.7 * c * W.side, sy: 0, sz: -W.side * 0.55, el: -1.3, curl: 1 }); }
+      } else { // climbing: hand over hand, knees out to the sides
+        const k = W.kind === 'up' ? 1 : 0, a = k ? c : 0.55;
+        P.lHip = 0.75 - 0.6 * a; P.rHip = 0.75 + 0.6 * a; P.lKn = 1.25 - 0.6 * a; P.rKn = 1.25 + 0.6 * a; P.lHipZ = 0.4; P.rHipZ = -0.4; P.lAn = P.rAn = 0.35;
+        P.spineX = 0.02; P.chestX = -0.12; P.chestY = 0.22 * a; P.spineZ = 0.1 * a; P.headX = -0.4; P.bodyY = 1.1;
+        if (!busy) { Object.assign(P.L, { sx: -2.25 - 0.5 * a, sy: 0, sz: -0.28, el: -0.75 + 0.5 * a, curl: 1 }); Object.assign(P.R, { sx: -2.25 + 0.5 * a, sy: 0, sz: 0.28, el: -0.75 - 0.5 * a, curl: 1 }); }
+      }
+      return [1.6];
+    }
+    if (!F || F.style === 'slash') return null;
+    const e = Math.pow(Math.sin(Math.PI * clamp(F.t, 0.001, 0.999)), 0.6), set = (o) => { for (const k in o) P[k] = mix(P[k], o[k], e); };
+    const arms = (l, r) => { if (!busy) { blend(P.L, l, e); blend(P.R, r, e); } };
+    if (F.style === 'tuck' || F.style === 'roll') {
+      set({ lHip: 2.0, rHip: 1.85, lKn: 2.25, rKn: 2.1, lAn: 0.5, rAn: 0.5, spineX: 0.55, chestX: 0.35, headX: 0.5, bodyX: 0 });
+      arms({ sx: -1.0, sy: 0, sz: -0.2, el: -1.5, curl: 0.9 }, { sx: -1.0, sy: 0, sz: 0.2, el: -1.5, curl: 0.9 });
+      if (F.style === 'roll') { P.fk = 1; P.bodyY = mix(P.bodyY, 0.5, e); P.bodyX = 0; }
+    } else if (F.style === 'layout') { // long and arched, arms in for the twist or overhead for the handspring
+      const back = F.ang < 0;
+      set({ lHip: -0.25, rHip: 0.2, lKn: 0.2, rKn: 0.35, lAn: 0.8, rAn: 0.8, spineX: -0.22, chestX: -0.2, headX: back ? -0.5 : 0.1 });
+      if (back) arms({ sx: -3.0, sy: 0, sz: -0.2, el: -0.1, curl: 0.2 }, { sx: -3.0, sy: 0, sz: 0.2, el: -0.1, curl: 0.2 }); else arms({ sx: -0.7, sy: 0.5, sz: -0.15, el: -1.7, curl: 1 }, { sx: -0.7, sy: -0.5, sz: 0.15, el: -1.7, curl: 1 });
+    } else if (F.style === 'cart') { // a cartwheel: legs wide, arms reaching past the head
+      set({ lHip: 0.1, rHip: 0.1, lHipZ: 0.85, rHipZ: -0.85, lKn: 0.12, rKn: 0.12, lAn: 0.7, rAn: 0.7, spineX: 0, headX: -0.2 });
+      arms({ sx: -0.15, sy: 0, sz: -2.7, el: -0.08, curl: 0.2 }, { sx: -0.15, sy: 0, sz: 2.7, el: -0.08, curl: 0.2 });
+    } else { // the air dash: flat out, claws first
+      set({ lHip: -0.2, rHip: -0.05, lKn: 0.25, rKn: 0.5, lAn: 0.8, rAn: 0.8, spineX: 0.1, headX: -0.9, bodyX: 1.15 });
+      arms({ sx: -2.7, sy: 0, sz: -0.12, el: -0.1, curl: 1 }, { sx: -2.7, sy: 0, sz: 0.12, el: -0.1, curl: 1 });
+    }
+    return [1.9];
   }
   animate(s) {
+    // on a wall the whole body tips: back a little to climb, or well out from it to run along
+    const W = s.flying ? null : this.wall; this.lean = W ? (W.kind === 'run' ? [0.12, W.side * 0.62] : [-0.08, 0]) : null;
     super.animate(s);
     const dt = s.dt || 0.016, out = this.clawT > 0 ? 1 : 0;
     this.clawK += (out - this.clawK) * Math.min(1, dt * (out ? 26 : 9));

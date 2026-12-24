@@ -4,7 +4,7 @@
 // reflected ray across it, falling back to the sky where the ray leaves the screen. Foam gathers wherever the
 // water is shallow, and anything that breaks the surface leaves rings.
 import * as THREE from 'three';
-import { rng } from './textures.js?v=1798104823';
+import { rng } from './textures.js?v=1798107675';
 
 const RIPPLES = 10;
 const shared = {

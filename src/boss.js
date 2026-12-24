@@ -3,9 +3,9 @@
 // off chunks of building to throw, and sweeps a heat beam from its eyes. Everything that hurts the dummy
 // hurts it too: punches, blasts, missiles, meteors, the laser.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798104823';
-import { COLOSSUS, WARLORD, PRIME } from './designs.js?v=1798104823';
-import { groundH } from './world.js?v=1798104823';
+import { Robot } from './robot.js?v=1798107675';
+import { COLOSSUS, WARLORD, PRIME } from './designs.js?v=1798107675';
+import { groundH } from './world.js?v=1798107675';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _r1 = new THREE.Vector3(), _r2 = new THREE.Vector3();
 const inTown = (x, z) => x > -182 && x < 382 && Math.abs(z) < 182; // the voxel town and the waterfront

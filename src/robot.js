@@ -1,9 +1,9 @@
 // The animated figure behind every hero and humanoid villain: a design (designs.js) on a skeleton, brought to
 // life by springs. Sentinel, the first hero, is the design it wears unless told otherwise.
 import * as THREE from 'three';
-import { skeleton, figure, skinned } from './body.js?v=1798104823';
-import { SENTINEL } from './designs.js?v=1798104823';
-import { clamp, mix, sstep, wrap, ease, drift, springTo, stride, footAt, reachLeg, ANKLE } from './motion.js?v=1798104823';
+import { skeleton, figure, skinned } from './body.js?v=1798107675';
+import { SENTINEL } from './designs.js?v=1798107675';
+import { clamp, mix, sstep, wrap, ease, drift, springTo, stride, footAt, reachLeg, ANKLE } from './motion.js?v=1798107675';
 
 const lerpA = mix;
 const _pivot = new THREE.Vector3(), _p2 = new THREE.Vector3(), _axis = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _foot = { z: 0, y: 0, pitch: 0 }, _leg = [0, 0, 0], X = new THREE.Vector3(1, 0, 0);
@@ -230,7 +230,8 @@ export class Robot {
       if (s.boost && !this.wasBoost && Math.abs(s.strafe || 0) > 0.5 && v > 12) A.rollV = Math.sign(s.strafe) * Math.PI * 2;
     } else {
       w = s.grounded ? 13 : 8;
-      if (!s.grounded && !this.rider) { pitch = sstep(h / 34) * 0.4 + clamp(M.aF / 90, -0.2, 0.2); bank = clamp(-M.aS / 60, -0.3, 0.3); }
+      if (this.lean) { w = 11; pitch = this.lean[0]; bank = this.lean[1]; } // on a wall
+      else if (!s.grounded && !this.rider) { pitch = sstep(h / 34) * 0.4 + clamp(M.aF / 90, -0.2, 0.2); bank = clamp(-M.aS / 60, -0.3, 0.3); }
     }
     this.wasBoost = !!s.boost;
     springTo(A.p, pitch, w, 0.85, dt); springTo(A.b, bank, w * 1.05, 0.8, dt);
@@ -245,8 +246,14 @@ export class Robot {
     _qa.setFromAxisAngle(_axis, A.b.x + A.rollV * sstep(A.roll)).multiply(_qb.setFromAxisAngle(X, A.p.x));
     this.air = mix(this.air, s.flying && !this.rider ? 1 : 0, ease(4, dt));
     const calm = this.air * (1 - 0.75 * sstep(v / 20));
-    const q = this.tumbleG.quaternion.setFromAxisAngle(this.tumbleAxis, this.tumbleAng).multiply(_qa);
-    _pivot.set(0, 1.05, 0);
+    const q = this.tumbleG.quaternion.setFromAxisAngle(this.tumbleAxis, this.tumbleAng), F = this.spin;
+    let mid = 1.05;
+    if (F) { // a flip, roll, cartwheel or twist: all the way round about the middle of the body, quickest at the top
+      F.t += dt / F.dur;
+      if (F.t >= 1) this.spin = null;
+      else { const e = mix(F.t, sstep(F.t), 0.55); q.multiply(_qb.setFromAxisAngle(_axis.set(F.axis === 'x' ? 1 : 0, F.axis === 'y' ? 1 : 0, F.axis === 'z' ? 1 : 0), F.ang * e)); if (F.twist) q.multiply(_qb.setFromAxisAngle(_axis.set(0, 1, 0), F.twist * e)); if (F.style === 'roll') mid = 0.5; }
+    }
+    q.multiply(_qa); _pivot.set(0, mid, 0);
     this.tumbleG.position.copy(_pivot).sub(_p2.copy(_pivot).applyQuaternion(q));
     this.tumbleG.position.x += drift(t * 0.7, 1) * 0.09 * calm; this.tumbleG.position.y += drift(t * 1.25, 4) * 0.13 * calm; this.tumbleG.position.z += drift(t * 0.6, 8) * 0.07 * calm;
     return v;

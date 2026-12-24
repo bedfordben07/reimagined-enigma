@@ -1,7 +1,7 @@
 // Spectre V-01: the violet war machine. Its look is in designs.js; its powers are Sentinel's.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798104823';
-import { SPECTRE } from './designs.js?v=1798104823';
+import { Robot } from './robot.js?v=1798107675';
+import { SPECTRE } from './designs.js?v=1798107675';
 
 export class Spectre extends Robot {
   constructor() {

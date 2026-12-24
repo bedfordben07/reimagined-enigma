@@ -15,7 +15,7 @@ import * as THREE from 'three';
 
 const MOVE_KEYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'KeyC', 'ShiftLeft'];
 // powers it never fires by itself: stop time, hold-to-aim telekinesis, decoys, portals
-const SKIP = new Set(['X', 'B', 'U', 'L', '7']);
+const SKIP = new Set(['X', 'B', 'U', 'L', '7', 'Space', 'C']);
 const STATUS = {
   scout: 'scouting the town', siege: 'tearing into a building', orbit: 'circling and cutting', ram: 'ramming through a tower',
   dive: 'dive bombing', throw: 'throwing a car', fight: 'fighting', idle: 'catching its breath',
@@ -193,6 +193,12 @@ export class Autopilot {
     if (P.pos.distanceTo(this.lastPos) < dt * 1.5 && keys.has('KeyW')) this.stuckT += dt; else this.stuckT = 0;
     if (this.stuckT > 0.8) { this.ctx.press('Space', 80); keys.add('KeyA'); this.stuckT = 0; }
     this.lastPos.copy(P.pos);
+
+    // an acrobat keeps moving: jumps into flips and wall runs, dodges when something is close
+    if (K.acro && (this.acroT = (this.acroT ?? 1) - dt) <= 0) {
+      const near = foe && this.dist(foe) < 12;
+      this.ctx.press(near && Math.random() < 0.5 ? 'KeyC' : 'Space', 90); this.acroT = P.grounded ? 0.38 : rnd(0.8, 2.4);
+    }
 
     // powers from the hero's own kit, every few seconds, when something is in front of it
     this.powerT -= dt;

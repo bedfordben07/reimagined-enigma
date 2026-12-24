@@ -24,11 +24,11 @@ High and steps down automatically if the frame rate drops).
 | --- | --- |
 | `W A S D` | move |
 | `Space` | jump; press again in the air to fly; climb while flying |
-| `C` | descend |
+| `C` | descend; Rend: dodge |
 | `Shift` | super speed (flying at speed smashes straight through buildings) |
 | `F` | toggle flight (drop from height for a super landing) |
 | Left click / `J` | punch, hold to charge a bigger one |
-| Right click / `K` | laser eyes (hold) |
+| `Q` / `K` | laser eyes (hold) |
 | `E` | grab the dummy or lift a parked car; press again (or click) to throw it |
 | `R` | new dummy in front of you |
 | `T` | rebuild the town |
@@ -67,6 +67,7 @@ All powers can be used as often as you like (no cooldowns).
 - `src/robot.js` — the Sentinel avatar model, palm thrusters and its poses (walk, hover, superhero flight,
   punch wind-up/strike, laser aim, carrying).
 - `src/spectre.js` — Spectre V-01: purple mecha with a red mono-eye laser, built on the same rig.
+- `src/acro.js` — acrobatics for heroes who fight on foot (Rend): flips, wall runs, vaults, rolls and dashes.
 - `src/heroes.js` — Rend (brawler: claws, visor blast, claw frenzy, healing factor) and Titan (no flight, huge jumps and punches, boulder throw, ground pound, rage), each with their own kit. Sentinel and Spectre keep every power.
 - `src/world.js` — the 24 km world around the town: hills, a northern mountain range, an eastern coast and sea, forests, a cloud layer and five far cities whose towers topple if you hit them at speed. Hold Shift + W in flight to keep accelerating: Mach 4 for Sentinel, Mach 3 for Spectre, Mach 6 for Zenith, with a sonic boom and vapour cone at Mach 1.
 - `src/boss.js` — COLOSSUS, the 16 m boss every sixth wave: drops from the sky, walks through buildings, stomps, backhands, throws building chunks and sweeps an eye beam.

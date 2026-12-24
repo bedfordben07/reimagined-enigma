@@ -5,14 +5,16 @@ Notable changes to Rubble Town.
 ## 2026-12-24
 
 ### Added
-- Rend, a new hero: a short, heavy brawler in brown leather over a midnight suit, with a single ruby visor and three claws that slide out of each gauntlet. Punches are claw slashes from alternate hands. Hold right click for one broad beam from the visor.
+- Rend, a new hero: a short, heavy brawler in brown leather over a midnight suit, with a single ruby visor and three claws that slide out of each gauntlet. Punches are claw slashes from alternate hands. Hold Q for one broad beam from the visor.
 - Rend's powers: a visor blast that bores through buildings (1), a claw frenzy that leaps on the nearest enemy and lands seven slashes (2), and a heal surge (3). Wounds and scuffed armour also close by themselves, even in the middle of a fight.
+- Rend fights on foot and is an acrobat. Space again in the air flips; sprinting at a wall runs up it and vaults onto the roof; jumping along a wall runs along it, and Space kicks off. C dodges: a roll, a cartwheel, a handspring, or a dash in the air, and nothing hits Rend while it lasts. Landing on the move rolls out of the fall. Punches in the air, and every third on the ground, are spinning slashes.
 - Mimic copies Rend with a pounce and four slashes.
 
 ### Removed
 - Volt, along with overdrive, the lightning storm and the bolt dash. Rend takes the same place in the hero list.
 
 ### Changed
+- Nothing needs a right click any more, so the game plays on a trackpad: hold Q for laser eyes with every hero (K still works). Render quality moved from Q to the minus key.
 - Flying: the body now lies along the way it is going. It tips forward as speed builds, stretches up on a climb, goes head first into a dive, rolls into turns, and swings its legs out in front to brake. Legs and arms trail a moment behind the body. Hovering drifts on the air instead of holding still.
 - Flight handling: thrust builds and fades instead of switching on, turns are smooth arcs that keep your speed, and letting go glides to a stop. Taking off from the ground pushes you up off it. Boosting while holding A or D does a barrel roll.
 - Running: strides match the speed, so planted feet no longer slide (at sprint speed they used to skate at about 6 m/s; now under 0.1). Arms swing against the legs, hips and shoulders turn, and the body leans into starts, stops and turns. Turning on the spot takes steps.

@@ -7,65 +7,66 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1798104823';
-import { installTownShadow, TownShadow } from './shadows.js?v=1798104823';
-import { wet } from './land.js?v=1798104823';
-import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1798104823';
-import { VoxelWorld, VS } from './voxels.js?v=1798104823';
-import { DebrisSystem } from './debris.js?v=1798104823';
-import { Dummy, VARIANTS } from './dummy.js?v=1798104823';
-import { Robot } from './robot.js?v=1798104823';
-import { steer, ease } from './motion.js?v=1798104823';
-import { Spectre } from './spectre.js?v=1798104823';
-import { Rend, Titan, Regent, Zenith, Magnitude, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1798104823';
-import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift, TOWN2 } from './world.js?v=1798104823';
-import { buildWaterfront, Waterfront } from './waterfront.js?v=1798104823';
-import { Crowd } from './crowd.js?v=1798104823';
-import { Behemoth, Raid, PHASES } from './raid.js?v=1798104823';
-import { Army } from './army.js?v=1798104823';
-import { installCurvature, Space, MAX_ALT } from './space.js?v=1798104823';
-import { installBlockNoise } from './blockfx.js?v=1798104823';
+import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1798107675';
+import { installTownShadow, TownShadow } from './shadows.js?v=1798107675';
+import { wet } from './land.js?v=1798107675';
+import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1798107675';
+import { VoxelWorld, VS } from './voxels.js?v=1798107675';
+import { DebrisSystem } from './debris.js?v=1798107675';
+import { Dummy, VARIANTS } from './dummy.js?v=1798107675';
+import { Acrobat } from './acro.js?v=1798107675';
+import { Robot } from './robot.js?v=1798107675';
+import { steer, ease } from './motion.js?v=1798107675';
+import { Spectre } from './spectre.js?v=1798107675';
+import { Rend, Titan, Regent, Zenith, Magnitude, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1798107675';
+import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift, TOWN2 } from './world.js?v=1798107675';
+import { buildWaterfront, Waterfront } from './waterfront.js?v=1798107675';
+import { Crowd } from './crowd.js?v=1798107675';
+import { Behemoth, Raid, PHASES } from './raid.js?v=1798107675';
+import { Army } from './army.js?v=1798107675';
+import { installCurvature, Space, MAX_ALT } from './space.js?v=1798107675';
+import { installBlockNoise } from './blockfx.js?v=1798107675';
 installCurvature(); // the world bends into a planet as you climb (flat at ground level)
 installTownShadow(); // the far half of the sun's shadow
 installBlockNoise(); // broken blocks get ragged corners in every pass
-import { Relays } from './relays.js?v=1798104823';
-import { Overmind } from './mind.js?v=1798104823';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1798104823';
-import { ConstructionSite } from './site.js?v=1798104823';
-import { Underground } from './under.js?v=1798104823';
-import { VoxelTrain } from './train.js?v=1798104823';
-import { Life } from './life.js?v=1798104823';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1798104823';
-import { newStats, rollUpgrades } from './upgrades.js?v=1798104823';
+import { Relays } from './relays.js?v=1798107675';
+import { Overmind } from './mind.js?v=1798107675';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1798107675';
+import { ConstructionSite } from './site.js?v=1798107675';
+import { Underground } from './under.js?v=1798107675';
+import { VoxelTrain } from './train.js?v=1798107675';
+import { Life } from './life.js?v=1798107675';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1798107675';
+import { newStats, rollUpgrades } from './upgrades.js?v=1798107675';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null, army = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1798104823';
-import { sculpting } from './body.js?v=1798104823';
-import * as D from './designs.js?v=1798104823';
-import * as M from './machines.js?v=1798104823';
-import { Autopilot } from './autopilot.js?v=1798104823';
-import { Effects } from './effects.js?v=1798104823';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1798104823';
-import { CarSystem } from './cars.js?v=1798104823';
-import { Powers } from './powers.js?v=1798104823';
-import { PropSystem } from './props.js?v=1798104823';
-import { Birds } from './birds.js?v=1798104823';
-import { FireSystem } from './fire.js?v=1798104823';
-import { Sfx } from './audio.js?v=1798104823';
-import { Pocket, RY as POCKET_Y } from './pocket.js?v=1798104823';
-import { Rift } from './rift.js?v=1798104823';
-import { MysticArts } from './mystic.js?v=1798104823';
-import { BlockWorks } from './blocks.js?v=1798104823';
-import { buildReachCity, Reach } from './reach.js?v=1798104823';
-import { buildTown2 } from './town2.js?v=1798104823';
-import { Rebuild } from './rebuild.js?v=1798104823';
-import { buildStation, Satellites, Ark, Drone, STATION } from './orbit.js?v=1798104823';
-import { SizeShift } from './size.js?v=1798104823';
-import { Wear } from './wear.js?v=1798104823';
-import { Collapses } from './collapse.js?v=1798104823';
+import { addOutline } from './outline.js?v=1798107675';
+import { sculpting } from './body.js?v=1798107675';
+import * as D from './designs.js?v=1798107675';
+import * as M from './machines.js?v=1798107675';
+import { Autopilot } from './autopilot.js?v=1798107675';
+import { Effects } from './effects.js?v=1798107675';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1798107675';
+import { CarSystem } from './cars.js?v=1798107675';
+import { Powers } from './powers.js?v=1798107675';
+import { PropSystem } from './props.js?v=1798107675';
+import { Birds } from './birds.js?v=1798107675';
+import { FireSystem } from './fire.js?v=1798107675';
+import { Sfx } from './audio.js?v=1798107675';
+import { Pocket, RY as POCKET_Y } from './pocket.js?v=1798107675';
+import { Rift } from './rift.js?v=1798107675';
+import { MysticArts } from './mystic.js?v=1798107675';
+import { BlockWorks } from './blocks.js?v=1798107675';
+import { buildReachCity, Reach } from './reach.js?v=1798107675';
+import { buildTown2 } from './town2.js?v=1798107675';
+import { Rebuild } from './rebuild.js?v=1798107675';
+import { buildStation, Satellites, Ark, Drone, STATION } from './orbit.js?v=1798107675';
+import { SizeShift } from './size.js?v=1798107675';
+import { Wear } from './wear.js?v=1798107675';
+import { Collapses } from './collapse.js?v=1798107675';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -188,7 +189,7 @@ function getChar(i) {
   return chars[i];
 }
 const kit = () => robot.kit;
-let heroP = null;
+let heroP = null, acro = null;
 let charIdx = 0;
 try { charIdx = Math.min(CHAR_TYPES.length - 1, Math.max(0, parseInt(localStorage.getItem('rubble-char') || '0', 10) || 0)); } catch (e) { /* storage unavailable */ }
 if (params.has('char')) charIdx = Math.min(CHAR_TYPES.length - 1, parseInt(params.get('char'), 10) || 0);
@@ -203,7 +204,7 @@ function setCharacter(i) {
   try { localStorage.setItem('rubble-char', String(charIdx)); } catch (e) { /* ignore */ }
   const el = document.getElementById('charName'); if (el) el.textContent = robot.name;
   if (heroP && mind?.met) mind.event('hero');
-  if (heroP) { heroP.clear(); if (!robot.kit.canFly) player.flying = false; buildPowerHud(); }
+  if (heroP) { heroP.clear(); acro?.reset(); if (!robot.kit.canFly) player.flying = false; buildPowerHud(); }
   document.querySelectorAll('[data-char]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.char === charIdx)));
 }
 setCharacter(charIdx);
@@ -821,6 +822,8 @@ heroP = new HeroPowers({
   },
 });
 life.g.wardOn = () => heroP.wardOn;
+// Rend's acrobatics
+acro = new Acrobat({ get player() { return player; }, get blocks() { return blocks; }, vox, fx, sfx, robot: () => robot, busy: () => !!heroP.frenzy, jump: () => kit().jump, invuln: (t) => { game.invuln = Math.max(game.invuln, t); }, shake: (k) => { shake = Math.min(1, shake + k); } });
 // Regent's pocket dimension
 const pocket = new Pocket({
   scene, fx, sfx, get player() { return player; },
@@ -939,6 +942,7 @@ const POW_STATE = {
   'VISOR BLAST': () => (heroP.zBeam ? 'FIRING' : heroP.zBeamCool > 0 ? Math.ceil(heroP.zBeamCool) + 's' : 'ready'),
   FRENZY: () => (heroP.frenzy ? 'CUTTING' : heroP.frenzyCool > 0 ? Math.ceil(heroP.frenzyCool) + 's' : 'ready'),
   'HEAL SURGE': () => (heroP.surge > 0 ? 'healing ' + Math.ceil(heroP.surge) + 's' : heroP.surgeCool > 0 ? Math.ceil(heroP.surgeCool) + 's' : 'ready'),
+  FLIP: () => acro.state, DODGE: () => (acro.cool > 0 ? '…' : 'ready'),
   REGENERATION: () => (game.php >= game.pmax ? 'unhurt' : 'healing'),
   BOULDER: () => (heroP.boulders.length ? 'thrown' : 'ready'), 'GROUND POUND': () => (heroP.pound ? heroP.pound.phase : 'ready'),
   RAGE: () => (heroP.rage > 0 ? 'RAGING' : 'off'),
@@ -1029,7 +1033,7 @@ setFights(dummy.fights);
 // knock the player around (any source); dummy hits also count on the scoreboard
 function knockPlayer(dir, power, kind = 'blast') {
   if (riftMute) return;
-  if (heroP?.wardOn) return;
+  if (heroP?.wardOn || (kit().acro && acro?.dodging)) return;
   if (shield.on && shield.e > 0) { shield.flash = 1; shield.e = Math.max(0, shield.e - power * 0.002); player.vel.addScaledVector(dir.clone().normalize(), power * 0.1); return; }
   const d = dir.clone().setY(0).normalize();
   // real knockback: big launch plus a short loss of control so it carries (hard hits smash you through walls)
@@ -1433,7 +1437,7 @@ function apKey(e) {
   }
   if (ap.on) {
     if (e.code === 'Backquote' || e.code === 'Escape') { takeBackControl(); return true; }
-    return !['KeyH', 'KeyQ', 'KeyO', 'Digit8'].includes(e.code);
+    return !['KeyH', 'Minus', 'KeyO', 'Digit8'].includes(e.code);
   }
   if (e.code === 'Backquote') { askTakeover(); return true; }
   return false;
@@ -1475,11 +1479,9 @@ function closeWheel() {
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (!locked && !fallbackLook) return;
   if (e.button === 0) { mouse.l = true; onPrimaryDown(); }
-  if (e.button === 2) mouse.r = true;
 });
 addEventListener('mouseup', (e) => {
   if (e.button === 0) { if (mouse.l) onPrimaryUp(); mouse.l = false; }
-  if (e.button === 2) mouse.r = false;
 });
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('keydown', (e) => {
@@ -1517,7 +1519,7 @@ addEventListener('keydown', (e) => {
     case 'KeyE': if (player.holding) throwDummy(); else tryGrab(); break;
     case 'KeyR': toggleSpawnMenu(); break;
     case 'KeyT': rebuildTown(); break;
-    case 'KeyQ': setQuality((quality + 1) % QUALITY.length, true); break;
+    case 'Minus': setQuality((quality + 1) % QUALITY.length, true); break;
     case 'KeyV': setCharacter(charIdx + 1); break;
     case 'KeyO': setOutline(!outlineOn); break;
     case 'KeyG': setFights(!dummy.fights); break;
@@ -1534,15 +1536,17 @@ addEventListener('keydown', (e) => {
     case 'KeyB': if (!player.holding) powers.grab(); break;
     case 'KeyH': $('help').hidden = !$('help').hidden; fitBanner(); break;
     case 'KeyJ': mouse.l = true; onPrimaryDown(); break;
-    case 'KeyK': mouse.r = true; break;
-    case 'Space': if (!player.flying && !player.grounded) startFlight(); else if (!player.flying && player.grounded) { player.vel.y = kit().jump; player.grounded = false; } break;
+    case 'KeyQ': case 'KeyK': mouse.r = true; break;
+    case 'KeyC': if (kit().acro) acro.dodge((keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), fwdH(new THREE.Vector3()), rightH(new THREE.Vector3()), player.camYaw); break;
+    case 'Space': if (kit().acro) acro.space(new THREE.Vector3().addScaledVector(fwdH(new THREE.Vector3()), (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0)).addScaledVector(rightH(new THREE.Vector3()), (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0)));
+      else if (!player.flying && !player.grounded) startFlight(); else if (!player.flying && player.grounded) { player.vel.y = kit().jump; player.grounded = false; } break;
   }
 });
 addEventListener('keyup', (e) => {
   if (e.code === 'Tab' && wheel.open) { closeWheel(); return; }
   keys.delete(e.code);
   if (e.code === 'KeyJ') { if (mouse.l) onPrimaryUp(); mouse.l = false; }
-  if (e.code === 'KeyK') mouse.r = false;
+  if (e.code === 'KeyQ' || e.code === 'KeyK') mouse.r = false;
   if (e.code === 'KeyB') powers.release();
 });
 addEventListener('blur', () => { keys.clear(); mouse.l = mouse.r = false; });
@@ -1810,6 +1814,7 @@ function updatePlayer(dt) {
     const k = player.stun > 0 ? (player.grounded ? 1 - Math.exp(-2 * dt) : 0) : 1 - Math.exp(-(player.grounded && player.punchT <= 0 ? (wish.lengthSq() > 0 ? 9 : 11) : 2.5) * dt);
     v.x += (wish.x - v.x) * k; v.z += (wish.z - v.z) * k;
     v.y -= 32 * dt;
+    if (kit().acro) acro.move(dt, wish, boost);
   }
   const speed = v.length();
   const steps = Math.min(140, Math.max(1, Math.ceil(speed * dt / 0.3)));
@@ -1822,8 +1827,9 @@ function updatePlayer(dt) {
     player.pos.addScaledVector(v, h);
     const sp = v.length();
     // super-speed: plough straight through buildings
-    const sprinting = !player.flying && boost && Math.hypot(v.x, v.z) > 9;
-    if (sp > 32 || sprinting) {
+    const nimble = kit().acro && !(player.stun > 0); // an acrobat goes up walls, not through them
+    const sprinting = !player.flying && boost && !nimble && Math.hypot(v.x, v.z) > 9;
+    if ((sp > 32 && !nimble) || sprinting) {
       const dir = tmp.copy(v).divideScalar(sp);
       const head = tmp2.copy(player.pos).add(new THREE.Vector3(0, 1.15, 0)).addScaledVector(dir, sprinting ? 0.9 : 1.1);
       if (smashBudget > 0 && (vox.solidAt(head.x, head.y, head.z) || vox.solidAt(head.x, head.y + 0.7, head.z) || vox.solidAt(head.x, head.y - 0.7, head.z))) {
@@ -1889,8 +1895,9 @@ function updatePlayer(dt) {
       player.grounded = true;
     }
   }
-  if (!player.flying && player.grounded && !wasGrounded && preVy < -24) superLanding(-preVy);
-  if (player.grounded && !wasGrounded && preVy < -4) robot.land(-preVy);
+  const rolled = kit().acro && player.grounded && !wasGrounded && acro.landed(-preVy);
+  if (!player.flying && player.grounded && !wasGrounded && preVy < (kit().acro ? -48 : -24) && !rolled) superLanding(-preVy);
+  if (player.grounded && !wasGrounded && preVy < -4 && !rolled) robot.land(-preVy);
   if (player.flying && player.grounded && iy < 0 && player.pos.y < 0.05) player.flying = false;
   if (player.flying) player.grounded = false;
   // dash through the dummy
@@ -1921,6 +1928,7 @@ function updatePlayer(dt) {
   if (player.charging || player.punchT > 0 || player.laser || player.holding || heroP?.beamOn) targetYaw = player.camYaw;
   else if (player.flying && hv > 3) targetYaw = Math.atan2(v.x, v.z);
   else if (!player.flying && hv > 0.5) targetYaw = Math.atan2(v.x, v.z);
+  if (kit().acro && !player.flying) { if (acro.wall) targetYaw = acro.wall.kind === 'run' ? Math.atan2(acro.wall.along.x, acro.wall.along.z) : Math.atan2(-acro.wall.n.x, -acro.wall.n.z); else if (acro.yaw !== null) targetYaw = acro.yaw; }
   let dy = targetYaw - player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   // turn with a damped spring so changes of direction have a little weight and settle smoothly
   const wy = player.punchT > 0 || player.charging || player.throwWind > 0 ? 24 : player.flying ? 8 : 11;
@@ -3321,4 +3329,4 @@ frame();
 $('loading').hidden = true;
 
 // test hook for automated screenshots
-window.__game = { blocks, reach, ark, arkDrones, sats, rebuild, size, arts, rift, space, army, waterfront, crowd, raid, news, hot, landmarks, get slowT() { return slowT; }, cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };
+window.__game = { get acro() { return acro; }, blocks, reach, ark, arkDrones, sats, rebuild, size, arts, rift, space, army, waterfront, crowd, raid, news, hot, landmarks, get slowT() { return slowT; }, cataclysm, cata, pocket, puddles, setWeather, collapses, hounds, relays, survival, startSurvival, hijack, get mind() { return mind; }, blastAll, swarm, site, under, gravitySlam, gslam, ambush, get lastPower() { return lastPower; }, helpers, RW, train, spawnEnemy, enemies, dummies, bossPool, nuke, sonicBoom, get shocks() { return shocks; }, up, ult, shield, get drones() { return drones; }, picker, pickUpgrade, nova, hurtPlayer, life, boss, heroP, get kit() { return robot.kit; }, atmo, fire, game, props, birds, powers, cars, tf, freezeOn, freezeOff, simulate, stats, onPrimaryDown, onPrimaryUp, camState, scene, sun, hemi, get robot() { return robot; }, setCharacter, setOutline, player, dummy, debris, vox, smash, punchImpact, respawnDummy, throwDummy, tryGrab, setQuality, keys, mouse, fx, camera, aim, renderer };

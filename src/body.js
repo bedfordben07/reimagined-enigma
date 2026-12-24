@@ -2,7 +2,7 @@
 // legs just over half the height), and the muscle groups that lie over it. Designs change the numbers and add
 // their own heads, armour and shapes (see designs.js).
 import * as THREE from 'three';
-import { Part, baking } from './sculpt.js?v=1798104823';
+import { Part, baking } from './sculpt.js?v=1798107675';
 
 export const HIP_Y = 1.15; // the body's pivot when standing straight; the feet are 1.15 m below
 const FULL = { shoulder: 0.222, chest: 1.1, deep: 1.08, waist: 1.08, hips: 1, arm: 1.14, fore: 1.18, thigh: 1.06, calf: 1.12, neck: 1.18, hand: 1.14, foot: 1, tone: 1, headY: 0.09, reach: 1, stoop: 0 };

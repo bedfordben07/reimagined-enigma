@@ -1,8 +1,8 @@
 // The machines that don't walk like people: the hounds, the swarm bots and the builder drone. Sculpted like the
 // characters (see sculpt.js), each on a small rig of its own.
 import * as THREE from 'three';
-import { Part, bake, blade, front, back, side, wrap, band } from './sculpt.js?v=1798104823';
-import { rig, suit, metal, enamel, light } from './body.js?v=1798104823';
+import { Part, bake, blade, front, back, side, wrap, band } from './sculpt.js?v=1798107675';
+import { rig, suit, metal, enamel, light } from './body.js?v=1798107675';
 
 const SIDES = [-1, 1];
 // Bones for a machine: call the returned function to add one at a point in its parent's space.
