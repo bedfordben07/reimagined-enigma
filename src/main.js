@@ -1441,13 +1441,21 @@ function requestLock() {
   } catch (e) { enableFallback(); }
   setTimeout(() => { if (!locked) enableFallback(); }, 600);
 }
+// a browser can refuse the lock once and allow it a moment later (Chrome does just after Esc), so the first few
+// clicks in the game ask again
+let relocks = 0;
+function retryLock() {
+  if (!fallbackLook || relocks >= 3) return;
+  relocks++;
+  try { renderer.domElement.requestPointerLock()?.catch?.(() => {}); } catch (e) { /* not available here */ }
+}
 let hintT = 0;
 function enableFallback() { if (!fallbackLook) { $('lookhint').hidden = false; clearTimeout(hintT); hintT = setTimeout(() => { $('lookhint').hidden = true; }, 6000); } fallbackLook = true; overlay.hidden = true; }
 overlay.addEventListener('click', requestLock);
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
   if (help.open && !locked) toggleHelp(false);
-  if (locked) { overlay.hidden = true; fallbackLook = false; $('lookhint').hidden = true; }
+  if (locked) { overlay.hidden = true; fallbackLook = false; relocks = 0; freeCursor(); $('lookhint').hidden = true; }
   else if (apPrompt.open || ap.on) { /* the take-over prompt or Claude's turn: keep the cursor free, no pause screen */ }
   else if (started && !fallbackLook) { overlay.hidden = false; $('startBtn').textContent = 'Click to resume'; mouse.l = mouse.r = false; player.laser = false; }
 });
@@ -1482,14 +1490,55 @@ $('settings')?.addEventListener('click', (e) => e.stopPropagation());
 $('setQual')?.addEventListener('change', (e) => { const v = e.target.value; if (v === 'auto') { autoQuality = true; } else setQuality(+v, true); });
 applySettings();
 
+// ---------------------------------------------------------------- looking around
+// Every way of looking ends in look(): the locked mouse, the free cursor (a page that isn't allowed to lock the
+// mouse, and every iPad), a two-finger scroll and a finger on the glass.
+const looking = () => (locked || fallbackLook) && !help.open && !apPrompt.open && !ap.on && overlay.hidden;
+function look(dx, dy, s) {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return; // one bad number would break the camera for good
+  lockOn.look(Math.abs(dx) + Math.abs(dy));
+  if (wheel.open) { wheel.mx += dx; wheel.my += dy; return; } // steering the power wheel
+  s *= settings.sens;
+  player.camYaw -= dx * s;
+  player.camPitch = Math.max(-1.45, Math.min(1.45, player.camPitch - dy * s * (settings.invert ? -1 : 1)));
+}
+// a free cursor runs out of screen, so resting it against an edge keeps the camera turning that way
+const EDGE = 40, cursor = { x: null, y: null, ex: 0, ey: 0, touchT: -1e9 };
+const edgePush = (v, size) => (v < EDGE ? v / EDGE - 1 : v > size - EDGE ? 1 - (size - v) / EDGE : 0);
+function freeCursor() { cursor.x = cursor.y = null; cursor.ex = cursor.ey = 0; }
+function updateEdgeLook(dt) {
+  if (!fallbackLook || !looking() || wheel.open || (!cursor.ex && !cursor.ey)) return;
+  look(cursor.ex * dt * 550, cursor.ey * dt * 300, 0.004);
+}
 addEventListener('mousemove', (e) => {
-  if ((!locked && !fallbackLook) || help.open) return;
-  lockOn.look(Math.abs(e.movementX) + Math.abs(e.movementY));
-  if (wheel.open) { wheel.mx += e.movementX; wheel.my += e.movementY; return; } // steering the power wheel
-  const s = (fallbackLook ? 0.004 : 0.0022) * settings.sens;
-  player.camYaw -= e.movementX * s;
-  player.camPitch = Math.max(-1.45, Math.min(1.45, player.camPitch - e.movementY * s * (settings.invert ? -1 : 1)));
+  if (performance.now() - cursor.touchT < 800) return; // the mouse events a browser makes up after a tap
+  // older iPads have no movementX, so fall back on where the cursor was
+  const dx = e.movementX ?? (cursor.x === null ? 0 : e.clientX - cursor.x), dy = e.movementY ?? (cursor.y === null ? 0 : e.clientY - cursor.y);
+  cursor.x = e.clientX; cursor.y = e.clientY;
+  const free = fallbackLook && e.target === renderer.domElement; // not while reaching for a button
+  cursor.ex = free ? edgePush(e.clientX, innerWidth) : 0; cursor.ey = free ? edgePush(e.clientY, innerHeight) : 0;
+  if (looking()) look(dx, dy, fallbackLook ? 0.004 : 0.0022);
 });
+document.documentElement.addEventListener('mouseleave', freeCursor);
+addEventListener('blur', freeCursor);
+// two fingers on a trackpad look around without ever running out of room; fingers right looks right with a Mac's
+// natural scrolling
+addEventListener('wheel', (e) => {
+  if (!looking() || e.target.closest?.('#spawnMenu, #upg')) return;
+  e.preventDefault(); // no page scroll, and no swipe back to the previous page
+  if (e.ctrlKey) return; // a pinch
+  const k = e.deltaMode ? 16 : 1, cap = (v) => Math.max(-80, Math.min(80, v * k));
+  look(-cap(e.deltaX), -cap(e.deltaY), 0.004);
+}, { passive: false });
+// a finger dragged across the picture
+let touch = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !touch) touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'touch' || touch?.id !== e.pointerId) return;
+  const dx = e.clientX - touch.x, dy = e.clientY - touch.y; touch.x = e.clientX; touch.y = e.clientY;
+  if (looking()) look(dx, dy, 0.005);
+});
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { if (e.pointerType !== 'touch') return; cursor.touchT = performance.now(); if (touch?.id === e.pointerId) touch = null; });
 
 // ---------------------------------------------------------------- Claude takes over (` or the button)
 // Asking first: the mouse lock is released before the prompt opens, so the cursor is free to click Accept.
@@ -1633,6 +1682,7 @@ $('help').addEventListener('click', () => toggleHelp(false));
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (help.open) { toggleHelp(false); return; }
   if (!locked && !fallbackLook) return;
+  retryLock();
   if (e.button === 0) { mouse.l = true; onPrimaryDown(); }
 });
 addEventListener('mouseup', (e) => {
@@ -1974,6 +2024,7 @@ function updatePlayer(dt) {
   const iy = (keys.has('Space') ? 1 : 0) - (keys.has('KeyC') ? 1 : 0);
   const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
   // arrow keys turn the camera (handy without a mouse)
+  if (keys.has('ArrowLeft') || keys.has('ArrowRight') || keys.has('ArrowUp') || keys.has('ArrowDown')) lockOn.look(dt * 500);
   player.camYaw += ((keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0)) * dt * 2.2;
   player.camPitch = Math.max(-1.45, Math.min(1.45, player.camPitch + ((keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0)) * dt * 1.6));
   const v = player.vel;
@@ -3341,6 +3392,7 @@ function tick(rdt) {
 
   ap.update(dt);
   updatePlayer(dt);
+  updateEdgeLook(rdt);
   lockOn.update(rdt);
   // pose robot at the new position before using its hands/eyes
   robot.root.position.copy(player.pos);
