@@ -222,7 +222,7 @@ export class Overmind {
       this.voiceEl.style.opacity = Math.min(1, T.hold + 0.3);
       if (T.hold <= -0.3) { this.typing = null; this.voiceEl.textContent = ''; }
     }
-    this.voiceEl.parentElement.style.opacity = live || this.typing ? 1 : 0;
+    this.voiceEl.parentElement.style.opacity = this.typing ? 1 : 0;
     const relayTxt = this.relayTotal ? ` · RELAYS ${this.relayAlive}/${this.relayTotal}${this.signalLost ? ' · SIGNAL LOST' : ''}` : '';
     this.statusEl.textContent = live ? `${live} BOD${live > 1 ? 'IES' : 'Y'} LINKED · ${this.directive} · ${this.protocols.size} PROTOCOL${this.protocols.size === 1 ? '' : 'S'}${relayTxt}` : (this.protocols.size ? `DORMANT · ${this.protocols.size} PROTOCOLS IN MEMORY` : 'DORMANT');
     this.saveT -= dt; if (this.saveT <= 0) { this.saveT = 10; this.save(); }

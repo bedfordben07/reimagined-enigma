@@ -7,7 +7,8 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1798107675';
+import { ScenePass, ParticlePass } from './gfx.js?v=1798107675';
+import { LockOn } from './lockon.js?v=1798107675';
 import { installTownShadow, TownShadow } from './shadows.js?v=1798107675';
 import { wet } from './land.js?v=1798107675';
 import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1798107675';
@@ -142,7 +143,6 @@ const clouds = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 24, 0, Math.PI 
     }`,
 }));
 clouds.renderOrder = -1; scene.add(clouds);
-scene.fog = new THREE.FogExp2(0xb3b4b0, 0.0021); // atmospheric haze matched to the horizon
 
 // Lighting rig: warm golden-hour key (sun), cool sky/ground hemisphere fill, cool rim behind the player.
 const sun = new THREE.DirectionalLight(0xffe8c8, 5.0);
@@ -205,7 +205,7 @@ function setCharacter(i) {
   const el = document.getElementById('charName'); if (el) el.textContent = robot.name;
   if (heroP && mind?.met) mind.event('hero');
   if (heroP) { heroP.clear(); acro?.reset(); if (!robot.kit.canFly) player.flying = false; buildPowerHud(); }
-  document.querySelectorAll('[data-char]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.char === charIdx)));
+  document.querySelectorAll('[data-char]').forEach((b) => { const on = +b.dataset.char === charIdx; b.setAttribute('aria-pressed', String(on)); if (on) $('heroDesc').textContent = b.dataset.desc; });
 }
 setCharacter(charIdx);
 document.querySelectorAll('[data-char]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); setCharacter(+b.dataset.char); }));
@@ -420,7 +420,6 @@ function updateFreeze(dt) {
   finish.uniforms.uFreeze.value = Math.max(tf.k, RW.k * 0.85);
   finish.uniforms.uRipple.value = tf.ripple;
 
-  $('freezeBox').classList.toggle('active', tf.on);
 }
 
 // ---------------------------------------------------------------- extra powers
@@ -473,9 +472,9 @@ life = new Life({
   scene, fx, sfx, vox, smash, blastAll, cars, dummy, get fire() { return fire; },
   score: (n, label) => { game.score += n; banner(label, `+${n.toLocaleString()}`, 1.4); },
   hurtPlayer: (d) => hurtPlayer(d), knockPlayer: (d, p) => knockPlayer(d, p, 'blast'), playerChest: () => chestPos(new THREE.Vector3()),
-  policeMode: () => settings.police,
+  policeMode: () => (settings.wanted ? settings.police : 'off'),
   onWanted: (w, msg) => {
-    $('wanted').textContent = w ? '★'.repeat(w) + '☆'.repeat(5 - w) : '—';
+    showToggles(w);
     if (msg && w >= 3) news(w >= 5 ? 'Military in full assault on the town · gunships over the rooftops' : w >= 4 ? 'Army tanks roll into town as the rampage continues' : `Police respond in force to destruction ${placeName(player.pos)}`, 'wanted' + w);
     if (msg) { banner('WANTED ' + '★'.repeat(w), msg, 2.2); sfx.policeSiren && w >= 3 && sfx.alarm?.(); if (w >= 3 && mind?.met) mind.say(['Your own kind are turning on you. How human.', 'The humans have sent their machines. Primitive. Loud.', 'Let them try. I will watch.'][w - 3] || 'Everything they have.', 1); }
   },
@@ -691,8 +690,7 @@ function updateNews(dt) {
   if (newsT <= 0) {
     if (newsQ.length) {
       const t = newsQ.shift(); el.hidden = false; $('newsText').textContent = t;
-      const n = $('newsText'); n.style.animation = 'none'; void n.offsetWidth; n.style.animation = '';
-      newsT = 11;
+      newsT = 7;
     } else el.hidden = true;
   }
   // damage estimate milestones
@@ -962,14 +960,56 @@ const POW_STATE = {
   REWIND: () => (RW.on ? 'rewinding' : `hold · ${Math.min(RW.keep, RW.snaps.length / 10).toFixed(0)}s`),
   NOVA: () => (ult.k >= 1 ? 'READY' : Math.round(ult.k * 100) + '%'), SHIELD: () => (shield.on ? 'UP' : Math.round(shield.e * 100) + '%'), DRONES: () => (drones.length ? Math.ceil(drones[0].t) + 's' : 'ready'), 'STOP TIME': () => (tf.on ? 'stopped' : 'ready'),
 };
-let powCells = [];
+// One tile a power: the key, its name, and a word or a countdown only while there is something to say.
+let powCells = [], passive = null;
+const NOT_TILES = new Set(['+', 'Space', 'C']); // always on, or a move rather than a power
+const EXTRA_POWERS = [['4', 'NOVA'], ['5', 'SHIELD'], ['6', 'DRONES'], ['7', 'REWIND'], ['9', 'CATACLYSM']];
+const heroPowers = () => { const hud = [...robot.kit.hud]; if (!hud.some(([k]) => k === 'X')) hud.push(['X', 'STOP TIME']); return [...hud, ...EXTRA_POWERS]; };
+const sentence = (t) => t.charAt(0) + t.slice(1).toLowerCase();
+const QUIET = /^(ready|hold|off|unhurt|100%|hold · \d+s)$/i;
+const METERS = { NOVA: () => ult.k, SHIELD: () => shield.e };
 function buildPowerHud() {
-  const el = $('powers'); el.textContent = '';
-  powCells = [...robot.kit.hud, ['4', 'NOVA'], ['5', 'SHIELD'], ['6', 'DRONES'], ['7', 'REWIND'], ['9', 'CATACLYSM']].map(([k, name]) => {
-    const s = document.createElement('span'); s.textContent = `${k} ${name} `;
-    const b = document.createElement('b'); b.textContent = 'ready'; s.appendChild(b); el.appendChild(s);
-    return [b, POW_STATE[name] || (() => 'ready')];
+  const rows = [$('powNum'), $('powKey')]; for (const el of rows) el.textContent = '';
+  const list = heroPowers(); passive = list.find(([k]) => k === '+')?.[1] || null;
+  powCells = list.filter(([k]) => !NOT_TILES.has(k)).sort((a, b) => a[0].localeCompare(b[0])).map(([k, name]) => {
+    const el = document.createElement('div'); el.className = 'tile';
+    const kbd = document.createElement('kbd'), st = document.createElement('b'), nm = document.createElement('span');
+    kbd.textContent = k; nm.textContent = sentence(name); el.append(kbd, st, nm); rows[/\d/.test(k) ? 0 : 1].appendChild(el);
+    return { el, st, state: POW_STATE[name] || (() => 'ready'), meter: METERS[name], last: null };
   });
+  buildHelpPowers();
+}
+function updatePowerHud() {
+  for (const c of powCells) {
+    const raw = c.state(), k = c.meter ? c.meter() : 1;
+    if (c.meter) c.el.style.setProperty('--fill', k.toFixed(2));
+    if (raw === c.last) continue;
+    c.last = raw;
+    const quiet = QUIET.test(raw), waiting = /^(\d+s|…|\d+%)$/.test(raw);
+    c.st.textContent = quiet ? '' : raw.toLowerCase();
+    c.el.classList.toggle('wait', !quiet && waiting); c.el.classList.toggle('on', !quiet && !waiting);
+  }
+  const t = passive ? POW_STATE[passive]() : ''; $('passive').textContent = QUIET.test(t) ? '' : t;
+}
+// the controls sheet (H) lists only what the hero you're playing can do
+const POWER_HELP = {
+  HOLE: 'black hole that swallows a building', CLAP: 'thunderclap straight ahead', LIFT: 'hold to lift rubble and cars, let go to fire them', METEOR: 'meteor where you aim',
+  GRAVITY: 'things float up, then slam down', DECOY: 'a hologram enemies fight instead', MISSILES: 'a dozen homing missiles', QUAKE: 'earthquake that rolls out from you',
+  'VISOR BLAST': 'beam that bores through buildings', FRENZY: 'leap on an enemy, seven slashes', 'HEAL SURGE': 'heal fast for a few seconds', FLIP: 'again in the air to flip, or kick off a wall', DODGE: 'roll, cartwheel or air dash',
+  REGENERATION: 'wounds close by themselves', HEALING: 'fast healing, and one knockout shrugged off every 45 s', BOULDER: 'throw a boulder', 'GROUND POUND': 'leap up and slam down', RAGE: 'hit harder for a while',
+  'HEX BOLTS': 'bolts that seek enemies', WARD: 'mystic shield', DOMINION: 'seize machines to fight for you', PORTAL: 'door to the Sanctum and back', RIFT: 'door to the Umbral Reach', MEND: 'a cocoon heals every wound',
+  'SIGIL SHIELD': 'shield that soaks up hits', BINDING: 'hold enemies still for 5 s', 'COSMIC BLAST': 'beam from both hands', 'COMET RUN': 'charge as a comet', 'COSMIC WAVE': 'a wave that rolls over the street',
+  GIANT: 'grow to 17 m', SHRINK: 'shrink to the size of a mouse', 'SIZE SURGE': 'one enormous swing', 'STOP TIME': 'stop or restart time', NOVA: 'nuke, once it has charged', SHIELD: 'energy shield on or off',
+  DRONES: 'combat drones', REWIND: 'hold to rewind the last 12 s', CATACLYSM: 'flatten the whole town',
+};
+function buildHelpPowers() {
+  $('helpHero').textContent = robot.name;
+  const el = $('helpPowers'); el.textContent = '';
+  for (const [k, name] of heroPowers()) {
+    const row = document.createElement('div'); row.className = 'row';
+    const key = document.createElement('span'); if (k !== '+') { const kbd = document.createElement('kbd'); kbd.textContent = k; key.appendChild(kbd); }
+    const what = document.createElement('span'), n = document.createElement('b'); n.textContent = sentence(name); what.append(n, ' ' + (POWER_HELP[name] || '')); row.append(key, what); el.appendChild(row);
+  }
 }
 buildPowerHud();
 
@@ -1076,21 +1116,12 @@ dummy.ctx.clang = (p) => { sfx.clang?.(); for (let i = 0; i < 10; i++) fx.sparks
 const game = { wave: 0, score: 0, combo: 0, comboT: 0, php: 200, pmax: 200, regenT: 0, invuln: 0, nextWaveT: -1, bannerT: 0, best: 0 };
 try { game.best = parseInt(localStorage.getItem('rubble-best') || '0', 10) || 0; } catch (e) { /* ignore */ }
 function banner(text, sub = '', t = 2.6) { $('banner').hidden = false; $('bannerText').textContent = text; $('bannerSub').textContent = sub; game.bannerT = t; fitBanner(); }
-// Keep the centre banner clear of the controls panel: it stays centred on screen, so it may
-// only be as wide as the gap between the panel's right edge and the mirrored edge on the right.
+// long banners shrink to fit the screen
 function fitBanner() {
-  const b = $('banner'), txt = $('bannerText');
-  if (b.hidden) return;
+  const txt = $('bannerText'); if ($('banner').hidden) return;
   txt.style.fontSize = '';
-  const help = $('help'), gap = 24;
-  let maxW = innerWidth - 2 * gap;
-  if (!help.hidden && getComputedStyle(help).display !== 'none') {
-    const h = help.getBoundingClientRect(), r = b.getBoundingClientRect();
-    if (h.bottom > r.top && h.top < r.bottom) maxW = Math.min(maxW, innerWidth - 2 * (h.right + gap));
-  }
-  maxW = Math.max(160, maxW);
-  const w = txt.scrollWidth;
-  if (w > maxW) txt.style.fontSize = Math.max(20, parseFloat(getComputedStyle(txt).fontSize) * maxW / w) + 'px';
+  const maxW = Math.max(160, innerWidth - 48), w = txt.scrollWidth;
+  if (w > maxW) txt.style.fontSize = Math.max(18, parseFloat(getComputedStyle(txt).fontSize) * maxW / w) + 'px';
 }
 addEventListener('resize', fitBanner);
 function variantFor(i) {
@@ -1160,10 +1191,10 @@ function updateGame(dt) {
   if (game.pickT > 0) { game.pickT -= dt; if (game.pickT <= 0) openPicker(); }
   if (game.bannerT > 0) { game.bannerT -= dt; $('banner').style.opacity = Math.min(1, game.bannerT * 2); if (game.bannerT <= 0) $('banner').hidden = true; }
   if (game.score > game.best) { game.best = game.score; if (Math.random() < dt) { try { localStorage.setItem('rubble-best', String(Math.round(game.best))); } catch (e) { /* ignore */ } } }
-  // the top bar follows the nearest enemy
-  let tgtName = 'PRESS R TO SPAWN AN ENEMY', tgtK = 0, bestD = 1e9;
-  for (const d of dummies) if (d.active && !d.ko) { const dd = d.chest(tmp).distanceTo(player.pos); if (dd < bestD) { bestD = dd; tgtName = d.v.name.toUpperCase() + (d.adapt ? `${d.adapt.level ? ` · ADAPTED ×${d.adapt.level}` : ''}${helpers.alive && !d.isHelper ? ` · ${helpers.alive} ECHO${helpers.alive > 1 ? 'ES' : ''}` : ''}` : d.v.invulnerable ? ' · INDESTRUCTIBLE' : ''); tgtK = d.hp / d.v.hp; } }
-  for (const b of liveBosses()) { const dd = b._distTo(player.pos); if (dd < bestD) { bestD = dd; tgtName = b.name; tgtK = b.hp / b.max; } }
+  // the top bar follows the enemy you're locked onto, or the nearest
+  let tgtName = '', tgtK = 0, bestD = 1e9;
+  for (const d of dummies) if (d.active && !d.ko) { let dd = d.chest(tmp).distanceTo(player.pos); if (d === lockOn.target?.ref) dd = -1; if (dd < bestD) { bestD = dd; tgtName = d.v.name.toUpperCase() + (d.adapt ? `${d.adapt.level ? ` · ADAPTED ×${d.adapt.level}` : ''}${helpers.alive && !d.isHelper ? ` · ${helpers.alive} ECHO${helpers.alive > 1 ? 'ES' : ''}` : ''}` : d.v.invulnerable ? ' · INDESTRUCTIBLE' : ''); tgtK = d.hp / d.v.hp; } }
+  for (const b of liveBosses()) { if (b.isRaid) continue; const dd = b === lockOn.target?.ref ? -1 : b._distTo(player.pos); if (dd < bestD) { bestD = dd; tgtName = b.name; tgtK = b.hp / b.max; } }
   const rb = raid.boss && raid.boss.active && !raid.boss.dead ? raid.boss : null;
   $('raidBar').hidden = !rb;
   if (rb) { $('raidPhase').textContent = `PHASE ${rb.phase + 1} · ${PHASES[rb.phase].name}`; $('raidFill').style.transform = `scaleX(${Math.max(0, rb.hp / rb.max)})`; $('raidBar').classList.toggle('crit', critT > 0); }
@@ -1173,13 +1204,12 @@ function updateGame(dt) {
     $('armyInfo').textContent = as.beaten ? `DEFEATED · ${as.kills} troops down` : `WAVE ${as.wave} · ${as.troops} TROOPS · ${as.tanks} TANK${as.tanks === 1 ? '' : 'S'}${as.gunships ? ` · ${as.gunships} GUNSHIP${as.gunships > 1 ? 'S' : ''}` : ''}${as.jets ? ` · ${as.jets} JET${as.jets > 1 ? 'S' : ''} INBOUND` : ''}`;
     $('armyFill').style.transform = `scaleX(${as.hq})`;
   }
-  $('waveName').textContent = (survival.on ? `SURVIVAL · WAVE ${survival.wave} · ` : '') + tgtName;
+  $('enemy').hidden = !tgtName && !survival.on; $('enemyBar').hidden = !tgtName;
+  $('waveName').textContent = [survival.on ? `SURVIVAL WAVE ${survival.wave}` : '', tgtName].filter(Boolean).join(' · ');
   $('dhpFill').style.transform = `scaleX(${Math.max(0, tgtK)})`;
   $('scoreVal').textContent = Math.round(game.score).toLocaleString();
-  $('comboVal').textContent = game.combo > 1 ? `×${(1 + Math.min(40, game.combo) * 0.1).toFixed(1)} · ${game.combo} hit combo` : `best ${Math.round(game.best).toLocaleString()}`;
+  $('comboVal').textContent = game.combo > 1 ? `${game.combo} hits, ×${(1 + Math.min(40, game.combo) * 0.1).toFixed(1)}` : game.best > game.score ? `Best ${Math.round(game.best).toLocaleString()}` : '';
   $('hpFill').style.transform = `scaleX(${Math.max(0, game.php / game.pmax)})`;
-  $('ultFill').style.transform = `scaleX(${ult.k})`; $('ultBox').classList.toggle('ready', ult.k >= 1);
-  $('shFill').style.transform = `scaleX(${shield.e})`; $('shBox').classList.toggle('on', shield.on);
 }
 
 // hurl a chunk of rubble on a ballistic arc, leading the player
@@ -1269,7 +1299,7 @@ setOutline(outlineOn);
   setTimeout(() => idle(work), 1500);
 }
 parkDummy(dummyA); parkDummy(dummyB); parkDummy(echoA); parkDummy(echoB);
-setTimeout(() => banner('PRESS R', 'to spawn a dummy or a boss', 3), 1500);
+setTimeout(() => banner('PRESS R', 'to call in an enemy', 3), 1500);
 
 // ---------------------------------------------------------------- player
 const player = {
@@ -1291,6 +1321,8 @@ const aim = { point: new THREE.Vector3(), normal: new THREE.Vector3(), kind: 'no
 function updateAim() {
   const o = tmp.copy(camera.position);
   const d = camera.getWorldDirection(tmp2);
+  const held = lockOn.point(lockP); // locked on: aim at the enemy itself, not wherever the crosshair has got to
+  if (held) d.subVectors(lockP, o).normalize();
   const skip = Math.max(0, camera.position.distanceTo(player.pos) - 1.5);
   o.addScaledVector(d, skip);
   let best = 600, kind = 'sky';
@@ -1317,7 +1349,60 @@ function updateAim() {
       }
     }
   }
+  if (held) { // slipped past the enemy (between a hound's legs, say): call it a hit
+    const L = lockOn.target, t = lockP.distanceTo(o);
+    if (best > t + L.r) { best = t; kind = L.kind; aim.normal.copy(d).negate(); if (kind === 'hound') aim.hound = L.ref; else if (kind === 'swarm') aim.swarmBot = L.ref; else if (kind === 'mil') aim.mil = { o: L.ref, kind: L.mil }; }
+  }
   aim.point.copy(o).addScaledVector(d, best); aim.kind = kind; aim.t = best + skip;
+}
+
+// ---------------------------------------------------------------- lock-on (Y)
+const lockP = new THREE.Vector3();
+const MIL_NAME = { tank: 'Tank', gunship: 'Gunship', police: 'Police', soldier: 'Soldier', base: 'Army base', jet: 'Jet' };
+const milGone = (o) => o.dead || o.wrecked || o.held || o.ally > 0;
+const lockOn = new LockOn({
+  player, enabled: () => settings.lock && !ap.on && !pocket.inside,
+  eye: (out) => out.set(player.pos.x, player.pos.y + 2.2 * robot.root.scale.x, player.pos.z).addScaledVector(rightH(tmp3), camState.shoulder),
+  forward: (out) => fwd3(out),
+  targets: () => {
+    const L = [];
+    for (const d of dummies) if (d.active && !d.ko) L.push({ ref: d, name: d.v.name, kind: 'dummy', r: 0.8, pos: (o) => (d.active && !d.ko && d.mode !== 'held' ? d.chest(o) : null) });
+    // a cloaked Stalker can't be locked onto until it shows itself
+    for (const b of liveBosses()) L.push({ ref: b, name: b.name, kind: 'boss', r: b.radius || 1, pos: (o) => (b.active && !b.dead && b.state !== 'held' && !(b instanceof Stalker && !(b.reveal > 0)) ? o.copy(b.pos).setY(b.pos.y + (b.chestY ?? (b.S || 1) * 1.2)) : null) });
+    for (const h of hounds.dogs || []) if (!h.dead) L.push({ ref: h, name: 'Hound', kind: 'hound', r: 0.8, pos: (o) => (h.dead || !hounds.dogs.includes(h) ? null : o.copy(h.p).setY(h.p.y + 0.8)) });
+    for (const b of swarm.bots || []) if (!b.dead) L.push({ ref: b, name: 'Swarm bot', kind: 'swarm', r: 0.5, pos: (o) => (b.dead || !swarm.bots.includes(b) ? null : o.copy(b.p)) });
+    for (const T of life._targets()) if (!milGone(T.o)) { const y = T.p.y - T.o.p.y; L.push({ ref: T.o, name: MIL_NAME[T.kind], kind: 'mil', mil: T.kind, minor: true, r: T.r, pos: (o) => (milGone(T.o) || !life.has(T.o) ? null : o.copy(T.o.p).setY(T.o.p.y + y)) }); }
+    return L;
+  },
+});
+function setLock(on) {
+  settings.lock = on; lockOn.clear(); if (on) lockOn.update(0);
+  banner(on ? 'LOCK-ON' : 'LOCK-ON OFF', on ? (lockOn.target ? lockOn.target.name : 'waiting for an enemy') : '', 1.1);
+  sfx.tick?.(on); applySettings();
+}
+function toggleWanted() {
+  settings.wanted = !settings.wanted;
+  if (!settings.wanted) life.standDown();
+  banner(settings.wanted ? 'POLICE ON' : 'POLICE OFF', settings.wanted ? 'wreck enough and they come for you' : 'nobody is after you', 1.4);
+  applySettings();
+}
+// the two switches by the score
+function showToggles(w = life?.wanted || 0) {
+  $('stars').textContent = '★'.repeat(w); $('starsOff').textContent = '★'.repeat(5 - w);
+  $('wantedBtn').setAttribute('aria-pressed', String(settings.wanted)); $('lockBtn').setAttribute('aria-pressed', String(settings.lock));
+}
+// brackets round whoever you're locked onto
+const reticle = $('reticle');
+function updateReticle() {
+  const on = lockOn.point(tmp); reticle.hidden = !on; $('crosshair').classList.toggle('locked', !!on);
+  const state = !settings.lock ? 'Off' : ap.on ? 'Paused' : on ? lockOn.target.name : 'No enemy';
+  if ($('lockState').textContent !== state) $('lockState').textContent = state;
+  if (!on) return;
+  const dist = tmp.distanceTo(camera.position); tmp.project(camera);
+  if (tmp.z > 1) { reticle.hidden = true; return; }
+  const size = Math.max(34, Math.min(190, lockOn.target.r * 2.6 / dist * innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))));
+  reticle.style.width = reticle.style.height = `${size.toFixed(0)}px`;
+  reticle.style.transform = `translate(${((tmp.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-tmp.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -50%)`;
 }
 function aimDirFrom(from, out) { return out.subVectors(aim.point, from).normalize(); }
 
@@ -1333,10 +1418,12 @@ function requestLock() {
   } catch (e) { enableFallback(); }
   setTimeout(() => { if (!locked) enableFallback(); }, 600);
 }
-function enableFallback() { fallbackLook = true; overlay.hidden = true; $('lookhint').hidden = false; }
+let hintT = 0;
+function enableFallback() { if (!fallbackLook) { $('lookhint').hidden = false; clearTimeout(hintT); hintT = setTimeout(() => { $('lookhint').hidden = true; }, 6000); } fallbackLook = true; overlay.hidden = true; }
 overlay.addEventListener('click', requestLock);
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
+  if (help.open && !locked) toggleHelp(false);
   if (locked) { overlay.hidden = true; fallbackLook = false; $('lookhint').hidden = true; }
   else if (apPrompt.open || ap.on) { /* the take-over prompt or Claude's turn: keep the cursor free, no pause screen */ }
   else if (started && !fallbackLook) { overlay.hidden = false; $('startBtn').textContent = 'Click to resume'; mouse.l = mouse.r = false; player.laser = false; }
@@ -1348,13 +1435,16 @@ document.addEventListener('visibilitychange', () => {
   overlay.hidden = false; $('startBtn').textContent = 'Click to resume'; mouse.l = mouse.r = false; player.laser = false;
 });
 // ---------------------------------------------------------------- settings (Esc pauses and shows them)
-const settings = { music: 0.8, fx: 1, sens: 1, invert: false, diff: 1, police: 'calm' };
+const settings = { music: 0.8, fx: 1, sens: 1, invert: false, diff: 1, police: 'calm', wanted: true, lock: false, stats: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('rubble-settings') || '{}')); } catch (e) { /* defaults */ }
+if (settings.police === 'off') { settings.police = 'calm'; settings.wanted = false; } // how older saves switched them off
 const DIFF = [{ name: 'Easy', taken: 0.55 }, { name: 'Normal', taken: 1 }, { name: 'Hard', taken: 1.6 }];
+const CHECKS = [['setInvert', 'invert'], ['setWanted', 'wanted'], ['setLock', 'lock'], ['setStats', 'stats']];
 function applySettings() {
   sfx.setVolumes?.(settings.fx, settings.music);
   for (const [id, k] of [['setMusic', 'music'], ['setFx', 'fx'], ['setSens', 'sens']]) { const el = $(id); if (el) el.value = settings[k]; }
-  if ($('setInvert')) $('setInvert').checked = settings.invert;
+  for (const [id, k] of CHECKS) $(id).checked = settings[k];
+  $('setPolice').disabled = !settings.wanted; $('hudR').hidden = !settings.stats; showToggles();
   if ($('setDiff')) $('setDiff').value = settings.diff;
   if ($('setPolice')) $('setPolice').value = settings.police;
   try { localStorage.setItem('rubble-settings', JSON.stringify(settings)); } catch (e) { /* ignore */ }
@@ -1362,13 +1452,16 @@ function applySettings() {
 for (const [id, k, num] of [['setMusic', 'music', 1], ['setFx', 'fx', 1], ['setSens', 'sens', 1], ['setDiff', 'diff', 1], ['setPolice', 'police', 0]]) {
   $(id)?.addEventListener('input', (e) => { settings[k] = num ? +e.target.value : e.target.value; applySettings(); });
 }
-$('setInvert')?.addEventListener('change', (e) => { settings.invert = e.target.checked; applySettings(); });
+for (const [id, k] of CHECKS) $(id).addEventListener('change', (e) => { settings[k] = e.target.checked; if (k === 'wanted' && !settings.wanted) life.standDown(); if (k === 'lock') lockOn.clear(); applySettings(); });
+// clickable whenever the cursor is free; the focus goes straight back so Space still jumps
+for (const [id, f] of [['wantedBtn', toggleWanted], ['lockBtn', () => setLock(!settings.lock)]]) $(id).addEventListener('click', (e) => { e.stopPropagation(); f(); e.currentTarget.blur(); });
 $('settings')?.addEventListener('click', (e) => e.stopPropagation());
 $('setQual')?.addEventListener('change', (e) => { const v = e.target.value; if (v === 'auto') { autoQuality = true; } else setQuality(+v, true); });
 applySettings();
 
 addEventListener('mousemove', (e) => {
-  if (!locked && !fallbackLook) return;
+  if ((!locked && !fallbackLook) || help.open) return;
+  lockOn.look(Math.abs(e.movementX) + Math.abs(e.movementY));
   if (wheel.open) { wheel.mx += e.movementX; wheel.my += e.movementY; return; } // steering the power wheel
   const s = (fallbackLook ? 0.004 : 0.0022) * settings.sens;
   player.camYaw -= e.movementX * s;
@@ -1437,7 +1530,7 @@ function apKey(e) {
   }
   if (ap.on) {
     if (e.code === 'Backquote' || e.code === 'Escape') { takeBackControl(); return true; }
-    return !['KeyH', 'Minus', 'KeyO', 'Digit8'].includes(e.code);
+    return !['KeyH', 'Minus', 'Equal', 'KeyO', 'Digit8'].includes(e.code);
   }
   if (e.code === 'Backquote') { askTakeover(); return true; }
   return false;
@@ -1476,7 +1569,15 @@ function closeWheel() {
   const code = /^[0-9]$/.test(it[0]) ? 'Digit' + it[0] : 'Key' + it[0];
   dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), it[1] === 'LIFT' ? 1200 : 60);
 }
+// the controls sheet: H opens it and pauses the game until it closes
+const help = { open: false };
+function toggleHelp(v = !help.open) {
+  help.open = v; $('help').hidden = !v;
+  if (v) { keys.clear(); mouse.l = mouse.r = false; player.charging = false; player.laser = false; }
+}
+$('help').addEventListener('click', () => toggleHelp(false));
 renderer.domElement.addEventListener('mousedown', (e) => {
+  if (help.open) { toggleHelp(false); return; }
   if (!locked && !fallbackLook) return;
   if (e.button === 0) { mouse.l = true; onPrimaryDown(); }
 });
@@ -1487,6 +1588,7 @@ renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
+  if (help.open) { if (e.code === 'KeyH' || e.code === 'Escape') toggleHelp(false); return; }
   if (e.isTrusted && apKey(e)) return;
   if (e.code === 'Tab') { if (started && !wheel.open) openWheel(); return; }
   if (e.code === 'Escape' && started && fallbackLook) { overlay.hidden = !overlay.hidden; return; }
@@ -1534,7 +1636,9 @@ addEventListener('keydown', (e) => {
     case 'Digit8': sfx.musicOn = !sfx.musicOn; break;
     case 'Digit0': setWeather((atmo.weather + 1) % WEATHERS.length, true); break;
     case 'KeyB': if (!player.holding) powers.grab(); break;
-    case 'KeyH': $('help').hidden = !$('help').hidden; fitBanner(); break;
+    case 'KeyH': toggleHelp(true); break;
+    case 'KeyY': setLock(!settings.lock); break;
+    case 'Equal': toggleWanted(); break;
     case 'KeyJ': mouse.l = true; onPrimaryDown(); break;
     case 'KeyQ': case 'KeyK': mouse.r = true; break;
     case 'KeyC': if (kit().acro) acro.dodge((keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), fwdH(new THREE.Vector3()), rightH(new THREE.Vector3()), player.camYaw); break;
@@ -1637,7 +1741,30 @@ function onPrimaryUp() {
   player.vel.addScaledVector(player.punchDir, 22 + 30 * power);
   if (!player.flying && player.punchDir.y > 0.3) player.grounded = false;
   player.charge = 0;
+  player.homeT = lockOn.active && lockGap() < 90 ? 1.2 : 0; homeAt.ref = null;
   sfx.whoosh();
+}
+// from your chest to the edge of the enemy you're locked onto
+function lockGap() {
+  const L = lockOn.target, c = chestPos(tmp3);
+  if (!lockOn.point(tmp2)) return Infinity; // it fell this very moment
+  return L.kind === 'boss' ? L.ref._distTo(c) - L.r : tmp2.distanceTo(c) - L.r;
+}
+// a locked-on punch steers itself: it keeps turning toward the enemy and carries you there before it lands
+const homeAt = { ref: null, p: new THREE.Vector3(), v: new THREE.Vector3() };
+function homePunch(dt) {
+  if (!(player.homeT > 0) || player.punchHit || player.punchT <= 0) return 0;
+  player.homeT -= dt;
+  if (!lockOn.point(tmp)) { player.homeT = 0; return 0; }
+  const gap = lockGap();
+  // keep up with one that's running: add its own speed to yours
+  if (homeAt.ref !== lockOn.target.ref) homeAt.v.set(0, 0, 0); else if (dt > 0) homeAt.v.subVectors(tmp, homeAt.p).divideScalar(dt).clampLength(0, 80);
+  homeAt.ref = lockOn.target.ref; homeAt.p.copy(tmp);
+  player.punchDir.copy(tmp).sub(chestPos(tmp2)).normalize();
+  player.punchT = Math.max(player.punchT, 0.2);
+  player.vel.copy(player.punchDir).multiplyScalar(Math.max(gap > 1 ? 24 : 8, Math.min(120, (gap - 0.8) / 0.1))).add(homeAt.v);
+  if (player.punchDir.y > 0.15) player.grounded = false;
+  return gap;
 }
 
 function punchImpact(point, dir, power) {
@@ -1670,8 +1797,10 @@ function punchImpact0(point, dir, power) {
 function updatePunch(dt) {
   if (player.charging) player.charge += dt * kit().charge * up.charge;
   if (player.punchT <= 0) return;
+  const toGo = homePunch(dt);
   player.punchT -= dt;
   if (player.punchHit || player.punchT < 0.04) return;
+  if (toGo > 4 && !kit().acro) return; // still on the way: go through whatever is between you
   const c = chestPos(tmp3);
   const dir = player.punchDir;
   // contact tests along the punch line
@@ -2166,7 +2295,7 @@ function updateCataclysm(dt) {
       for (const d of dummies) if (d.active) { const dc = d.chest(new THREE.Vector3()); d.takeDamage?.(1e6); d.hit(dc, 3, dc.clone().sub(c).setY(0).normalize().multiplyScalar(70).add(new THREE.Vector3(0, 40, 0)), 1); }
       for (const b of liveBosses()) b.damage((b.max || 5000) * 3, c);
       swarm.blast(c, 9999, 999); hounds.blast(c, 9999, 999);
-      life.heat = 0;
+          life.heat = 0;
       life.blast(c, 9999, 80);
       cars.blast(c, 400, 90, null, 1.4); props.blast(c, 400, 90, null, 1.4); debris.blast(c, 400, 60, null, 1);
       relays.blast(c, 9999, 999); site.blast(c, 9999, 999, null);
@@ -2564,10 +2693,10 @@ function superLanding(vy) {
 
 // ---------------------------------------------------------------- post-processing + quality
 const QUALITY = [
-  { name: 'Low', pr: 0.75, shadow: 2048, ao: false, smaa: true, shafts: false, vol: 0, far: 2048, ssr: false, sharpen: 0, flare: false, aoSamples: 8 },
-  { name: 'Medium', pr: 1, shadow: 2048, ao: true, smaa: true, shafts: true, vol: 12, far: 2048, ssr: true, sharpen: 0.15, flare: true, aoSamples: 12 },
-  { name: 'High', pr: 1.25, shadow: 4096, ao: true, smaa: true, shafts: true, vol: 20, far: 4096, ssr: true, sharpen: 0.25, flare: true, aoSamples: 16 },
-  { name: 'Ultra', pr: 2, shadow: 4096, ao: true, smaa: true, shafts: true, vol: 32, far: 4096, ssr: true, sharpen: 0.3, flare: true, aoSamples: 24 },
+  { name: 'Low', pr: 0.75, shadow: 2048, ao: false, smaa: true, shafts: false, far: 2048, ssr: false, sharpen: 0, flare: false, aoSamples: 8 },
+  { name: 'Medium', pr: 1, shadow: 2048, ao: true, smaa: true, shafts: true, far: 2048, ssr: true, sharpen: 0.15, flare: true, aoSamples: 12 },
+  { name: 'High', pr: 1.25, shadow: 4096, ao: true, smaa: true, shafts: true, far: 4096, ssr: true, sharpen: 0.25, flare: true, aoSamples: 16 },
+  { name: 'Ultra', pr: 2, shadow: 4096, ao: true, smaa: true, shafts: true, far: 4096, ssr: true, sharpen: 0.3, flare: true, aoSamples: 24 },
 ];
 const composer = new EffectComposer(renderer);
 const scenePass = new ScenePass(scene, camera);
@@ -2580,8 +2709,6 @@ gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings
 gtao.blendIntensity = 0.9;
 gtao.setGBuffer(scenePass.depth); // it finds the surfaces from the scene's own depth, rather than drawing everything again
 composer.addPass(gtao);
-const volume = new VolumePass(camera, scenePass, sun, farShadow.light);
-composer.addPass(volume);
 composer.addPass(new ParticlePass(camera, scenePass, fx.dust, sun));
 // threshold above 1: only HDR emissives (eyes, lasers, sparks, bulbs) bloom, never lit surfaces
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.55, 1.0);
@@ -2708,13 +2835,13 @@ const sunScr = new THREE.Vector3();
 function updateSunFx() {
   const Q = QUALITY[quality];
   const out = pocket?.inside || isUnder();
-  flare.visible = Q.flare && !out && (atmo.rain ?? 0) < 0.4 && (atmo.fog ?? 0) < 0.4;
+  flare.visible = Q.flare && !out && (atmo.rain ?? 0) < 0.4;
   flare.position.copy(camera.position).addScaledVector(sunDir, 8000);
   sunScr.copy(camera.position).addScaledVector(sunDir, 1000).project(camera);
   const facing = camera.getWorldDirection(tmp).dot(sunDir);
   const onScreen = sunScr.z < 1 && facing > 0;
   const edge = Math.max(Math.abs(sunScr.x), Math.abs(sunScr.y));
-  const k = !Q.shafts || out || !onScreen ? 0 : (1 - smooth(0.9, 1.6, edge)) * (1 - (atmo.rain ?? 0) * 0.9) * (1 - (atmo.fog ?? 0) * 0.8);
+  const k = !Q.shafts || out || !onScreen ? 0 : (1 - smooth(0.9, 1.6, edge)) * (1 - (atmo.rain ?? 0) * 0.9);
   shafts.enabled = k > 0.01; shafts.uniforms.uK.value = k * 0.9;
   shafts.uniforms.uSun.value.set(sunScr.x * 0.5 + 0.5, sunScr.y * 0.5 + 0.5);
   // the faster you go, the more the edges streak
@@ -2733,7 +2860,7 @@ function setQuality(q, manual = false) {
     sun.shadow.mapSize.set(Q.shadow, Q.shadow);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }
-  farShadow.setSize(Q.far); setWaterQuality(Q.ssr); if (Q.vol) volume.setSteps(Q.vol);
+  farShadow.setSize(Q.far); setWaterQuality(Q.ssr);
   gtao.enabled = Q.ao; smaa.enabled = Q.smaa;
   gtao.updateGtaoMaterial({ samples: Q.aoSamples });
   finish.uniforms.uSharp.value = Q.sharpen; setTexel?.();
@@ -2747,16 +2874,15 @@ addEventListener('resize', () => {
 
 // ---------------------------------------------------------------- day, night and weather
 // Always daytime. The weather changes on its own every few minutes (0 picks it yourself):
-// clear, rain, a storm with lightning that goes for the tallest thing around, or a fog AXIOM hunts in.
-const atmo = { hour: 14.6, speed: 0, weather: 0, rain: 0, fog: 0, bakeHour: -99, stormT: 4, flash: 0, boltT: 0, nextT: 150 + Math.random() * 90, manualT: 0, gustT: 5, wind: new THREE.Vector3(), fogAmbushT: 25 };
-const WEATHERS = ['Clear', 'Rain', 'Storm', 'Fog'];
+// clear, rain, or a storm with lightning that goes for the tallest thing around.
+const atmo = { hour: 14.6, speed: 0, weather: 0, rain: 0, bakeHour: -99, stormT: 4, flash: 0, boltT: 0, nextT: 150 + Math.random() * 90, manualT: 0, gustT: 5, wind: new THREE.Vector3() };
+const WEATHERS = ['Clear', 'Rain', 'Storm'];
 function setWeather(w, manual = false) {
   if (w === atmo.weather) return;
-  atmo.weather = w; atmo.stormT = 2; atmo.nextT = 150 + Math.random() * 120; atmo.fogAmbushT = 20 + Math.random() * 15;
+  atmo.weather = w; atmo.stormT = 2; atmo.nextT = 150 + Math.random() * 120;
   if (manual) atmo.manualT = 300;
-  const sub = { 0: 'the sky clears', 1: 'rain rolling in · the craters will flood', 2: 'lightning goes for the highest point · stay low', 3: 'you can barely see · AXIOM can' }[w];
+  const sub = { 0: 'the sky clears', 1: 'rain rolling in · the craters will flood', 2: 'lightning goes for the highest point · stay low' }[w];
   banner(WEATHERS[w].toUpperCase(), sub, 1.8);
-  if (w === 3 && mind?.met) mind.say(['Visibility zero. Mine is not.', 'I have always preferred the fog.', 'You cannot see them. They can see you.'][Math.floor(Math.random() * 3)], 1);
 }
 // rain collects in the craters the fighting leaves in the street
 const puddles = (() => {
@@ -2816,7 +2942,6 @@ const rain = (() => {
 const sky_bolt = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(400 * 3), 3)), new THREE.LineBasicMaterial({ color: new THREE.Color(4, 4.5, 6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
 sky_bolt.frustumCulled = false; sky_bolt.visible = false; scene.add(sky_bolt);
 const C = (h) => new THREE.Color(h);
-const FOG = { day: C(0xb0bcc6), dusk: C(0xc9a088), night: C(0x0c1018), rain: C(0x7d858c) };
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const tc = new THREE.Color(), tc2 = new THREE.Color();
 
@@ -2858,27 +2983,18 @@ function updateAtmo(dt) {
   atmo.hour = (atmo.hour + dt * atmo.speed) % 24;
   // the weather turns on its own (unless you picked one recently)
   atmo.manualT -= dt; atmo.nextT -= dt;
-  if (atmo.nextT <= 0 && atmo.manualT <= 0) { const r = Math.random(); setWeather(atmo.weather !== 0 ? (r < 0.65 ? 0 : 1 + Math.floor(Math.random() * 3)) : 1 + Math.floor(Math.random() * 3)); atmo.nextT = 150 + Math.random() * 120; }
-  atmo.fog += ((atmo.weather === 3 ? 1 : 0) - atmo.fog) * Math.min(1, dt * 0.4);
+  if (atmo.nextT <= 0 && atmo.manualT <= 0) { const r = Math.random(); setWeather(atmo.weather !== 0 ? (r < 0.65 ? 0 : 1 + Math.floor(Math.random() * 2)) : 1 + Math.floor(Math.random() * 2)); atmo.nextT = 150 + Math.random() * 120; }
   puddles.update(dt, atmo.rain);
   // storm gusts shove you around in the air
   atmo.wind.multiplyScalar(Math.max(0, 1 - dt * 0.8));
   if (atmo.weather === 2) { atmo.gustT -= dt; if (atmo.gustT <= 0) { atmo.gustT = 4 + Math.random() * 6; const a = Math.random() * 6.28; atmo.wind.set(Math.cos(a), 0, Math.sin(a)).multiplyScalar(8 + Math.random() * 8); sfx.gust?.(1); } }
   if (player.pos.y > 3 && !player.grounded && !pocket.inside) player.vel.addScaledVector(atmo.wind, dt * Math.min(1, player.pos.y / 25));
-  // fog: AXIOM sends a Stalker in after you
-  if (atmo.fog > 0.7 && !game.over && !pocket.inside) {
-    atmo.fogAmbushT -= dt;
-    if (atmo.fogAmbushT <= 0) {
-      atmo.fogAmbushT = 50 + Math.random() * 40;
-      if (!liveBosses().some((b) => b.kind === 'stalker') && enemies.filter((e) => e.ref.active).length < enemyCap()) { spawnEnemy('stalker'); if (mind?.met) mind.say(['Something is behind you. Do not turn around.', 'One of mine is very close now.', 'In the fog, I am everywhere.'][Math.floor(Math.random() * 3)], 1); }
-    }
-  }
   const h = atmo.hour;
   const elev = Math.sin((h - 6) / 12 * Math.PI) * 62;           // degrees above the horizon
   const az = 32 + (h - 16.9) * 12;
   const dayK = smooth(-4, 12, elev), golden = smooth(30, 4, elev) * dayK;
   atmo.dayK = dayK;
-  const wantRain = atmo.weather === 1 ? 0.8 : atmo.weather === 2 ? 1 : atmo.weather === 3 ? 0.12 : 0;
+  const wantRain = atmo.weather === 1 ? 0.8 : atmo.weather === 2 ? 1 : 0;
   atmo.rain += (wantRain - atmo.rain) * Math.min(1, dt * 0.6);
   rainK = atmo.rain; const R = atmo.rain;
   // sun (or the moon at night)
@@ -2891,10 +3007,6 @@ function updateAtmo(dt) {
   hemi.intensity = (0.22 + 0.78 * dayK) * (1 - 0.25 * R) + atmo.flash * 3;
   hemi.color.copy(tc.set(0x7090b5).lerp(tc2.set(0x26385a), 1 - dayK));
   scene.environmentIntensity = (0.1 + 0.8 * dayK) * (1 - 0.35 * R) + atmo.flash * 0.8;
-  // haze
-  scene.fog.color.copy(FOG.day).lerp(FOG.dusk, golden * 0.7).lerp(FOG.night, 1 - dayK).lerp(tc.copy(FOG.rain).multiplyScalar(0.25 + 0.75 * dayK), R * 0.8);
-  scene.fog.color.lerp(tc.set(0xc4c8ca), atmo.fog * 0.85);
-  scene.fog.density = (0.0021 + 0.0045 * R + 0.0008 * (1 - dayK) + 0.028 * atmo.fog * (1 - Math.min(1, Math.max(0, camera.position.y - 30) / 80))) * (atmo.fog > 0.05 ? 1 : (camState.fogK ?? 1)) * (1 - 0.985 * smooth(300, 8000, camera.position.y));
   world.towers.uNight.value = 1 - dayK; world.cloudMat.emissiveIntensity = 0.1 + 0.3 * dayK; world.cloudMat.color.setScalar(0.25 + 0.75 * dayK);
   renderer.toneMappingExposure = (1.55 + 0.35 * (1 - dayK) + atmo.flash * 0.7) * (1 - 0.55 * (atmo.dim || 0));
   stars.material.opacity = (1 - dayK) * (1 - R) * 0.9;
@@ -2935,8 +3047,8 @@ function updateAtmo(dt) {
   // inside the pocket dimension: its own green gloom, no weather
   clouds.visible = sky.visible = !pocket.inside && !rift.inside; stars.visible = !pocket.inside && !rift.inside;
   bloom.strength = rift.inside ? 0.26 : 0.42;
-  if (rift.inside) { scene.fog.color.setRGB(0.16, 0.05, 0.22); scene.fog.density = 0.0011; scene.environmentIntensity = 0.15; sun.intensity = 0.9; sun.color.set(0xc8a8ff); hemi.intensity = 0.35; rain.ls.visible = false; sky_bolt.visible = false; }
-  if (pocket.inside) { scene.fog.color.setRGB(0.02, 0.07, 0.04); scene.fog.density = 0.0035; rain.ls.visible = false; sky_bolt.visible = false; }
+  if (rift.inside) { scene.environmentIntensity = 0.15; sun.intensity = 0.9; sun.color.set(0xc8a8ff); hemi.intensity = 0.35; rain.ls.visible = false; sky_bolt.visible = false; }
+  if (pocket.inside) { rain.ls.visible = false; sky_bolt.visible = false; }
 }
 
 // ---------------------------------------------------------------- camera
@@ -2988,8 +3100,6 @@ function updateCamera(dt) {
   updateSpace();
   const alt = Math.max(0, camera.position.y - groundH(camera.position.x, camera.position.z));
   camera.near = Math.min(4, 0.1 + alt * 0.004 + Math.max(0, sp - 150) * 0.004);
-  // the haze thins as you climb or head out of town, so the hills, lake and far cities come into view
-  { const out = Math.max(0, Math.hypot(camera.position.x, camera.position.z) - 300) / 600, alt = Math.max(0, camera.position.y - 25) / 180; camState.fogK = 1 - 0.86 * Math.min(1, Math.max(out, alt)); }
 }
 
 // ---------------------------------------------------------------- above the sky (space.js)
@@ -3002,22 +3112,15 @@ function updateSpace() {
   clouds.material.uniforms.uHigh.value = 1 - smooth(700, 2400, y);
 }
 
-// what the lit air, the smoke and the water need to know about the light this frame
+// what the smoke and the water need to know about the light this frame
 const sunView = new THREE.Vector3();
-function updateLitAir(dt) {
+function updateSmokeLight(dt) {
   farShadow.update(dt, sunDir, vox.total);
   updateWater(dt, time, camera);
-  const out = pocket.inside || rift.inside || isUnder(), R = atmo.rain, F = atmo.fog;
-  // clear air has a little haze in it, rain a bit more, fog a lot; under rain cloud there's hardly a sun to scatter
-  volume.enabled = QUALITY[quality].vol > 0 && !out && camera.position.y < 400;
-  volume.u.uDensity.value = (0.005 + 0.002 * R + 0.012 * F) * (1 - smooth(120, 400, camera.position.y)) * (1 - smooth(350, 800, Math.hypot(camera.position.x - 100, camera.position.z))); // beams need something to cast them
-  volume.u.uSun.value.copy(sunDir); volume.u.uTime.value = time;
-  volume.mix.material.uniforms.uCol.value.copy(sun.color).multiplyScalar(sun.intensity * 0.085 * (1 - 0.6 * F));
   const d = fx.dust.uniforms;
   d.uSunV.value.copy(sunView.copy(sunDir).transformDirection(camera.matrixWorldInverse));
   d.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity * 0.12);
   d.uSky.value.copy(hemi.color).lerp(tc.set(0xffffff), 0.6).multiplyScalar(0.12 + 0.36 * hemi.intensity);
-  d.uFogC.value.copy(scene.fog.color); d.uFogD.value = scene.fog.density;
 }
 
 let lampT = 0;
@@ -3092,6 +3195,7 @@ const hud = { speed: $('speed'), mode: $('mode'), fps: $('fps'), rubble: $('rubb
 let fpsAcc = 0, fpsN = 0, fpsT = 0, autoT = 0, autoSamples = [];
 const perf = { low: false, cool: 10 };
 function updateHud(rdt) {
+  updateReticle();
   fpsAcc += rdt; fpsN++;
   if (fpsAcc > 0.5) {
     const fps = fpsN / fpsAcc;
@@ -3112,10 +3216,10 @@ function updateHud(rdt) {
   hud.speed.textContent = Math.round(player.vel.length() * 3.6);
   if ((hud.powT = (hud.powT || 0) - rdt) <= 0) {
     hud.powT = 0.1;
-    for (const [b, f] of powCells) { const t = f(); if (b.textContent !== t) b.textContent = t; }
+    updatePowerHud();
   }
-  { const m = player.vel.length() / MACH; hud.mode.textContent = tf.on ? 'TIME STOPPED' : player.flying ? (m >= 0.95 ? `MACH ${m.toFixed(1)}` : player.vel.length() > 45 ? 'HIGH SPEED' : 'FLIGHT') : 'GROUND';
-    if (player.pos.y > 1000 && !tf.on) hud.mode.textContent += ` · ALT ${(player.pos.y / 1000).toFixed(1)} km${space.layer(player.pos.y) ? ' · ' + space.layer(player.pos.y) : ''}`; }
+  { const m = player.vel.length() / MACH; hud.mode.textContent = tf.on ? 'Time stopped' : player.flying ? (m >= 0.95 ? `Mach ${m.toFixed(1)}` : player.vel.length() > 45 ? 'High speed' : 'Flying') : 'On foot';
+    if (player.pos.y > 1000 && !tf.on) hud.mode.textContent += `, ${(player.pos.y / 1000).toFixed(1)} km up${space.layer(player.pos.y) ? ', ' + space.layer(player.pos.y) : ''}`; }
   const c = player.charging ? Math.min(1, player.charge / 1.1) : 0;
   hud.charge.style.setProperty('--c', c);
   hud.charge.classList.toggle('on', player.charging);
@@ -3123,7 +3227,7 @@ function updateHud(rdt) {
   const nearDummy = dummy.mode !== 'held' && tmp.distanceTo(chestPos(tmp2)) < 3.6;
   const nearCar = !player.holding && !nearDummy && (hud.carT = (hud.carT || 0) - rdt) <= 0 ? (hud.carT = 0.2, hud.car = !!cars.nearest(player.pos, 4.8)) : hud.car;
   hud.grab.hidden = player.holding || !(nearDummy || nearCar);
-  if (!hud.grab.hidden) hud.grabLabel.textContent = nearDummy ? 'GRAB DUMMY' : 'LIFT CAR';
+  if (!hud.grab.hidden) hud.grabLabel.textContent = nearDummy ? 'Grab' : 'Lift car';
 }
 
 // ---------------------------------------------------------------- main loop
@@ -3136,7 +3240,7 @@ const stats = { js: 0, render: 0, frames: 0 };
 function frame(t) {
   requestAnimationFrame(frame);
   timer.update(t);
-  if ((started && !overlay.hidden) || apPrompt.open) { composer.render(); return; } // paused: the settings menu or the take-over prompt is open
+  if ((started && !overlay.hidden) || apPrompt.open || help.open) { composer.render(); return; } // paused: the settings menu the take-over prompt or the controls sheet is open
   updateWheel();
   const t0 = performance.now();
   tick(Math.min(timer.getDelta(), 1 / 20));
@@ -3176,11 +3280,13 @@ function tick(rdt) {
   if (!player.holding) {
     let best = null, bd = 1e9;
     for (const d of dummies) if (d.active) { const dd = d.chest(tmp).distanceTo(player.pos) + (d.ko ? 1000 : 0); if (dd < bd) { bd = dd; best = d; } }
+    if (lockOn.target?.kind === 'dummy' && lockOn.target.ref.active) best = lockOn.target.ref;
     focusD = best || dummyA;
   }
 
   ap.update(dt);
   updatePlayer(dt);
+  lockOn.update(rdt);
   // pose robot at the new position before using its hands/eyes
   robot.root.position.copy(player.pos);
   robot.root.rotation.y = player.yaw;
@@ -3320,7 +3426,7 @@ function tick(rdt) {
   clouds.position.copy(camera.position); clouds.material.uniforms.uTime.value = time;
   updateGame(rdt);
   updateAtmo(rdt);
-  updateLitAir(rdt);
+  updateSmokeLight(rdt);
   updateHud(rdt);
 }
 // advance the game without rendering (used by automated tests)
