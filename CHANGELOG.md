@@ -2,6 +2,29 @@
 
 Notable changes to Rubble Town.
 
+## 2026-12-24 · Helicopters and the other dimensions
+
+### Changed
+- **The news helicopter is a real aircraft.** A smooth body in RTN News colours, a glass cockpit with two pilots and a camera operator inside, skids, exhausts, rotor blades with blur, and navigation lights. The camera ball under its nose and its searchlight at night both turn to follow the action.
+- **The army gunship is its own design**, no longer the news helicopter in green: a narrow camouflaged body, two stepped cockpits, stub wings with rocket pods and missiles, wheels, and a three-barrelled gun under the chin that tracks you. Its shots now leave from the gun.
+- A helicopter that is shot down loses its rotor blur and its lights as it falls.
+- **The Sanctum** (Regent's dimension): a swirling green sky round a black star, paved islands with glowing script, broken columns, chains, falls of light, crystals, braziers with real flames, and a carved throne under a floating stone ring. The town far below no longer shows through.
+- **The Umbral Reach** (Zenith's dimension): a floor of cracked black glass that mirrors the sky, with light running along the cracks from the throne. A storm-banded ringed planet, a black sun, a ring of mountains, spired towers with pointed windows, and crystal thickets with light inside them. The Sovereign's throne, crown and ground spikes match.
+- Portals show the sky of the place they lead to, with arcs of energy licking round the edge.
+
+## 2026-12-24 · Looking around
+
+### Fixed
+- **The camera can always be turned.** Where the browser won't hold the mouse, the camera used to stop as soon as the cursor reached the edge of the window. Now resting the cursor against an edge keeps turning, and the first few clicks ask for the mouse again.
+- On browsers that don't report mouse movement, such as older iPads, the first movement broke the camera for good.
+- With lock-on switched on, a slow look on a trackpad was ignored. It now frees the camera, and so do the arrow keys.
+- Moving the cursor over the pause menu no longer turns the camera behind it.
+
+### Added
+- Scroll with two fingers to look around. It works everywhere and never runs out of room.
+- Drag a finger to look on a touchscreen.
+- The start screen and the controls sheet (H) say how to look.
+
 ## 2026-12-24 · Let Claude play: a tactical brain
 
 ### Changed

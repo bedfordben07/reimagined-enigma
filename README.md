@@ -66,6 +66,8 @@ High and steps down automatically if the frame rate drops).
 - `src/geom.js` — shared lathe / bevel-extrude / cable builders for the characters.
 - `src/robot.js` — the Sentinel avatar model, palm thrusters and its poses (walk, hover, superhero flight,
   punch wind-up/strike, laser aim, carrying).
+- `src/chopper.js` — the news helicopter and the army gunship: lofted bodies, painted from one side-view drawing whose cut-outs become windows.
+- `src/realm.js` — shared looks for the other dimensions: the two skies, veined black stone, crystal, the mirror floor and see-through portals.
 - `src/spectre.js` — Spectre V-01: purple mecha with a red mono-eye laser, built on the same rig.
 - `src/acro.js` — acrobatics for heroes who fight on foot (Rend): flips, wall runs, vaults, rolls and dashes.
 - `src/heroes.js` — Rend (brawler: claws, visor blast, claw frenzy, healing factor) and Titan (no flight, huge jumps and punches, boulder throw, ground pound, rage), each with their own kit. Sentinel and Spectre keep every power.

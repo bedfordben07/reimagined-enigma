@@ -11,7 +11,7 @@ const BOX = new THREE.BoxGeometry(1, 1, 1);
 
 // A building finish with a window grid laid out in world space, so windows line up across blocks.
 // lit: a uniform {value} 0..1 for how many windows glow (night), or a number for always.
-export function facadeMaterial({ roughness = 0.8, metalness = 0.1, cell = [2, 2.6], glow = [1.6, 1.2, 0.8], dark = [0.08, 0.1, 0.13], lit = 0.6, litShare = 0.45, envMapIntensity = 0.6 } = {}) {
+export function facadeMaterial({ roughness = 0.8, metalness = 0.1, cell = [2, 2.6], glow = [1.6, 1.2, 0.8], dark = [0.08, 0.1, 0.13], lit = 0.6, litShare = 0.45, envMapIntensity = 0.6, lancet = false } = {}) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness, metalness, envMapIntensity });
   const uLit = typeof lit === 'object' ? lit : { value: lit };
   mat.onBeforeCompile = (sh) => {
@@ -24,12 +24,12 @@ export function facadeMaterial({ roughness = 0.8, metalness = 0.1, cell = [2, 2.
         float uB = abs(vWN.x) > 0.5 ? vWP.z : vWP.x;
         vec2 cellB = vec2(uB / ${cell[0].toFixed(2)}, vWP.y / ${cell[1].toFixed(2)});
         vec2 fB = fract(cellB);
-        float winB = sideB * step(0.2, fB.x) * step(fB.x, 0.8) * step(0.25, fB.y) * step(fB.y, 0.8);
+        float winB = sideB * ${lancet ? 'step(abs(fB.x - 0.5), 0.23) * step(0.14, fB.y) * step(fB.y, 0.86 - 2.8 * (fB.x - 0.5) * (fB.x - 0.5))' : 'step(0.2, fB.x) * step(fB.x, 0.8) * step(0.25, fB.y) * step(fB.y, 0.8)'};
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${dark.map((x) => x.toFixed(3)).join(',')}), winB * 0.85);
         float litB = step(1.0 - ${litShare.toFixed(2)}, h21b(floor(cellB) + floor(vWP.xz / 9.0)));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += winB * litB * uLit * vec3(${glow.map((x) => x.toFixed(3)).join(',')});`);
   };
-  mat.customProgramCacheKey = () => 'facade' + cell.join() + glow.join() + dark.join() + litShare;
+  mat.customProgramCacheKey = () => 'facade' + cell.join() + glow.join() + dark.join() + litShare + lancet;
   return { mat, uLit };
 }
 
