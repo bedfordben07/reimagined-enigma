@@ -5,6 +5,9 @@ Notable changes to Rubble Town.
 ## 2026-12-24
 
 ### Added
+- Claude, a new hero designed by Claude for itself: a slender figure in matte clay with a dark, calm face, a pale sash and twelve rays floating in a sunburst behind its shoulders. The rays fold back along the body at speed, and each can do a different job at the same moment.
+- Claude's powers: Rays (1) shares the free rays out among your enemies, robots first, and never harms a building. Corona (2) circles six rays into a shield that soaks up hits and turns bullets and rockets back. Restore (3) rebuilds damaged buildings nearby and clears their rubble. Foresight steps round one blow every five seconds.
+- "Accept, in Claude's own body" in the prompt that lets Claude play.
 - Lock-on, switched on and off with Y: the camera holds one enemy under the crosshair, laser eyes stay on it, and punches home in and carry you to it from up to 90 m. When it falls, the next enemy is picked up; swipe the mouse to change enemy. Robots come before police and soldiers.
 - A police switch: = turns the wanted level on or off while you play, or use the box in the settings. Off clears your stars and sends the police, tanks and gunships home. An army assault you start yourself carries on.
 - Rend, a new hero: a short, heavy brawler in brown leather over a midnight suit, with a single ruby visor and three claws that slide out of each gauntlet. Punches are claw slashes from alternate hands. Hold Q for one broad beam from the visor.

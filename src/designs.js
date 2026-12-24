@@ -1,6 +1,6 @@
 // Who everyone is. Each design is a set of proportions, a sculpt (masses and armour over the shared anatomy) and
 // the finishes it is made in. robot.js puts a design on the animated skeleton.
-//   heroes:   SENTINEL SPECTRE REND TITAN REGENT ZENITH MAGNITUDE
+//   heroes:   SENTINEL SPECTRE REND TITAN REGENT ZENITH MAGNITUDE CLAUDE
 //   villains: COLOSSUS WARLORD BEHEMOTH PRIME SOVEREIGN VANTA SNIPER STALKER SHADE, and the REVENANT (dummy.js)
 import * as THREE from 'three';
 import { Part, sheet, blade, front, back, side, wrap, band, cap, less } from './sculpt.js?v=1798107675';
@@ -303,6 +303,38 @@ export const MAGNITUDE = {
     for (const s of SIDES) N.limb(h, [0.075 * s, 0.09, -0.01], [0.105 * s, 0.09, -0.01], 0.034, 0.028, { k: 0.008 });
     N.panel('glass', less(face, eye, 0.001), { t: -0.003, edge: 0.005 }).panel('eye', eye, { t: 0.002, edge: 0.003 }).panel('trim', side(h, 0, disc(-0.01, 0.09, 0.019), { from: 0.09, round: 0 }), { t: 0.004, edge: 0.004 });
     return [P, F, H, N, pauldron(K, { mats: ['plate', 'trim'], size: 1.06, tip: 0.012 })];
+  },
+};
+
+// Claude: the body Claude designed to play in. Slender, matte fired clay over dark joints, a calm dark face with two
+// upright lights, a twelve-pointed star let into the chest and a pale sash. The twelve floating rays are in claude.js.
+export const CLAUDE = {
+  id: 'claude', scale: 1.02, dims: { tone: 0.45, shoulder: 0.212, chest: 1.0, deep: 0.98, waist: 0.9, hips: 0.95, arm: 1.0, fore: 1.08, thigh: 0.98, calf: 1.04, neck: 1.0, hand: 1.08, foot: 0.98, headY: 0.1 }, eyes: eyes(0.031, 0.09, 0.104),
+  mats: () => ({
+    plate: Object.assign(enamel(0x8c4530, 0.72, 0.02), { clearcoat: 0.12, clearcoatRoughness: 0.6, envMapIntensity: 0.6 }), trim: Object.assign(enamel(0xb3a68e, 0.5, 0.05), { clearcoat: 0.25, clearcoatRoughness: 0.45, envMapIntensity: 0.7 }),
+    suit: suit(0x1d1a1c, 0.7), cloth: Object.assign(suit(0xa89c86, 0.9), { side: THREE.DoubleSide }), glass: Object.assign(visor(0x050404), { envMapIntensity: 0.3, roughness: 0.25, clearcoatRoughness: 0.2 }), glow: light(0xff9a55, 2.6), eye: light(0xffc48c, 5),
+  }),
+  sculpt(K) {
+    const A = anatomy(K, { feet: 'plate', hands: 'suit' }), { P, F, H } = A, { chest: c, spine: v, body: b, head: h } = K;
+    const at = [0, 0.168], core = front(c, disc(at[0], at[1], 0.0135, 16), { both: false, round: 0 }), bed = front(c, disc(at[0], at[1], 0.074, 28), { both: false, round: 0 });
+    const star = less(front(c, Array.from({ length: 24 }, (_, i) => { const a = i / 24 * 6.28319, r = i % 2 ? 0.027 : i % 4 ? 0.052 : 0.067; return [at[0] + Math.sin(a) * r, at[1] + Math.cos(a) * r]; }), { both: false, round: 0 }), core, 0.003);
+    add(P, [
+      ['plate', less(front(c, [[0, 0.268], [0.07, 0.304], [0.165, 0.284], [0.196, 0.205], [0.158, 0.1], [0.075, 0.03], [0, -0.012]], { round: 0.03 }), bed, 0.002)],
+      ['trim', star, { t: 0.007, edge: 0.004 }], ['glow', core, { t: 0.01, edge: 0.007, fine: 2 }],
+      ['trim', side(c, 0, [[-0.055, 0.14], [0.045, 0.045], [0.04, -0.075], [-0.02, -0.115], [-0.065, -0.03]], { from: 0.082 }), { t: 0.006 }],
+      ['plate', back(c, [[0.007, 0.305], [0.11, 0.3], [0.182, 0.24], [0.13, 0.07], [0.007, -0.05]])], ['glow', back(c, [[0, 0.29], [0.0035, 0.29], [0.0035, -0.03], [0, -0.03]], { round: 0 }), { t: 0.002, edge: 0.003 }],
+      ['trim', front(v, [[0, 0.086], [0.05, 0.11], [0.072, 0.075], [0.05, 0.03], [0, 0.0]], { round: 0.014 }), { t: 0.006 }],
+      ['trim', band(b, 0.044, 0.088, 0, 0.3), { t: 0.012, edge: 0.01 }], ['plate', side(b, 0, [[-0.055, 0.03], [0.055, 0.03], [0.04, -0.075], [0, -0.1], [-0.04, -0.075]], { from: 0.088 })],
+    ], { t: 0.0095, edge: 0.011 });
+    limbs(K, A, { knee: 'trim', calf: 'suit', upper: 'plate', t: 0.0085 }); gloves(K, H, 'plate');
+    for (const s of SIDES) P.panel('trim', band(K.arms[s].el, -0.266, -0.247), { t: 0.013, edge: 0.006 });
+    P.panel('trim', band(K.neck, 0.0, 0.03, -0.25, 0.12), { t: 0.006 });
+    const N = helm(K, { w: 0.97, h: 1.03, jaw: 0.92 }), pill = (s) => front(h, [[s * 0.0245, 0.108], [s * 0.0375, 0.108], [s * 0.0375, 0.072], [s * 0.0245, 0.072]], { both: false, round: 0.0062, from: 0.02 });
+    const face = front(h, [[0, 0.15], [0.04, 0.147], [0.07, 0.125], [0.073, 0.075], [0.05, 0.026], [0.024, 0.004], [0, 0.0]], { round: 0.02, from: 0.012 });
+    N.limb(h, [0, 0.215, 0.045], [0, 0.205, -0.115], 0.011, 0.008, { k: 0.035, wide: 0.6 });
+    N.panel('glass', less(less(face, pill(1), 0.001), pill(-1), 0.001), { t: -0.003, edge: 0.005 }); for (const s of SIDES) N.panel('eye', pill(s), { t: 0.002, edge: 0.003, fine: 2 });
+    N.panel('trim', side(h, 0, disc(-0.016, 0.088, 0.021), { from: 0.07, round: 0 }), { t: 0.006, edge: 0.006 });
+    return [P, F, H, N, pauldron(K, { mats: ['plate', 'trim'], size: 0.98, tip: 0.045 }), collar(K, { mat: 'trim', r: 0.08, h: 0.06, lean: 0.016, open: 0.075, thick: 0.011 }), tabard(K, 1, { w: 0.062, long: 0.56, flare: 0.012, off: 0.102 }), tabard(K, -1, { w: 0.085, long: 0.7, flare: 0.03, off: 0.102 })];
   },
 };
 

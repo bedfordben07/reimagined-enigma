@@ -13,6 +13,7 @@
 //           surge on the board that ploughs through anything) and cosmic wave (a curling wall of energy
 //           that rolls down the street).
 //   Magnitude — a size-shifter: grows into a giant or shrinks to the size of a mouse (see size.js).
+//   Claude — twelve floating rays that fight, shield and rebuild (see claude.js).
 // Sentinel (all the original powers) and Spectre are unchanged.
 import * as THREE from 'three';
 import { Robot } from './robot.js?v=1798107675';
@@ -447,7 +448,7 @@ export class HeroPowers {
     g.sfx.freeze?.(true); setTimeout(() => g.sfx.freeze?.(false), 80); g.sfx.clang();
     g.fx.wave(g.chest(), 5, 0.3, new THREE.Color(0.5, 3.5, 1.2));
   }
-  get wardOn() { return this.ward > 0; }
+  get wardOn() { return this.ward > 0 || !!this.claude?.haloOn; }
   // 3: Dominion: a pulse that seizes every machine within 55 m
   dominion() {
     const g = this.g;

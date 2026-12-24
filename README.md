@@ -34,7 +34,7 @@ High and steps down automatically if the frame rate drops).
 | `Y` | lock-on: camera, laser eyes and punches follow one enemy (swipe the mouse to change enemy) |
 | `=` | police wanted level on/off |
 | `T` | rebuild the town |
-| `V` | switch hero (Sentinel / Spectre V-01 / Rend / Titan / Regent / Zenith / Magnitude) |
+| `V` | switch hero (Sentinel / Spectre V-01 / Rend / Titan / Regent / Zenith / Magnitude / Claude) |
 | `8` | music on / off |
 | `O` | ink outlines on/off |
 | `X` | stop / resume time (no time limit) |
@@ -69,6 +69,7 @@ High and steps down automatically if the frame rate drops).
 - `src/spectre.js` — Spectre V-01: purple mecha with a red mono-eye laser, built on the same rig.
 - `src/acro.js` — acrobatics for heroes who fight on foot (Rend): flips, wall runs, vaults, rolls and dashes.
 - `src/heroes.js` — Rend (brawler: claws, visor blast, claw frenzy, healing factor) and Titan (no flight, huge jumps and punches, boulder throw, ground pound, rage), each with their own kit. Sentinel and Spectre keep every power.
+- `src/claude.js` — Claude's own body: twelve floating rays (homing cuts, a shield ring, rebuilding) and foresight. `kit.ai` tells the autopilot what each power is for.
 - `src/world.js` — the 24 km world around the town: hills, a northern mountain range, an eastern coast and sea, forests, a cloud layer and five far cities whose towers topple if you hit them at speed. Hold Shift + W in flight to keep accelerating: Mach 4 for Sentinel, Mach 3 for Spectre, Mach 6 for Zenith, with a sonic boom and vapour cone at Mach 1.
 - `src/boss.js` — COLOSSUS, the 16 m boss every sixth wave: drops from the sky, walks through buildings, stomps, backhands, throws building chunks and sweeps an eye beam.
 - `src/life.js` — news helicopters, police that respond to destruction, a train line through the countryside and container ships at sea; all of them can be wrecked.

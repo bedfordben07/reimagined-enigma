@@ -30,6 +30,25 @@ export class Rebuild {
   noteBlocks(S) { this.hitAt.set(S, this.time); }
   reset() { for (const J of this.jobs) this._remove(J); this.jobs.length = 0; this.log.clear(); this.hitAt.clear(); }
 
+  // ---------------------------------------------------------------- mending by hand (Claude's rays)
+  // The worst damaged building within reach (near ones count for more), taken off the crews' list: { b, list (from the ground up), at }
+  claim(p, reach) {
+    const vox = this.g.vox; let best = null, bs = 0;
+    for (const [b, L] of this.log) {
+      const B = vox.buildings[b]; if (!B || this.jobs.some((J) => J.b === b) || this.time - (this.hitAt.get(b) ?? 0) < 0.3) continue;
+      const x0 = vox.ox + B.x0 * VS, x1 = vox.ox + (B.x1 + 1) * VS, z0 = vox.oz + B.z0 * VS, z1 = vox.oz + (B.z1 + 1) * VS;
+      const d = Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1)); if (d >= reach) continue;
+      const list = L.filter((e) => !vox.occ[e.i]); const s = list.length / (1 + d / 25); if (list.length < 10 || s <= bs) continue;
+      bs = s; best = { b, list, at: new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), hx: (x1 - x0) / 2, hz: (z1 - z0) / 2 };
+    }
+    if (!best) return null;
+    this.log.delete(best.b); const layer = (e) => Math.floor(e.i / vox.nxz); best.list.sort((a, c) => layer(a) - layer(c));
+    return best;
+  }
+  giveBack(J) { this.log.set(J.b, [...(this.log.get(J.b) || []), ...J.list]); }
+  put(b, e) { const vox = this.g.vox; if (vox.occ[e.i]) return; vox.restore(e.i, e.m, e.mat, e.col); this.g.onRestore?.(b); }
+  clearRubble(J) { for (const it of this.g.debris.items) if (Math.abs(it.p.x - J.at.x) < J.hx + 8 && Math.abs(it.p.z - J.at.z) < J.hz + 8) it.dead = true; }
+
   // ---------------------------------------------------------------- scaffolding and a crane
   _rig(x0, y0, z0, x1, y1, z1) {
     const G = new THREE.Group(), g = this.g;

@@ -59,6 +59,7 @@ import { FireSystem } from './fire.js?v=1798107675';
 import { Sfx } from './audio.js?v=1798107675';
 import { Pocket, RY as POCKET_Y } from './pocket.js?v=1798107675';
 import { Rift } from './rift.js?v=1798107675';
+import { Claude, ClaudeArts } from './claude.js?v=1798107675';
 import { MysticArts } from './mystic.js?v=1798107675';
 import { BlockWorks } from './blocks.js?v=1798107675';
 import { buildReachCity, Reach } from './reach.js?v=1798107675';
@@ -181,7 +182,7 @@ debris.floorAt = (x, z) => (x > RIVER.x0 + 0.5 && x < RIVER.x1 - 0.5 && z > RIVE
 const fx = new Effects(scene);
 const sfx = new Sfx();
 // heroes are built the first time they're picked (each carries its own set of armour textures)
-const CHAR_TYPES = [Robot, Spectre, Rend, Titan, Regent, Zenith, Magnitude];
+const CHAR_TYPES = [Robot, Spectre, Rend, Titan, Regent, Zenith, Magnitude, Claude];
 const chars = [];
 let onNewChar = null;
 function getChar(i) {
@@ -204,7 +205,7 @@ function setCharacter(i) {
   try { localStorage.setItem('rubble-char', String(charIdx)); } catch (e) { /* ignore */ }
   const el = document.getElementById('charName'); if (el) el.textContent = robot.name;
   if (heroP && mind?.met) mind.event('hero');
-  if (heroP) { heroP.clear(); acro?.reset(); if (!robot.kit.canFly) player.flying = false; buildPowerHud(); }
+  if (heroP) { heroP.clear(); claudeArts.clear(); acro?.reset(); if (!robot.kit.canFly) player.flying = false; buildPowerHud(); }
   document.querySelectorAll('[data-char]').forEach((b) => { const on = +b.dataset.char === charIdx; b.setAttribute('aria-pressed', String(on)); if (on) $('heroDesc').textContent = b.dataset.desc; });
 }
 setCharacter(charIdx);
@@ -820,6 +821,21 @@ heroP = new HeroPowers({
   },
 });
 life.g.wardOn = () => heroP.wardOn;
+// Claude's twelve rays. They hit only the enemy they were sent to, so nothing round it breaks
+const claudeArts = heroP.claude = new ClaudeArts({
+  scene, fx, sfx, vox, get player() { return player; }, game: () => game, robot: () => robot, chest: () => chestPos(new THREE.Vector3()), aim: () => aim.point,
+  foes: () => lockOn.g.targets(), rebuild: () => rebuild, banner: (a, b, t) => banner(a, b, t), wardPush: (c, r) => heroP.g.wardPush(c, r),
+  shake: (k) => { shake = Math.min(1, shake + k); }, slow: (t) => { slowT = Math.max(slowT, t); },
+  rayHit: (T, p, dir, dmg) => {
+    if (T.kind === 'boss') T.ref.damage(dmg, p);
+    else if (T.kind === 'dummy') { // cuts, and only a nudge: thrown bodies go through walls
+      const d = T.ref, f = d.adapt ? d._resist('laser') : 1; dummyA.ctx.src = 'laser'; d.hit(p, 1.2, dir.clone().multiplyScalar(5), 0.3); dummyA.ctx.src = null; d.takeDamage(Math.max(4, 15 - d.v.armor * 0.3) * f); d.ctx.sparks?.(p.clone(), 0.5);
+    }
+    else if (T.kind === 'hound') hounds.damage(T.ref, dmg);
+    else if (T.kind === 'swarm') swarm.damage(T.ref, dmg);
+    else life.damage(T.ref, T.mil, dmg, dir);
+  },
+});
 // Rend's acrobatics
 acro = new Acrobat({ get player() { return player; }, get blocks() { return blocks; }, vox, fx, sfx, robot: () => robot, busy: () => !!heroP.frenzy, jump: () => kit().jump, invuln: (t) => { game.invuln = Math.max(game.invuln, t); }, shake: (k) => { shake = Math.min(1, shake + k); } });
 // Regent's pocket dimension
@@ -944,6 +960,10 @@ const POW_STATE = {
   REGENERATION: () => (game.php >= game.pmax ? 'unhurt' : 'healing'),
   BOULDER: () => (heroP.boulders.length ? 'thrown' : 'ready'), 'GROUND POUND': () => (heroP.pound ? heroP.pound.phase : 'ready'),
   RAGE: () => (heroP.rage > 0 ? 'RAGING' : 'off'),
+  RAYS: () => (claudeArts.out ? claudeArts.out + ' out' : claudeArts.rayCool > 0 ? Math.ceil(claudeArts.rayCool) + 's' : 'ready'),
+  CORONA: () => (claudeArts.haloOn ? 'UP ' + Math.ceil(claudeArts.haloT) + 's' : claudeArts.haloCool > 0 ? Math.ceil(claudeArts.haloCool) + 's' : 'ready'),
+  RESTORE: () => (claudeArts.mend ? Math.floor(claudeArts.mend.k / claudeArts.mend.n0 * 100) + '% back' : claudeArts.mendCool > 0 ? Math.ceil(claudeArts.mendCool) + 's' : 'ready'),
+  FORESIGHT: () => (claudeArts.foreCool > 0 ? 'foresight in ' + Math.ceil(claudeArts.foreCool) + 's' : 'foresight ready'),
   'HEX BOLTS': () => (heroP.hexes.length ? heroP.hexes.length + ' seeking' : heroP.hexCool > 0 ? '…' : 'ready'),
   WARD: () => (heroP.ward > 0 ? 'UP ' + Math.ceil(heroP.ward) + 's' : heroP.wardCool > 0 ? Math.ceil(heroP.wardCool) + 's' : 'ready'),
   RIFT: () => (rift.a && !rift.a.closing ? `open · ${Math.max(0, Math.ceil(25 - rift.t))}s` : rift.stranded.size ? `${rift.stranded.size} stranded` : 'ready'),
@@ -999,6 +1019,7 @@ const POWER_HELP = {
   REGENERATION: 'wounds close by themselves', HEALING: 'fast healing, and one knockout shrugged off every 45 s', BOULDER: 'throw a boulder', 'GROUND POUND': 'leap up and slam down', RAGE: 'hit harder for a while',
   'HEX BOLTS': 'bolts that seek enemies', WARD: 'mystic shield', DOMINION: 'seize machines to fight for you', PORTAL: 'door to the Sanctum and back', RIFT: 'door to the Umbral Reach', MEND: 'a cocoon heals every wound',
   'SIGIL SHIELD': 'shield that soaks up hits', BINDING: 'hold enemies still for 5 s', 'COSMIC BLAST': 'beam from both hands', 'COMET RUN': 'charge as a comet', 'COSMIC WAVE': 'a wave that rolls over the street',
+  RAYS: 'twelve seekers that share out your enemies', CORONA: 'ring of rays that turns bullets back', RESTORE: 'rebuild a damaged building nearby', FORESIGHT: 'steps round one blow every 5 s',
   GIANT: 'grow to 17 m', SHRINK: 'shrink to the size of a mouse', 'SIZE SURGE': 'one enormous swing', 'STOP TIME': 'stop or restart time', NOVA: 'nuke, once it has charged', SHIELD: 'energy shield on or off',
   DRONES: 'combat drones', REWIND: 'hold to rewind the last 12 s', CATACLYSM: 'flatten the whole town',
 };
@@ -1073,7 +1094,7 @@ setFights(dummy.fights);
 // knock the player around (any source); dummy hits also count on the scoreboard
 function knockPlayer(dir, power, kind = 'blast') {
   if (riftMute) return;
-  if (heroP?.wardOn || (kit().acro && acro?.dodging)) return;
+  if (heroP?.wardOn || (kit().acro && acro?.dodging) || (heroP && claudeArts.foresee(power, dir))) return;
   if (shield.on && shield.e > 0) { shield.flash = 1; shield.e = Math.max(0, shield.e - power * 0.002); player.vel.addScaledVector(dir.clone().normalize(), power * 0.1); return; }
   const d = dir.clone().setY(0).normalize();
   // real knockback: big launch plus a short loss of control so it carries (hard hits smash you through walls)
@@ -1152,6 +1173,8 @@ function hurtPlayer(d) {
   if (game.invuln > 0) return;
   if (kit().id === 'zenith' && arts.absorb(d)) return; // the sigil shield takes it
   if (kit().id === 'magnitude') { if (size.tiny && Math.random() < 0.7) return; if (size.giant) d *= 0.4; } // too small to hit; too big to hurt
+  if (claudeArts.haloOn) { claudeArts.soak(d); return; }
+  if (claudeArts.foresee(d)) return;
   if (heroP?.wardOn) { heroP.ward = Math.max(0, heroP.ward - d * 0.01); fx.sparks.emit(chestPos(tmp3), rndVec(tmp2, 6), new THREE.Color(0.6, 4, 1.3), 0.3, 0.5, 0.05); return; }
   d *= kit().armor * heroP.armorMul * up.armor * DIFF[settings.diff].taken;
   if (shield.on && shield.e > 0) { shield.e = Math.max(0, shield.e - d * 0.004); shield.flash = 1; sfx.clang(); return; }
@@ -1293,7 +1316,7 @@ function setOutline(v) { outlineOn = v; outlines.forEach((o) => o.setVisible(v))
 setOutline(outlineOn);
 // sculpt the rest of the cast in the gaps between frames, so nobody makes the game stutter when they turn up
 {
-  const queue = [M.HOUND, D.SHADE, D.VANTA, D.COLOSSUS, D.WARLORD, D.SNIPER, D.STALKER, M.BUILDER, D.BEHEMOTH, D.PRIME, D.SOVEREIGN, D.SENTINEL, D.SPECTRE, D.REND, D.TITAN, D.REGENT, D.ZENITH, D.MAGNITUDE];
+  const queue = [M.HOUND, D.SHADE, D.VANTA, D.COLOSSUS, D.WARLORD, D.SNIPER, D.STALKER, M.BUILDER, D.BEHEMOTH, D.PRIME, D.SOVEREIGN, D.SENTINEL, D.SPECTRE, D.REND, D.TITAN, D.REGENT, D.ZENITH, D.MAGNITUDE, D.CLAUDE];
   const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 150 }) : (f) => setTimeout(f, 30);
   const work = (left) => { if (sculpting(queue[0], Math.max(4, (left?.timeRemaining?.() || 0) - 2))) queue.shift(); if (queue.length) idle(work); };
   setTimeout(() => idle(work), 1500);
@@ -1501,6 +1524,7 @@ function askTakeover() {
   keys.clear(); mouse.l = mouse.r = false; player.laser = false;
   if (document.pointerLockElement) document.exitPointerLock();
   $('apHero').textContent = robot.name;
+  $('apOwn').hidden = robot.kit.id === 'claude'; // already in it
   $('apPrompt').hidden = false;
   setTimeout(() => $('apAccept').focus(), 0);
 }
@@ -1536,6 +1560,7 @@ function apKey(e) {
   return false;
 }
 $('apAccept').addEventListener('click', (e) => { e.stopPropagation(); acceptTakeover(); });
+$('apOwn').addEventListener('click', (e) => { e.stopPropagation(); setCharacter(CHAR_TYPES.indexOf(Claude)); acceptTakeover(); });
 $('apCancel').addEventListener('click', (e) => { e.stopPropagation(); cancelTakeover(); });
 $('apTakeBack').addEventListener('click', (e) => { e.stopPropagation(); takeBackControl(); });
 $('apBtn').addEventListener('click', (e) => { e.stopPropagation(); askTakeover(); });
@@ -1596,7 +1621,7 @@ addEventListener('keydown', (e) => {
   {
     const kid = kit().id;
     const P = { KeyZ: 'hole', KeyN: 'clap', KeyM: 'meteor', KeyB: 'lift', KeyP: 'gravity', KeyU: 'decoy', Digit4: 'nova', Digit6: 'drones', KeyI: 'gravity slam',
-      Digit1: kid === 'titan' ? 'boulder' : kid === 'rend' ? 'visor blast' : kid === 'regent' ? 'hex' : 'missiles', Digit2: kid === 'titan' ? 'pound' : kid === 'rend' ? 'frenzy' : kid === 'regent' ? 'ward' : 'quake', Digit3: kid === 'titan' ? 'rage' : kid === 'rend' ? 'heal surge' : kid === 'regent' ? 'dominion' : 'dash' }[e.code];
+      Digit1: kid === 'titan' ? 'boulder' : kid === 'rend' ? 'visor blast' : kid === 'regent' ? 'hex' : kid === 'claude' ? 'rays' : 'missiles', Digit2: kid === 'titan' ? 'pound' : kid === 'rend' ? 'frenzy' : kid === 'regent' ? 'ward' : kid === 'claude' ? 'corona' : 'quake', Digit3: kid === 'titan' ? 'rage' : kid === 'rend' ? 'heal surge' : kid === 'regent' ? 'dominion' : kid === 'claude' ? 'restore' : 'dash' }[e.code];
     if (P && !spawnMenu.open && !picker.open) { lastPower = { name: P, t: time }; if (enemies.length) mind.power(P); }
   }
   if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S', KeyN: 'N', KeyC: 'C', KeyB: 'B', KeyD: 'D', KeyG: 'G', KeyM: 'M', KeyO: 'O', KeyF: 'F', KeyH: 'H', KeyK: 'K' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
@@ -1615,6 +1640,7 @@ addEventListener('keydown', (e) => {
   if (kit().id === 'zenith' && ['KeyZ', 'KeyM', 'KeyU'].includes(e.code)) { ({ KeyZ: () => arts.mend(), KeyM: () => arts.sigilShield(), KeyU: () => arts.bind() })[e.code](); return; }
   if (kit().id === 'zenith' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.cosmicBlast(), Digit2: () => heroP.cometRun(), Digit3: () => heroP.cosmicWave() })[e.code](); return; }
   if (kit().id === 'magnitude' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => size.toggleGiant(), Digit2: () => size.toggleTiny(), Digit3: () => size.sizeSurge() })[e.code](); return; }
+  if (kit().id === 'claude' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => claudeArts.rays(), Digit2: () => claudeArts.corona(), Digit3: () => claudeArts.restore() })[e.code](); return; }
   if (kit().id === 'titan' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.boulder(), Digit2: () => heroP.groundPound(), Digit3: () => heroP.toggleRage() })[e.code](); return; }
   switch (e.code) {
     case 'KeyF': toggleFlight(); break;
@@ -3327,6 +3353,7 @@ function tick(rdt) {
   slowT = Math.max(0, slowT - rdt); critT = Math.max(0, critT - rdt);
   const wdt = dt * (slowT > 0 ? 0.3 : 1);
   heroP.update(dt, wdt, tf.on, robot);
+  claudeArts.update(dt, tf.on);
   acc += wdt;
   let n = 0;
   updateFreeze(rdt);

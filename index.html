@@ -178,7 +178,7 @@
   @media (max-width: 760px) { .ov { place-items: start center; } .ov .card { grid-template-columns: 1fr; padding: 22px; } }
   .ov button { justify-self: start; font: 600 14px var(--display); color: #15130e; background: var(--amber); border: 0; border-radius: 3px; padding: 11px 18px; cursor: pointer; }
   .ov button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-  .ov .pick { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .ov .pick { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
   .ov .pick button { justify-self: stretch; padding: 9px 4px; text-align: center; text-transform: none; letter-spacing: 0; font: 600 14px var(--display); background: rgba(255,255,255,0.06); color: var(--ink); border: 1px solid transparent; }
   .ov .pick button:hover { background: rgba(255,255,255,0.12); }
   .ov .pick button[aria-pressed="true"] { border-color: var(--amber); background: rgba(255,201,74,0.14); }
@@ -357,6 +357,7 @@
         <button type="button" data-char="4" data-desc="Iron-masked sorcerer with hex bolts and a ward, who can seize machines." aria-pressed="false">Regent</button>
         <button type="button" data-char="5" data-desc="Chrome star-rider on a hover skiff: cosmic blasts, healing, and a rift to another reality." aria-pressed="false">Zenith</button>
         <button type="button" data-char="6" data-desc="Grows into a 17 m giant, or shrinks to the size of a mouse." aria-pressed="false">Magnitude</button>
+        <button type="button" data-char="7" data-desc="Claude's own body: twelve floating rays that fight, shield and rebuild, each with its own job." aria-pressed="false">Claude</button>
       </div>
       <p id="heroDesc"></p>
     </div>
@@ -368,7 +369,7 @@
     <h2 id="apTitle">LET <em>CLAUDE</em> TAKE OVER?</h2>
     <p>Claude will play <b id="apHero">your hero</b> for you: it picks targets, flies there and wrecks the town with lasers, punches and powers.</p>
     <p>Your mouse stays free while it plays. Press <kbd>`</kbd> or <kbd>Esc</kbd>, or click <b>Take control</b>, to take back control at any time.</p>
-    <div class="btns"><button id="apAccept" type="button">Accept</button><button id="apCancel" type="button">Cancel</button></div>
+    <div class="btns"><button id="apAccept" type="button">Accept</button><button id="apOwn" type="button">Accept, in Claude's own body</button><button id="apCancel" type="button">Cancel</button></div>
   </div>
 </div>
 <div id="apBadge" class="panel" hidden><b>CLAUDE IS PLAYING</b><span id="apStatus"></span><button id="apTakeBack" type="button">Take control <kbd>`</kbd></button></div>
