@@ -59,6 +59,7 @@
   .switch:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
   .switch kbd { text-shadow: none; background: rgba(16,18,20,0.66); min-width: 10px; text-align: center; }
   #wantedBtn .stars { font-size: 16px; letter-spacing: 2px; color: var(--amber); }
+  #wantedBtn .word { margin-right: 8px; font-size: 14px; letter-spacing: 0; color: var(--ink); }
   #starsOff { color: rgba(255,255,255,0.55); }
   #wantedBtn[aria-pressed="false"] .stars, #wantedBtn[aria-pressed="true"] .offLabel { display: none; }
   .switch[aria-pressed="false"] { color: rgba(243,236,220,0.78); }
@@ -215,7 +216,7 @@
 
 <div id="hudTR" class="hud">
   <span id="scoreVal">0</span><span id="comboVal"></span>
-  <button type="button" class="switch" id="wantedBtn" aria-pressed="true" aria-label="Police wanted level"><span class="stars"><span id="stars"></span><span id="starsOff">★★★★★</span></span><span class="offLabel">Police off</span><kbd>=</kbd></button>
+  <button type="button" class="switch" id="wantedBtn" aria-pressed="true" aria-label="Police wanted level"><span class="stars"><span class="word">Wanted</span><span id="stars"></span><span id="starsOff">★★★★★</span></span><span class="offLabel">Police off</span><kbd>=</kbd></button>
   <button type="button" class="switch" id="lockBtn" aria-pressed="false"><span>Lock-on: <span id="lockState">Off</span></span><kbd>Y</kbd></button>
   <div id="hudKeys"><span>Enemies<kbd>R</kbd></span><span>Controls<kbd>H</kbd></span></div>
 </div>
