@@ -11,12 +11,13 @@
 // All of them use the boss interface, so every power hits them, and they follow you home through an open
 // rift and keep fighting in town. Close the rift and the ones still in the Reach wait there.
 import * as THREE from 'three';
-import { RIFT, inRift, groundH } from './world.js?v=1798101375';
-import { FlyerFoe } from './foes.js?v=1798101375';
-import { Colossus } from './boss.js?v=1798101375';
-import { Robot } from './robot.js?v=1798101375';
-import { SHADE, SOVEREIGN } from './designs.js?v=1798101375';
-import { facadeMaterial } from './blocks.js?v=1798101375';
+import { RIFT, inRift, groundH } from './world.js?v=1798103534';
+import { FlyerFoe } from './foes.js?v=1798103534';
+import { Colossus } from './boss.js?v=1798103534';
+import { Robot } from './robot.js?v=1798103534';
+import { turnTo } from './motion.js?v=1798103534';
+import { SHADE, SOVEREIGN } from './designs.js?v=1798103534';
+import { facadeMaterial } from './blocks.js?v=1798103534';
 
 const C = new THREE.Vector3(RIFT.x, 0, RIFT.z);
 export const THRONE = new THREE.Vector3(RIFT.x, 0, RIFT.z - 260);
@@ -156,11 +157,11 @@ export class Shade extends FlyerFoe {
   }
   _pose(dt, to, punchT, charge, flying) {
     const R = this.robot, v = this.vel;
-    this.yaw = Math.atan2(to.x, to.z);
+    this.yaw = turnTo(this.yaw, Math.atan2(to.x, to.z), 9, dt, 12);
     R.root.position.copy(this.pos); R.root.rotation.set(0, this.yaw, 0);
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
     R.animate({ dt, flying, grounded: !flying, hSpeed: Math.hypot(v.x, v.z), fwdSpeed: v.x * sy + v.z * cy, sideSpeed: v.x * cy - v.z * sy, vSpeed: v.y, boost: false,
-      aimPitch: -Math.atan2(to.y, Math.hypot(to.x, to.z)), aimYawRel: 0, turnRate: 0, charge, punchT: Math.max(0, punchT), holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0, accFwd: 0, accSide: 0 });
+      aimPitch: -Math.atan2(to.y, Math.hypot(to.x, to.z)), aimYawRel: 0, charge, punchT: Math.max(0, punchT), holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0 });
     R.root.updateMatrixWorld(true);
   }
   _shots(dt, pc) {
@@ -294,7 +295,7 @@ export class Reach {
     const R = s.robot.root;
     if (on && !s.active) {
       if (R.parent !== this.throne) { this.throne.add(R); R.position.set(0, 6, 1); R.scale.setScalar(s.S / 1); R.rotation.set(0, 0, 0); R.quaternion.identity(); R.visible = true; }
-      s.robot.animate({ dt: 0.016, flying: false, grounded: true, hSpeed: 0, fwdSpeed: 0, sideSpeed: 0, vSpeed: 0, boost: false, aimPitch: 0.2, aimYawRel: 0, turnRate: 0, charge: 0.15, punchT: 0, holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0, accFwd: 0, accSide: 0 });
+      s.robot.animate({ dt: 0.016, flying: false, grounded: true, hSpeed: 0, fwdSpeed: 0, sideSpeed: 0, vSpeed: 0, boost: false, aimPitch: 0.2, aimYawRel: 0, charge: 0.15, punchT: 0, holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0 });
     } else if (!on && R.parent === this.throne) this.throne.remove(R);
   }
   update(dt, time) {

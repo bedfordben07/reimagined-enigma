@@ -3,9 +3,9 @@
 // off chunks of building to throw, and sweeps a heat beam from its eyes. Everything that hurts the dummy
 // hurts it too: punches, blasts, missiles, meteors, the laser.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798101375';
-import { COLOSSUS, WARLORD, PRIME } from './designs.js?v=1798101375';
-import { groundH } from './world.js?v=1798101375';
+import { Robot } from './robot.js?v=1798103534';
+import { COLOSSUS, WARLORD, PRIME } from './designs.js?v=1798103534';
+import { groundH } from './world.js?v=1798103534';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _r1 = new THREE.Vector3(), _r2 = new THREE.Vector3();
 const inTown = (x, z) => x > -182 && x < 382 && Math.abs(z) < 182; // the voxel town and the waterfront
@@ -121,8 +121,7 @@ export class Colossus {
       this.yaw += Math.max(-1.4 * dt, Math.min(1.4 * dt, dy));
       this.cool -= dt;
       if (!this.atk && d > this.reach && Math.abs(dy) < 1.2) {
-        walk = 1;
-        const sp = this.walkSpeed + this.level * 2;
+        const sp = walk = this.walkSpeed + this.level * 2;
         this.pos.x += Math.sin(this.yaw) * sp * dt; this.pos.z += Math.cos(this.yaw) * sp * dt;
         this.pos.y = inTown(this.pos.x, this.pos.z) ? 0 : groundH(this.pos.x, this.pos.z);
         this.smashT = (this.smashT || 0) - dt;
@@ -132,9 +131,8 @@ export class Colossus {
           const p = this.pos.clone().addScaledVector(fw, 2.2 + Math.random() * 1.5).add(_b.set((Math.random() - 0.5) * 0.6 * this.S, 0.5 + Math.random() * 1.75 * this.S, 0));
           if (g.vox.solidAt(p.x, p.y, p.z)) g.smash(p, 0.3 * this.S + 0.4, { vel: fw.clone().multiplyScalar(14), inherit: 1, outward: 8, up: 3, max: 600 });
         }
-        // footfalls
-        this.stepT = (this.stepT || 0) - dt;
-        if (this.stepT <= 0) { this.stepT = 0.5 * Math.sqrt(this.S / 8); g.shake(this.S / 8 * Math.max(0, 0.25 - d / 400)); g.sfx.boom(0.5); g.fx.ring(this.pos.clone(), 0.75 * this.S); if (this.S > 4) g.blastAll(this.pos.clone(), this.S, 10, null, 0.6); }
+        // footfalls: the ground shakes as each foot comes down
+        if (R.steps !== this.stepN) { this.stepN = R.steps; g.shake(this.S / 8 * Math.max(0, 0.25 - d / 400)); g.sfx.boom(0.5); g.fx.ring(this.pos.clone(), 0.75 * this.S); if (this.S > 4) g.blastAll(this.pos.clone(), this.S, 10, null, 0.6); }
       }
       if (!this.atk && this.cool <= 0) this._choose(d, pl);
       if (this.atk) this._attack(dt, d);
@@ -167,10 +165,11 @@ export class Colossus {
     this.rocks = this.rocks.filter((k) => !k.dead);
     // pose the rig
     if (this.state !== 'fall') { R.root.position.copy(this.pos); R.root.rotation.set(0, this.yaw, 0); } else R.root.position.copy(this.pos).y += Math.max(0, this.t - 6) * -3;
+    this.pace = (this.pace || 0) + (walk - (this.pace || 0)) * Math.min(1, dt * 5);
     let rel = Math.atan2(toP.x, toP.z) - this.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
     const pitch = Math.atan2(g.chest().y - (this.pos.y + 1.8 * this.S), Math.max(1, d));
-    R.animate({ dt, flying: false, grounded: this.state !== 'drop', hSpeed: walk * 4.5, fwdSpeed: walk * 4.5, sideSpeed: 0, vSpeed: this.state === 'drop' ? -20 : 0, boost: false,
-      aimPitch: -pitch, aimYawRel: Math.max(-1, Math.min(1, rel)), turnRate: 0, charge: A.charge, punchT: A.punchT, holding: false, throwWind: A.throwWind, throwT: A.throwT, laser: A.laser, tk: this.atk?.k === 'pull', clapT: this.atk?.k === 'clap' ? Math.max(0, 1 - this.atk.t / 0.9) : 0, accFwd: 0, accSide: 0 });
+    R.animate({ dt, flying: false, grounded: this.state !== 'drop', hSpeed: this.pace, fwdSpeed: this.pace, sideSpeed: 0, vSpeed: this.state === 'drop' ? -20 : 0, boost: false,
+      aimPitch: -pitch, aimYawRel: Math.max(-1, Math.min(1, rel)), charge: A.charge, punchT: A.punchT, holding: false, throwWind: A.throwWind, throwT: A.throwT, laser: A.laser, tk: this.atk?.k === 'pull', clapT: this.atk?.k === 'clap' ? Math.max(0, 1 - this.atk.t / 0.9) : 0 });
     R.root.updateMatrixWorld(true);
     // eye beam
     if (A.laser && this._drawEnd) {

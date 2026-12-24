@@ -14,8 +14,9 @@
 //   Magnitude — a size-shifter: grows into a giant or shrinks to the size of a mouse (see size.js).
 // Sentinel (all the original powers) and Spectre are unchanged.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798101375';
-import { VOLT, TITAN, REGENT, ZENITH, MAGNITUDE } from './designs.js?v=1798101375';
+import { Robot } from './robot.js?v=1798103534';
+import { springTo } from './motion.js?v=1798103534';
+import { VOLT, TITAN, REGENT, ZENITH, MAGNITUDE } from './designs.js?v=1798103534';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
@@ -86,7 +87,7 @@ export class Zenith extends Robot {
     this.boardTail = new THREE.Object3D(); this.boardTail.position.set(0, 0, -L * 0.95); board.add(this.boardTail);
     this.board = board; this.surfG.add(board);
     board.visible = false; board.scale.setScalar(0.01);
-    this.boardK = 0; this.beamK = 0; this.carve = 0;
+    this.boardK = 0; this.beamK = 0; this.carve = 0; this.nose = 0; this.rider = true; // the board does the banking, not the body
     this.kit = {
       id: 'zenith', canFly: true, fly: 34, boost: 220, mach: 6, walk: 8, sprint: 18, jump: 14, punch: 1.1, charge: 1.2, armor: 0.8,
       allowed: new Set(['KeyX', 'KeyN', 'KeyB', 'KeyZ', 'KeyM', 'KeyU']),
@@ -102,13 +103,12 @@ export class Zenith extends Robot {
       const f = clamp((s.fwdSpeed || 0) / 120, 0, 1), dive = clamp(-(s.vSpeed || 0) / 50, 0, 1);
       const bob = Math.sin(t * 1.6) * 0.6 + Math.sin(t * 2.7 + 1) * 0.4;
       const crouch = clamp(0.25 + f * 0.45 + dive * 0.3 + Math.abs(this.carve) * 0.4 + bob * 0.04, 0, 1);
-      P.bodyYaw = beam ? 0.35 : 1.25; P.bodyX = 0.04 + f * 0.06; P.bodyZ = 0;
-      P.spineX = 0.12 + crouch * 0.2; P.spineY = 0; P.chestX = 0; P.chestY = beam ? -0.3 : -0.3 - f * 0.15;
-      P.bodyY = 1.1 - crouch * 0.24;
-      P.lHip = 0.15 + crouch * 0.55; P.rHip = 0.12 + crouch * 0.55; P.lKn = 0.25 + crouch * 1.05; P.rKn = 0.25 + crouch * 1.05;
-      P.lAn = -0.12 - crouch * 0.4; P.rAn = -0.12 - crouch * 0.4; P.lHipZ = 0.36; P.rHipZ = -0.36;
+      P.bodyYaw = beam ? 0.35 : 1.25; P.bodyX = 0.04 + f * 0.06; P.bodyZ = clamp(-this.nose * 0.5, -0.3, 0.3);
+      P.deck = 0.095 * this.boardK; P.fl = beam ? [-0.16, 0.2, 0] : [-0.02, 0.36, 0]; P.fr = beam ? [0.16, -0.16, 0] : [0.02, -0.36, 0]; // feet on the board, knees take up the ride
+      P.spineX = 0.12 + crouch * 0.2 + this.carve * 0.35; P.spineY = 0; P.chestX = 0; P.chestY = beam ? -0.3 : -0.3 - f * 0.15;
+      P.bodyY = 1.15 - crouch * 0.26;
       if (!(s.punchT > 0 || s.charge > 0)) {
-        P.L = { sx: -0.45 - f * 0.4 + bob * 0.05, sy: -0.25, sz: -1.05 + f * 0.35, el: -0.35, curl: 0.1 };
+        P.L = { sx: -0.45 - f * 0.4 + bob * 0.05, sy: -0.25, sz: -1.05 + f * 0.35 - Math.abs(this.carve) * 0.3, el: -0.35, curl: 0.1 };
         P.R = { sx: 0.35 + f * 0.35, sy: 0.25, sz: 0.95 - f * 0.25, el: -0.45, curl: 0.15 };
       }
       P.headY = beam ? 0 : clamp(0.25 + (s.aimYawRel || 0) * 0.5, -1.1, 1.1); P.headX = -0.05 - f * 0.12;
@@ -121,7 +121,7 @@ export class Zenith extends Robot {
       mixA(P.R, { sx: a, sy: tw, sz: 0.05 + (s.flying ? 0.35 : 0), el: -0.05, curl: 0 });
       P.headX = clamp(-(s.aimPitch || 0) - P.bodyX, -1.1, 0.9) * k + P.headX * (1 - k);
     }
-    return s.flying ? [7, 9, 0] : null;
+    return s.flying ? [0.75, 0] : null;
   }
   animate(s) {
     super.animate(s);
@@ -131,12 +131,12 @@ export class Zenith extends Robot {
     B.visible = k > 0.02; B.scale.setScalar(Math.max(0.01, k));
     const t = this.t || 0;
     // carve: lean into turns; pitch the nose with climbs and dives
-    const want = s.flying ? clamp(-(s.sideSpeed || 0) / 28 - (s.turnRate || 0) * 0.45, -0.75, 0.75) : 0;
-    this.carve += (want - this.carve) * Math.min(1, dt * 4);
-    const pitch = s.flying ? clamp(-(s.vSpeed || 0) / 45, -0.5, 0.5) - clamp((s.fwdSpeed || 0) / 300, 0, 0.12) : 0;
-    const G = this.surfG.rotation;
-    G.z += (this.carve - G.z) * Math.min(1, dt * 6); G.x += (pitch - G.x) * Math.min(1, dt * 4);
-    this.surfG.position.y = s.flying ? Math.sin(t * 1.6) * 0.04 : 0;
+    const v = Math.hypot(s.fwdSpeed || 0, s.sideSpeed || 0, s.vSpeed || 0), sp = this.ride || (this.ride = { z: { x: 0, v: 0 }, x: { x: 0, v: 0 } });
+    const want = s.flying ? clamp(-this.m.aS / 34 - (s.sideSpeed || 0) / 60, -0.95, 0.95) : 0;
+    const pitch = s.flying ? -Math.asin(clamp((s.vSpeed || 0) / Math.max(1, v), -1, 1)) * 0.5 * clamp(v / 24, 0, 1) - clamp(this.m.aF / 110, -0.45, 0.3) : 0;
+    this.carve = springTo(sp.z, want, 5.5, 0.75, dt); this.nose = springTo(sp.x, pitch, 5.5, 0.75, dt);
+    const G = this.surfG.rotation; G.z = this.carve; G.x = this.nose;
+    this.surfG.position.y = Math.sin(t * 1.6) * 0.06 * k;
     this.underGlow.material.opacity = (0.35 + Math.sin(t * 9) * 0.05 + clamp((s.fwdSpeed || 0) / 150, 0, 0.4)) * k;
     // no palm or foot thrusters: the skiff carries them
     if (s.flying) { this.jetMat.opacity = 0; if (this.handJets) for (const j of this.handJets) j.g.visible = false; }

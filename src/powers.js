@@ -494,7 +494,7 @@ export class Powers {
     const want = Math.atan2(d.x - D.pos.x, d.z - D.pos.z);
     let dy = want - D.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); D.yaw += dy * Math.min(1, dt * 5);
     this.holo.root.rotation.y = D.yaw;
-    this.holo.animate({ dt: frozen ? 0 : dt, flying: false, grounded: true, hSpeed: 0, fwdSpeed: 0, sideSpeed: 0, vSpeed: 0, boost: false, aimPitch: 0, aimYawRel: 0, turnRate: 0, charge: 0, punchT: 0, holding: false, throwWind: 0, throwT: 0, laser: false, accFwd: 0, accSide: 0 });
+    this.holo.animate({ dt: frozen ? 0 : dt, flying: false, grounded: true, hSpeed: 0, fwdSpeed: 0, sideSpeed: 0, vSpeed: 0, boost: false, aimPitch: 0, aimYawRel: 0, charge: 0, punchT: 0, holding: false, throwWind: 0, throwT: 0, laser: false });
     this.holo.holoMat.uniforms.uTime.value += dt;
     this.holo.holoMat.uniforms.uK.value = D.t < 1.5 ? 0.4 + 0.6 * Math.abs(Math.sin(D.t * 12)) : 1;
     if (D.t <= 0) this._popDecoy(false);

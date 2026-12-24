@@ -4,8 +4,8 @@
 // the slopes. The town is the only city: the countryside around it is open ground (the army's base is out
 // there). The far-city tower code is kept but the list is empty.
 import * as THREE from 'three';
-import { landMaterial, pineGeometry, oakGeometry, rockGeometry } from './land.js?v=1798101375';
-import { waterMaterial, waterMesh } from './water.js?v=1798101375';
+import { landMaterial, pineGeometry, oakGeometry, rockGeometry } from './land.js?v=1798103534';
+import { waterMaterial, waterMesh } from './water.js?v=1798103534';
 
 // Map size: 'town' (just the town and fields), 'mid' (~10 km of countryside around it), 'big' (24 km).
 export const MAP = 'big';

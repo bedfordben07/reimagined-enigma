@@ -7,12 +7,13 @@
 //           together they drag you down. Shake them off at speed, with a shield, or smash them.
 // Mimic and Vanta follow the same interface as the bosses, so every attack in the game already hits them.
 import * as THREE from 'three';
-import { Wear } from './wear.js?v=1798101375';
-import { groundH } from './world.js?v=1798101375';
-import { Robot } from './robot.js?v=1798101375';
-import { rig, figure, skinned } from './body.js?v=1798101375';
-import { VANTA, SNIPER, STALKER } from './designs.js?v=1798101375';
-import { HOUND, SWARMBOT, BUILDER, solid } from './machines.js?v=1798101375';
+import { Wear } from './wear.js?v=1798103534';
+import { groundH } from './world.js?v=1798103534';
+import { Robot } from './robot.js?v=1798103534';
+import { turnTo, clamp, drift, springTo, sstep, ease, footAt } from './motion.js?v=1798103534';
+import { rig, figure, skinned } from './body.js?v=1798103534';
+import { VANTA, SNIPER, STALKER } from './designs.js?v=1798103534';
+import { HOUND, SWARMBOT, BUILDER, solid } from './machines.js?v=1798103534';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
 const inTown = (x, z) => x > -182 && x < 382 && Math.abs(z) < 182; // the voxel town and the waterfront
@@ -125,7 +126,7 @@ export class FlyerFoe {
     if (this.dead) return true;
     R.root.position.copy(this.pos); R.root.rotation.set(0, this.yaw, 0);
     const down = this.state === 'down';
-    R.animate({ dt, flying: false, grounded: grounded, hSpeed: 0, fwdSpeed: 0, sideSpeed: 0, vSpeed: this.vel.y, boost: false, aimPitch: 0, aimYawRel: 0, turnRate: 0, charge: this.state === 'held' ? 0.5 + Math.sin(this.rt * 25) * 0.5 : down ? 0.3 : 0, punchT: 0, holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0, accFwd: 0, accSide: 0 });
+    R.animate({ dt, flying: false, grounded: grounded, hSpeed: 0, fwdSpeed: 0, sideSpeed: 0, vSpeed: this.vel.y, boost: false, aimPitch: 0, aimYawRel: 0, charge: this.state === 'held' ? 0.5 + Math.sin(this.rt * 25) * 0.5 : down ? 0.3 : 0, punchT: 0, holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0 });
     R.root.updateMatrixWorld(true);
     return true;
   }
@@ -381,7 +382,7 @@ export class FlyerFoe {
         if ((this.beamT -= dt) <= 0) { this.beamT = 0.12; if (vh) g.smash(end.clone(), 0.7, { outward: 3, up: 2, noDust: true, max: 60 }); for (let i = 0; i < 3; i++) g.fx.sparks.emit(end, _v.set(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(10), new THREE.Color(6, 1.5, 0.6), 0.25, 0.8, 0.02); }
       } else this.beam.visible = false;
       const sp = this.vel.length();
-      this.yaw = sp > 3 && !laser ? Math.atan2(this.vel.x, this.vel.z) : Math.atan2(to.x, to.z);
+      this.yaw = turnTo(this.yaw, Math.hypot(this.vel.x, this.vel.z) > 3 && !laser ? Math.atan2(this.vel.x, this.vel.z) : Math.atan2(to.x, to.z), 9, dt, 12);
     }
     // shots
     for (const s of this.shots) {
@@ -404,7 +405,7 @@ export class FlyerFoe {
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), v = this.vel;
     const an = this.anim || {};
     R.animate({ dt, flying: !this.onFoot, grounded: !!this.grounded, hSpeed: Math.hypot(v.x, v.z), fwdSpeed: v.x * sy + v.z * cy, sideSpeed: v.x * cy - v.z * sy, vSpeed: v.y, boost,
-      aimPitch: -Math.atan2(to.y, Math.hypot(to.x, to.z)), aimYawRel: 0, turnRate: 0, charge: an.charge || (this.charge && this.mode === 'dash' && this.modeT > 0.9 ? this.charge : 0), punchT: an.punchT ?? punchT, holding: !!an.holding, throwWind: an.throwWind || 0, throwT: an.throwT || 0, laser, tk: !!an.tk, clapT: an.clapT || 0, accFwd: 0, accSide: 0 });
+      aimPitch: -Math.atan2(to.y, Math.hypot(to.x, to.z)), aimYawRel: 0, charge: an.charge || (this.charge && this.mode === 'dash' && this.modeT > 0.9 ? this.charge : 0), punchT: an.punchT ?? punchT, holding: !!an.holding, throwWind: an.throwWind || 0, throwT: an.throwT || 0, laser, tk: !!an.tk, clapT: an.clapT || 0 });
     this.charge = 0;
     R.root.updateMatrixWorld(true);
   }
@@ -554,7 +555,8 @@ export class Sniper extends FlyerFoe {
       if (!this.from) { this.from = this.pos.clone(); this.to = this._perch(g.player.pos) || this.pos.clone(); this.dur = 0.8 + this.from.distanceTo(this.to) / 80; this.pt = 0; }
       const u = Math.min(1, this.pt / this.dur);
       this.pos.lerpVectors(this.from, this.to, u); this.pos.y += Math.sin(u * Math.PI) * 25;
-      if (u >= 1) { this.phase = 'aim'; this.pt = 0; this.from = null; }
+      this.vel.copy(this.to).sub(this.from).divideScalar(this.dur); this.vel.y += Math.cos(u * Math.PI) * Math.PI * 25 / this.dur;
+      if (u >= 1) { this.phase = 'aim'; this.pt = 0; this.from = null; R.land(Math.min(20, -this.vel.y)); this.vel.set(0, 0, 0); }
     } else if (this.phase === 'aim') {
       // the laser sight: you see where it's aiming; the shot comes when it's steady
       if (!this.pos || g.vox.solidAt(this.pos.x, this.pos.y - 0.3, this.pos.z) === 0 && this.pos.y > 1) { this.pos.y -= 20 * dt; } // its roof is gone: drop
@@ -578,9 +580,10 @@ export class Sniper extends FlyerFoe {
       this.beam.visible = true; this.beam.position.copy(m); this.beam.lookAt(pc); this.beam.scale.set(0.35 + an.charge * 0.6, 0.35 + an.charge * 0.6, m.distanceTo(pc));
       this.beam.material.color.setRGB(0.6 + an.charge * 3, 5 * an.charge + 0.5, 0.6);
     } else this.beam.visible = false;
-    this.yaw = Math.atan2(to.x, to.z);
+    this.yaw = turnTo(this.yaw, this.phase === 'move' && Math.hypot(this.vel.x, this.vel.z) > 3 ? Math.atan2(this.vel.x, this.vel.z) : Math.atan2(to.x, to.z), 9, dt, 12);
     R.root.position.copy(this.pos); R.root.rotation.set(0, this.yaw, 0);
-    R.animate({ dt, flying: this.phase === 'move', grounded: this.phase !== 'move', hSpeed: 0, fwdSpeed: this.phase === 'move' ? 40 : 0, sideSpeed: 0, vSpeed: 0, boost: false, aimPitch: -Math.atan2(to.y, Math.hypot(to.x, to.z)), aimYawRel: 0, turnRate: 0, charge: 0, punchT: laser ? 1 : 0, holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0, accFwd: 0, accSide: 0 });
+    const v = this.vel, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+    R.animate({ dt, flying: false, grounded: this.phase !== 'move', hSpeed: Math.hypot(v.x, v.z), fwdSpeed: v.x * sy + v.z * cy, sideSpeed: v.x * cy - v.z * sy, vSpeed: v.y, boost: false, aimPitch: -Math.atan2(to.y, Math.hypot(to.x, to.z)), aimYawRel: 0, charge: 0, punchT: laser ? 1 : 0, holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0 });
     R.root.updateMatrixWorld(true);
   }
 }
@@ -628,10 +631,10 @@ export class Stalker extends FlyerFoe {
     if (inTown(this.pos.x, this.pos.z) && g.vox.solidAt(this.pos.x, this.pos.y + 1, this.pos.z)) { this.pos.addScaledVector(this.vel, -dt); this.vel.multiplyScalar(-0.3); }
     this._cloak();
     if (Math.random() < 0.08) g.fx.sparks.emit(this.pos.clone().add(_v.set((Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 1.4, (Math.random() - 0.5) * 0.6)), _v.set(0, 0.5, 0), new THREE.Color(0.8, 0.6, 2), 0.25, 0, 0.02);
-    this.yaw = Math.atan2(to.x, to.z);
+    this.yaw = turnTo(this.yaw, Math.atan2(to.x, to.z), 9, dt, 12);
     R.root.position.copy(this.pos); R.root.rotation.set(0, this.yaw, 0);
     const v = this.vel, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
-    R.animate({ dt, flying: false, grounded: true, hSpeed: Math.hypot(v.x, v.z), fwdSpeed: v.x * sy + v.z * cy, sideSpeed: v.x * cy - v.z * sy, vSpeed: 0, boost: false, aimPitch: 0, aimYawRel: 0, turnRate: 0, charge, punchT: Math.max(0, punchT), holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0, accFwd: 0, accSide: 0 });
+    R.animate({ dt, flying: false, grounded: true, hSpeed: Math.hypot(v.x, v.z), fwdSpeed: v.x * sy + v.z * cy, sideSpeed: v.x * cy - v.z * sy, vSpeed: 0, boost: false, aimPitch: 0, aimYawRel: 0, charge, punchT: Math.max(0, punchT), holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0 });
     R.root.updateMatrixWorld(true);
   }
   _cloak() { const o = Math.min(1, 0.06 + this.reveal * 0.9); for (const m of this.cloakMats) m.opacity = o; this.robot.eyeIntensity = this.reveal > 0 ? 6 : 1.2; }
@@ -673,7 +676,12 @@ export class Builder extends FlyerFoe {
     if (relay && this.pos.distanceTo(relay.p) < 12) { relay.respawn -= dt * 22; beamTo = relay.p.clone().add(_v.set(0, 4, 0)); if (Math.random() < 0.3) g.fx.sparks.emit(beamTo, _v.set((Math.random() - 0.5) * 4, 3, (Math.random() - 0.5) * 4), new THREE.Color(1.5, 6, 2), 0.3, 0.8, 0.02); }
     else if (patient && this.pos.distanceTo(patient.pos) < 14) { patient.hp = Math.min(patient.max, patient.hp + 60 * dt); beamTo = patient.pos.clone().add(_v.set(0, 1.5 * (patient.S || 1), 0)); }
     if (beamTo) { this.beam.visible = true; this.beam.position.copy(this.pos); this.beam.lookAt(beamTo); this.beam.scale.set(2, 2, this.pos.distanceTo(beamTo)); } else this.beam.visible = false;
-    R.root.position.copy(this.pos); R.root.rotation.y += dt * 2; R.root.position.y += Math.sin(this.t * 3) * 0.1;
+    // it tips the way it accelerates and noses round to its work
+    const L = this.lean || (this.lean = { x: { x: 0, v: 0 }, z: { x: 0, v: 0 } }), face = beamTo || (this.vel.length() > 2 ? _a.copy(this.pos).add(this.vel) : pc);
+    this.yaw = turnTo(this.yaw, Math.atan2(face.x - this.pos.x, face.z - this.pos.z), 5, dt, 5);
+    const c = Math.cos(this.yaw), n = Math.sin(this.yaw);
+    R.root.rotation.set(springTo(L.x, clamp((this.vel.x * n + this.vel.z * c) * 0.022, -0.5, 0.5), 7, 0.5, dt), this.yaw, springTo(L.z, clamp(-(this.vel.x * c - this.vel.z * n) * 0.022, -0.5, 0.5), 7, 0.5, dt), 'YXZ');
+    R.root.position.copy(this.pos); R.root.position.y += drift(this.t * 2.2) * 0.16;
   }
 }
 
@@ -681,6 +689,40 @@ export class Builder extends FlyerFoe {
 // spread out round you, and take turns lunging; one may lock its jaws on you and hang on, draining you
 // until you shake it off (boost, shield, or a charged punch). They bound onto rooftops after you and follow
 // you down into the tunnels. Each one is fragile; the pack is not.
+const _foot = { z: 0, y: 0, pitch: 0 };
+// How a hound moves: a trot that opens into a gallop, paws that stay put while they are down, forelegs reaching
+// and haunches gathering through a leap, and a body that leans into its turns and sinks as it lands.
+function poseHound(d, dt) {
+  const v = Math.hypot(d.v.x, d.v.z), M = d.m || (d.m = { yaw: d.yaw, turn: 0, lean: 0, air: 0, gal: 0, on: 0, p: { x: 0, v: 0 }, y: { x: 0.83, v: 0 }, pitch: 0, wasAir: false, tail: { x: 0, v: 0 } });
+  const dy = Math.atan2(Math.sin(d.yaw - M.yaw), Math.cos(d.yaw - M.yaw));
+  M.yaw = turnTo(M.yaw, d.yaw, d.latched ? 20 : 11, dt, 12); M.turn += (clamp(dy * 11, -6, 6) - M.turn) * ease(9, dt);
+  M.lean += (clamp(-M.turn * v * 0.012, -0.5, 0.5) - M.lean) * ease(7, dt);
+  M.air += ((d.air ? 1 : 0) - M.air) * ease(d.air ? 12 : 20, dt); M.on += (sstep(v / 1.5) - M.on) * ease(10, dt); M.gal += (sstep((v - 5) / 5) - M.gal) * ease(5, dt);
+  if (M.wasAir && !d.air) M.y.v -= 2.2; M.wasAir = d.air;
+  const g = M.gal, duty = 0.52 - 0.3 * g, len = Math.min(0.2 + v * 0.11, 0.55 + 0.45 * g); d.ph += dt * Math.min(4.4, v * duty / len) * (d.air ? 0.2 : 1);
+  const G = { duty, len, lift: 0.12 + 0.12 * g, heel: 0, toe: 0.5 }, w = d.ph * Math.PI * 2, on = M.on * (1 - M.air);
+  const rise = clamp(Math.atan2(d.v.y, Math.max(4, v)), -0.9, 0.9), breath = Math.sin(d.t * 2.2) * 0.006 * (1 - M.on);
+  const pitch = springTo(M.p, d.air ? -rise * 0.85 : d.latched ? -0.5 : 0, d.air ? 9 : 14, 0.7, dt) + on * g * 0.13 * Math.sin(w + 0.6), y = springTo(M.y, d.latched ? 0.95 : 0.83 - 0.05 * M.on - 0.02 * g, 15, 0.45, dt) + breath + on * (0.012 * (1 - g) * Math.cos(2 * w) + 0.05 * g * Math.sin(w - 0.5));
+  d.g.position.copy(d.p); d.g.rotation.set(0, M.yaw, 0);
+  d.body.rotation.set(pitch, clamp(M.turn * 0.04, -0.2, 0.2), M.lean); d.body.position.y = y;
+  const c = Math.cos(pitch), s = Math.sin(pitch), tuck = sstep((d.v.y + 6) / 14);
+  d.legs.forEach((L, i) => {
+    const off = i < 2 ? 0.5 * i + g * (0.5 - 0.38 * i) : 0.5 * (3 - i) * (1 - g) + g * 0.12 * (i - 2), h = L.hip.position, f = footAt(d.ph + off, G, _foot);
+    const splay = L.front ? 0.05 : -0.06;
+    // on the ground, then in the air: stretched out on the way up, reaching down on the way in
+    const gz = h.z + splay + f.z * M.on, gy = 0.035 + f.y * M.on, az = h.z + (L.front ? 0.34 + 0.12 * tuck : -0.5 * tuck + 0.12 * (1 - tuck)), ay = y - (L.front ? 0.34 + 0.24 * (1 - tuck) : 0.5);
+    const tz = gz + (az - gz) * M.air, ty = gy + (ay - gy) * M.air - y;
+    const Y = ty * c + tz * s - h.y, Z = -ty * s + tz * c - h.z, D = clamp(Math.hypot(Y, Z), 0.28, 0.698), sg = L.front ? 1 : -1;
+    const k = Math.PI - Math.acos(clamp((0.25 - D * D) / 0.24, -1, 1)), th = Math.atan2(Z, Y) - Math.atan2(-0.3 * Math.sin(sg * k), -(0.4 + 0.3 * Math.cos(k)));
+    L.hip.rotation.x = Math.atan2(Math.sin(th), Math.cos(th)) - (L.front ? 0 : 0.173);
+    L.knee.rotation.x = Math.atan2(Math.sin(th), Math.cos(th)) + sg * k + (L.front ? 0.07 : 0.276) - L.hip.rotation.x;
+    L.hip.rotation.z = -M.lean * 0.6 * (1 - M.air);
+  });
+  // the head holds level and looks where it is going; the tail swings out behind the turn
+  d.neck.rotation.x = -pitch * 0.55 + 0.22 * g * M.on; d.neck.rotation.y = clamp(M.turn * 0.12, -0.5, 0.5); d.neck.rotation.z = -M.lean * 0.6;
+  d.head.rotation.x = d.latched ? 0.35 + Math.sin(d.t * 26) * 0.16 : -0.1 - pitch * 0.35 - 0.2 * g * M.on; d.head.rotation.y = drift(d.t * 1.3, d.slot * 4) * 0.25 * (1 - M.on);
+  d.tail.rotation.z = springTo(M.tail, clamp(-M.turn * 0.16, -0.7, 0.7) + drift(d.t * 2.6, d.slot * 7) * 0.3, 8, 0.4, dt); d.tail.rotation.x = -1.9 + pitch * 0.5 - 0.15 * g * Math.sin(w - 0.8);
+}
 function houndModel() {
   const g = new THREE.Group(), K = rig(HOUND); g.add(K.body);
   skinned(figure(HOUND), HOUND.mats(), K.list, g);
@@ -729,7 +771,7 @@ export class Hounds {
     if (pl.vel.length() > 38 || g.shieldOn?.()) this.shake();
     let biting = 0;
     for (const d of live) {
-      d.t += dt; d.ph += dt * (6 + d.v.length() * 0.9);
+      d.t += dt;
       if (d.latched) {
         // jaws locked on: ride along with you, chew
         biting++;
@@ -785,14 +827,7 @@ export class Hounds {
         if (d.under && U) U.constrain(d.p, 1.2);
         if (Math.hypot(d.v.x, d.v.z) > 0.5) d.yaw = Math.atan2(d.v.x, d.v.z);
       }
-      // pose: a galloping gait, head up to track you
-      const sp = Math.hypot(d.v.x, d.v.z), k = Math.min(1, sp / 12);
-      d.g.position.copy(d.p); d.g.rotation.set(0, d.yaw, 0);
-      d.body.rotation.x = d.air ? -0.35 + Math.min(0.6, -d.v.y * 0.03) : Math.sin(d.ph) * 0.08 * k;
-      d.body.position.y = 0.85 + Math.abs(Math.sin(d.ph)) * 0.08 * k;
-      d.legs.forEach((L, i) => { const off = L.front ? 0 : Math.PI; const sw = d.air ? (L.front ? -0.9 : 0.9) : Math.sin(d.ph + off + (i % 2) * 0.4) * 0.8 * k; L.hip.rotation.x = sw; L.knee.rotation.x = d.air ? 0.8 : Math.max(0, -Math.sin(d.ph + off)) * 1.1 * k + 0.1; });
-      d.head.rotation.x = d.latched ? 0.4 + Math.sin(d.t * 30) * 0.15 : -0.1;
-      d.tail.rotation.z = Math.sin(d.t * 8) * 0.4;
+      poseHound(d, dt);
     }
     if (biting) { g.hurtPlayer(biting * 6 * dt); pl.vel.multiplyScalar(1 - Math.min(0.5, biting * 0.06)); if (biting >= 2 && Math.random() < dt * 0.6) g.banner?.('PINNED', 'boost (Shift), shield (5) or a charged punch shakes them off', 1); }
     this.dogs = this.dogs.filter((d) => !d.dead);

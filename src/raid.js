@@ -8,8 +8,8 @@
 //   3 FURY       · back on its feet and faster; the core is in its head.
 // Bring it down and it topples full length across the town.
 import * as THREE from 'three';
-import { Colossus } from './boss.js?v=1798101375';
-import { BEHEMOTH } from './designs.js?v=1798101375';
+import { Colossus } from './boss.js?v=1798103534';
+import { BEHEMOTH } from './designs.js?v=1798103534';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 export const PHASES = [
@@ -133,9 +133,7 @@ export class Behemoth extends Colossus {
         g.sfx.boom(2); g.sfx.thunder?.(0, 1.4); g.shake(1); g.onTakedown?.(this);
       }
     }
-    // the robot root follows the kneel: sink and lean forward
-    const R = this.robot;
-    if (this.kneel > 0.01 && this.state !== 'fall') { R.root.position.y -= this.kneel * 0.36 * this.S; R.root.rotateX(this.kneel * 0.22); R.root.updateMatrixWorld(true); }
+    this.robot.kneel = this.state === 'fall' ? 0 : this.kneel; // it goes down on one knee
     // cores glow: the live ones pulse, the rest are dark
     const pulse = 0.7 + 0.3 * Math.sin(performance.now() / 160);
     for (const key in this.cores) for (const c of this.cores[key]) {

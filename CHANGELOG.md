@@ -5,6 +5,15 @@ Notable changes to Rubble Town.
 ## 2026-12-24
 
 ### Changed
+- Flying: the body now lies along the way it is going. It tips forward as speed builds, stretches up on a climb, goes head first into a dive, rolls into turns, and swings its legs out in front to brake. Legs and arms trail a moment behind the body. Hovering drifts on the air instead of holding still.
+- Flight handling: thrust builds and fades instead of switching on, turns are smooth arcs that keep your speed, and letting go glides to a stop. Taking off from the ground pushes you up off it. Boosting while holding A or D does a barrel roll.
+- Running: strides match the speed, so planted feet no longer slide (at sprint speed they used to skate at about 6 m/s; now under 0.1). Arms swing against the legs, hips and shoulders turn, and the body leans into starts, stops and turns. Turning on the spot takes steps.
+- Jumps tuck and reach for the ground, landings sink into the knees, and a hard landing goes down on one knee and a hand.
+- Punches, throws and charged hits plant the feet in a real stance.
+- Zenith's feet stay on the skiff while the knees take up the ride, and the skiff banks and noses into turns, climbs and dives.
+- The follow camera has a little weight: you pull ahead when you speed up, it settles when you stop, and it leans slightly into flying turns.
+- Villains use all of the same movement and turn smoothly instead of snapping round. Giants' footsteps shake the ground when a foot lands. Behemoth kneels on one knee instead of sinking into the road, and the Sniper leaps between roofs.
+- Hounds trot and gallop with paws that grip, gather and stretch through a leap, and lean into turns. The builder drone tips the way it flies.
 - Every hero, villain and robot has been remodelled from scratch. Bodies used to be about 200 separate parts pushed together; each is now one continuous skin over a human skeleton that bends at the joints, with muscle under it and bevelled armour plates cut to follow it.
 - Seven new hero designs (Sentinel, Spectre, Volt, Titan, Regent, Zenith, Magnitude), each with its own proportions, helmet, plates and finish. Hands have fingers and thumbs that close into fists.
 - New designs for Colossus, Warlord, Behemoth, Axiom Prime, the Umbral Sovereign, Vanta, the Sniper and the Stalker, and for the shades and wraiths. Before, most of them were a recoloured Sentinel. Mimic still copies whichever hero you play.

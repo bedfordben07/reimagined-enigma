@@ -7,64 +7,65 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1798101375';
-import { installTownShadow, TownShadow } from './shadows.js?v=1798101375';
-import { wet } from './land.js?v=1798101375';
-import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1798101375';
-import { VoxelWorld, VS } from './voxels.js?v=1798101375';
-import { DebrisSystem } from './debris.js?v=1798101375';
-import { Dummy, VARIANTS } from './dummy.js?v=1798101375';
-import { Robot } from './robot.js?v=1798101375';
-import { Spectre } from './spectre.js?v=1798101375';
-import { Volt, Titan, Regent, Zenith, Magnitude, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1798101375';
-import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift, TOWN2 } from './world.js?v=1798101375';
-import { buildWaterfront, Waterfront } from './waterfront.js?v=1798101375';
-import { Crowd } from './crowd.js?v=1798101375';
-import { Behemoth, Raid, PHASES } from './raid.js?v=1798101375';
-import { Army } from './army.js?v=1798101375';
-import { installCurvature, Space, MAX_ALT } from './space.js?v=1798101375';
-import { installBlockNoise } from './blockfx.js?v=1798101375';
+import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1798103534';
+import { installTownShadow, TownShadow } from './shadows.js?v=1798103534';
+import { wet } from './land.js?v=1798103534';
+import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1798103534';
+import { VoxelWorld, VS } from './voxels.js?v=1798103534';
+import { DebrisSystem } from './debris.js?v=1798103534';
+import { Dummy, VARIANTS } from './dummy.js?v=1798103534';
+import { Robot } from './robot.js?v=1798103534';
+import { steer, ease } from './motion.js?v=1798103534';
+import { Spectre } from './spectre.js?v=1798103534';
+import { Volt, Titan, Regent, Zenith, Magnitude, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1798103534';
+import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift, TOWN2 } from './world.js?v=1798103534';
+import { buildWaterfront, Waterfront } from './waterfront.js?v=1798103534';
+import { Crowd } from './crowd.js?v=1798103534';
+import { Behemoth, Raid, PHASES } from './raid.js?v=1798103534';
+import { Army } from './army.js?v=1798103534';
+import { installCurvature, Space, MAX_ALT } from './space.js?v=1798103534';
+import { installBlockNoise } from './blockfx.js?v=1798103534';
 installCurvature(); // the world bends into a planet as you climb (flat at ground level)
 installTownShadow(); // the far half of the sun's shadow
 installBlockNoise(); // broken blocks get ragged corners in every pass
-import { Relays } from './relays.js?v=1798101375';
-import { Overmind } from './mind.js?v=1798101375';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1798101375';
-import { ConstructionSite } from './site.js?v=1798101375';
-import { Underground } from './under.js?v=1798101375';
-import { VoxelTrain } from './train.js?v=1798101375';
-import { Life } from './life.js?v=1798101375';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1798101375';
-import { newStats, rollUpgrades } from './upgrades.js?v=1798101375';
+import { Relays } from './relays.js?v=1798103534';
+import { Overmind } from './mind.js?v=1798103534';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1798103534';
+import { ConstructionSite } from './site.js?v=1798103534';
+import { Underground } from './under.js?v=1798103534';
+import { VoxelTrain } from './train.js?v=1798103534';
+import { Life } from './life.js?v=1798103534';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1798103534';
+import { newStats, rollUpgrades } from './upgrades.js?v=1798103534';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null, army = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1798101375';
-import { sculpting } from './body.js?v=1798101375';
-import * as D from './designs.js?v=1798101375';
-import * as M from './machines.js?v=1798101375';
-import { Autopilot } from './autopilot.js?v=1798101375';
-import { Effects } from './effects.js?v=1798101375';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1798101375';
-import { CarSystem } from './cars.js?v=1798101375';
-import { Powers } from './powers.js?v=1798101375';
-import { PropSystem } from './props.js?v=1798101375';
-import { Birds } from './birds.js?v=1798101375';
-import { FireSystem } from './fire.js?v=1798101375';
-import { Sfx } from './audio.js?v=1798101375';
-import { Pocket, RY as POCKET_Y } from './pocket.js?v=1798101375';
-import { Rift } from './rift.js?v=1798101375';
-import { MysticArts } from './mystic.js?v=1798101375';
-import { BlockWorks } from './blocks.js?v=1798101375';
-import { buildReachCity, Reach } from './reach.js?v=1798101375';
-import { buildTown2 } from './town2.js?v=1798101375';
-import { Rebuild } from './rebuild.js?v=1798101375';
-import { buildStation, Satellites, Ark, Drone, STATION } from './orbit.js?v=1798101375';
-import { SizeShift } from './size.js?v=1798101375';
-import { Wear } from './wear.js?v=1798101375';
-import { Collapses } from './collapse.js?v=1798101375';
+import { addOutline } from './outline.js?v=1798103534';
+import { sculpting } from './body.js?v=1798103534';
+import * as D from './designs.js?v=1798103534';
+import * as M from './machines.js?v=1798103534';
+import { Autopilot } from './autopilot.js?v=1798103534';
+import { Effects } from './effects.js?v=1798103534';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1798103534';
+import { CarSystem } from './cars.js?v=1798103534';
+import { Powers } from './powers.js?v=1798103534';
+import { PropSystem } from './props.js?v=1798103534';
+import { Birds } from './birds.js?v=1798103534';
+import { FireSystem } from './fire.js?v=1798103534';
+import { Sfx } from './audio.js?v=1798103534';
+import { Pocket, RY as POCKET_Y } from './pocket.js?v=1798103534';
+import { Rift } from './rift.js?v=1798103534';
+import { MysticArts } from './mystic.js?v=1798103534';
+import { BlockWorks } from './blocks.js?v=1798103534';
+import { buildReachCity, Reach } from './reach.js?v=1798103534';
+import { buildTown2 } from './town2.js?v=1798103534';
+import { Rebuild } from './rebuild.js?v=1798103534';
+import { buildStation, Satellites, Ark, Drone, STATION } from './orbit.js?v=1798103534';
+import { SizeShift } from './size.js?v=1798103534';
+import { Wear } from './wear.js?v=1798103534';
+import { Collapses } from './collapse.js?v=1798103534';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -1267,7 +1268,7 @@ setTimeout(() => banner('PRESS R', 'to spawn a dummy or a boss', 3), 1500);
 // ---------------------------------------------------------------- player
 const player = {
   pos: new THREE.Vector3(0, 0, 13), vel: new THREE.Vector3(), flying: false, grounded: true,
-  yaw: Math.PI, camYaw: Math.PI, camPitch: -0.08, camDist: 5.5, holding: false, throwT: 0, throwWind: 0, lastYaw: Math.PI, turnRate: 0, yawVel: 0, prevVel: new THREE.Vector3(), acc: new THREE.Vector3(),
+  yaw: Math.PI, camYaw: Math.PI, camPitch: -0.08, camDist: 5.5, holding: false, throwT: 0, throwWind: 0, yawVel: 0,
   charge: 0, charging: false, punchT: 0, punchDir: new THREE.Vector3(), punchPow: 0, punchHit: false, laser: false, laserTick: 0,
 };
 const keys = new Set();
@@ -1544,7 +1545,11 @@ addEventListener('keyup', (e) => {
 });
 addEventListener('blur', () => { keys.clear(); mouse.l = mouse.r = false; });
 
-function startFlight() { if (!kit().canFly) return; player.flying = true; player.grounded = false; sfx.whoosh(); }
+function startFlight() {
+  if (!kit().canFly) return;
+  if (player.grounded) { player.vel.y = Math.max(player.vel.y, 9); fx.ring(player.pos.clone(), 3); } // push off the ground
+  player.flying = true; player.grounded = false; sfx.whoosh();
+}
 function toggleFlight() { if (player.flying) player.flying = false; else startFlight(); }
 
 function respawnDummy() {
@@ -1782,7 +1787,8 @@ function updatePlayer(dt) {
   player.camYaw += ((keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0)) * dt * 2.2;
   player.camPitch = Math.max(-1.45, Math.min(1.45, player.camPitch + ((keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0)) * dt * 1.6));
   const v = player.vel;
-  const charging = player.charging ? 0.5 : 1;
+  const charging = player.charging ? 0.5 : 1, wind = player.wind || (player.wind = new THREE.Vector3());
+  if (!player.flying) wind.copy(v);
   if (player.flying) {
     const wish = new THREE.Vector3().addScaledVector(f3, iz).addScaledVector(rt, ix).addScaledVector(UP, iy);
     // afterburner: holding boost keeps accelerating toward the hero's top speed (Mach 3–5)
@@ -1793,13 +1799,13 @@ function updatePlayer(dt) {
     const thin = 1 + 11 * smooth(800, 20000, player.pos.y);
     const speed = (boost ? boostSp : kit().fly * up.speed * (adrenalineOn() ? 1.2 : 1)) * charging * (heroP.overdrive > 0 ? 1.4 : 1) * thin;
     if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(speed);
-    const rate = boost ? (player.burn > 1.5 ? 1.2 : 1.8) : (v.length() > 200 ? 0.9 : 4);
-    if (player.stun > 0) v.multiplyScalar(Math.exp(-0.7 * dt)); // knocked back: no control until it wears off
-    else v.lerp(wish, 1 - Math.exp(-rate * dt));
+    const rate = boost ? (player.burn > 1.5 ? 1.3 : 2.1) : v.length() > 200 ? 0.9 : wish.lengthSq() > 0 ? 3.6 : v.length() > 45 ? 2.6 : 3.2; // letting go glides to a stop
+    if (player.stun > 0) { v.multiplyScalar(Math.exp(-0.7 * dt)); wind.copy(v); } // knocked back: no control until it wears off
+    else steer(v, wish, wind, rate, dt);
   } else {
     const wish = new THREE.Vector3().addScaledVector(fh, iz).addScaledVector(rt, ix);
     if (wish.lengthSq() > 0) wish.normalize().multiplyScalar((boost ? kit().sprint : kit().walk) * up.speed * (adrenalineOn() ? 1.2 : 1) * charging * (heroP.overdrive > 0 ? 1.5 : 1));
-    const k = player.stun > 0 ? (player.grounded ? 1 - Math.exp(-2 * dt) : 0) : 1 - Math.exp(-(player.grounded && player.punchT <= 0 ? 12 : 2.5) * dt);
+    const k = player.stun > 0 ? (player.grounded ? 1 - Math.exp(-2 * dt) : 0) : 1 - Math.exp(-(player.grounded && player.punchT <= 0 ? (wish.lengthSq() > 0 ? 9 : 11) : 2.5) * dt);
     v.x += (wish.x - v.x) * k; v.z += (wish.z - v.z) * k;
     v.y -= 32 * dt;
   }
@@ -1915,9 +1921,9 @@ function updatePlayer(dt) {
   else if (!player.flying && hv > 0.5) targetYaw = Math.atan2(v.x, v.z);
   let dy = targetYaw - player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   // turn with a damped spring so changes of direction have a little weight and settle smoothly
-  const wy = player.punchT > 0 || player.charging || player.throwWind > 0 ? 26 : 13;
-  player.yawVel += (wy * wy * dy - 2 * 0.85 * wy * player.yawVel) * dt;
-  player.yaw += player.yawVel * dt;
+  const wy = player.punchT > 0 || player.charging || player.throwWind > 0 ? 24 : player.flying ? 8 : 11;
+  const n = Math.max(1, Math.ceil(dt * wy / 0.25)), hy = dt / n;
+  for (let i = 0; i < n; i++) { player.yawVel += (wy * wy * dy - 2 * 0.95 * wy * player.yawVel) * hy; player.yaw += player.yawVel * hy; dy -= player.yawVel * hy; }
 }
 
 // ---------------------------------------------------------------- supersonic flight
@@ -2352,7 +2358,7 @@ function updateRewind(rdt) {
   updatePlayer(rdt);
   const v = player.vel, cy = Math.cos(player.yaw), sy = Math.sin(player.yaw);
   robot.root.position.copy(player.pos); robot.root.rotation.y = player.yaw;
-  robot.animate({ dt: rdt, flying: player.flying, grounded: player.grounded, hSpeed: Math.hypot(v.x, v.z), fwdSpeed: v.x * sy + v.z * cy, sideSpeed: v.x * cy - v.z * sy, vSpeed: v.y, boost: keys.has('ShiftLeft') || keys.has('ShiftRight'), aimPitch: player.camPitch, aimYawRel: 0, charge: 0, punchT: 0, holding: false, throwWind: 0, throwT: 0, turnRate: 0, laser: false, tk: false, clapT: 0, accFwd: 0, accSide: 0 });
+  robot.animate({ dt: rdt, flying: player.flying, grounded: player.grounded, hSpeed: Math.hypot(v.x, v.z), fwdSpeed: v.x * sy + v.z * cy, sideSpeed: v.x * cy - v.z * sy, vSpeed: v.y, boost: keys.has('ShiftLeft') || keys.has('ShiftRight'), aimPitch: player.camPitch, aimYawRel: 0, charge: 0, punchT: 0, holding: false, throwWind: 0, throwT: 0, laser: false, tk: false, clapT: 0 });
   robot.root.updateMatrixWorld(true);
   dummy.update(0); boss.update(0);
   for (const b of bossPool) if (b.robot && b.active) { b.robot.root.position.copy(b.pos); if (b.state !== 'fall') b.robot.root.rotation.set(0, b.yaw, 0); }
@@ -2924,18 +2930,28 @@ function updateAtmo(dt) {
 }
 
 // ---------------------------------------------------------------- camera
-const camState = { dist: 5.5, fov: 72, shoulder: 0.85 };
+const camState = { dist: 5.5, fov: 72, shoulder: 0.85, vel: new THREE.Vector3(), lag: new THREE.Vector3(), roll: 0 };
 function updateCamera(dt) {
   const f3 = fwd3(new THREE.Vector3()), rt = rightH(new THREE.Vector3());
   const sp = player.vel.length();
-  const boosting = player.flying && sp > 45;
   const hs = robot.root.scale.x;
   const machK = Math.min(1, Math.max(0, sp / MACH - 0.5) / 3);
-  const wantDist = (boosting ? 8 + machK * 6 : player.flying ? 6.5 : 5.2) * (hs <= 1.4 ? Math.max(0.35, hs) ** 2 : hs * 1.4);
+  const wantDist = (player.flying ? 6.4 + 1.8 * smooth(15, 60, sp) + machK * 6 : 5.2 + 0.5 * smooth(6, 18, sp)) * (hs <= 1.4 ? Math.max(0.35, hs) ** 2 : hs * 1.4);
   camState.dist += (wantDist - camState.dist) * Math.min(1, dt * 3);
   const target = new THREE.Vector3(player.pos.x, player.pos.y + 1.9 * hs, player.pos.z);
   const back = f3.clone().negate();
+  // the camera has weight: you pull ahead of it when you surge and it swings past when you stop, then it settles
+  if (dt > 0) {
+    if (camState.vel.distanceTo(player.vel) > 400) camState.vel.copy(player.vel);
+    camState.vel.lerp(player.vel, ease(4.5, dt));
+    tmp.subVectors(camState.vel, player.vel).multiplyScalar(player.flying ? 0.09 : 0.05).clampLength(0, (player.charging || player.laser ? 0.25 : 1.1) * Math.min(1, hs)); tmp.y = Math.max(-0.45, Math.min(0.7, tmp.y));
+    camState.lag.lerp(tmp, ease(9, dt));
+    // and it leans a little into your turns
+    const lean = player.flying && !player.charging && !player.laser ? robot.att.b.x + (robot.carve || 0) : 0;
+    camState.roll += (Math.max(-0.16, Math.min(0.16, -lean * 0.16)) - camState.roll) * ease(3.5, dt);
+  }
   const start = target.clone().addScaledVector(rt, camState.shoulder);
+  tmp.copy(start).add(camState.lag); if (!vox.solidAt(tmp.x, tmp.y, tmp.z)) start.copy(tmp);
   let dist = camState.dist;
   const hit = vox.raycast(start, back, dist);
   if (hit) dist = Math.max(0.6, hit.t - 0.25);
@@ -2951,7 +2967,7 @@ function updateCamera(dt) {
   const s = shake * shake;
   pos.x += (Math.random() - 0.5) * s * 0.9; pos.y += (Math.random() - 0.5) * s * 0.9; pos.z += (Math.random() - 0.5) * s * 0.9;
   camera.position.copy(pos);
-  camera.rotation.set(player.camPitch, player.camYaw + Math.PI, (Math.random() - 0.5) * s * 0.06);
+  camera.rotation.set(player.camPitch, player.camYaw + Math.PI, (Math.random() - 0.5) * s * 0.06 + camState.roll);
   const wantFov = 72 + Math.min(22, Math.max(0, sp - 20) * 0.2) + machK * 14;
   // supersonic buffeting
   if (sp > MACH * 0.9) { const b = machK * 0.05 + 0.01; camera.rotation.z += (Math.random() - 0.5) * b; camera.position.addScaledVector(rndVec(tmp3, 1), b * 0.6); }
@@ -3163,15 +3179,12 @@ function tick(rdt) {
   let yawRel = player.camYaw - player.yaw; yawRel = Math.atan2(Math.sin(yawRel), Math.cos(yawRel));
   player.throwT = Math.max(0, player.throwT - dt * 3);
   if (player.throwWind > 0) { player.throwWind += dt / THROW_WIND; if (player.throwWind >= 1) releaseThrow(); }
-  { let d = player.yaw - player.lastYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.lastYaw = player.yaw;
-    player.turnRate += ((dt > 0 ? d / dt : 0) - player.turnRate) * Math.min(1, dt * 6); }
-  if (dt > 0) { tmp.subVectors(player.vel, player.prevVel).divideScalar(dt); player.acc.lerp(tmp, Math.min(1, dt * 8)); player.prevVel.copy(player.vel); }
   robot.animate({
     dt, flying: player.flying, grounded: player.grounded, hSpeed: Math.hypot(v.x, v.z),
     fwdSpeed: v.x * sy + v.z * cy, sideSpeed: v.x * cy - v.z * sy, vSpeed: v.y,
     boost: keys.has('ShiftLeft') || keys.has('ShiftRight'), aimPitch: player.camPitch, aimYawRel: yawRel,
-    charge: player.charging ? player.charge / 1.1 : 0, punchT: Math.max(0, player.punchT / 0.4), holding: player.holding, throwWind: player.throwWind, throwT: player.throwT, turnRate: player.turnRate, laser: player.laser, tk: !!(powers.tk || powers.zap), clapT: powers.clapT,
-    accFwd: player.acc.x * sy + player.acc.z * cy, accSide: player.acc.x * cy - player.acc.z * sy,
+    charge: player.charging ? player.charge / 1.1 : 0, punchT: Math.max(0, player.punchT / 0.4), holding: player.holding, throwWind: player.throwWind, throwT: player.throwT, laser: player.laser, tk: !!(powers.tk || powers.zap), clapT: powers.clapT,
+    strafe: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0),
   });
   robot.root.updateMatrixWorld(true);
   updateCamera(rdt);
