@@ -1,0 +1,398 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rubble Town</title>
+<meta name="claude:search" content="Rubble Town, a 3D browser game set in a voxel town where every building can be smashed. Play as a flying hero with laser eyes, punches and special powers, fight robots and bosses, burst the dam, or let Claude play. Realistic daylight look with water, smoke, shadows and rubble physics. A destructible city sandbox and superhero game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+  /* HUD reads like the android's own visor: amber eye-glow on smoked glass over the live scene. */
+  :root {
+    --ink: #f3ecdc;
+    --dim: #b9b2a2;
+    --amber: #ffc94a;
+    --glass: rgba(18, 20, 22, 0.58);
+    --edge: rgba(255, 201, 74, 0.28);
+    --display: 'Chakra Petch', 'Rajdhani', system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+    color-scheme: dark;
+  }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0f10; color: var(--ink); font-family: var(--display); }
+  #app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .panel { background: var(--glass); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 6px; }
+  kbd { font: 500 11px/1.5 var(--mono); color: var(--ink); background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.22); border-radius: 3px; padding: 0 5px; }
+  /* The HUD keeps to the four corners and the top centre, so the middle of the screen belongs to the town.
+     Text sits straight on the scene with a shadow; only things you act on get a box. */
+  .hud { position: fixed; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,0.85), 0 0 10px rgba(0,0,0,0.35); }
+  :root { --padX: 20px; --l: calc(var(--padX) + env(safe-area-inset-left, 0px)); --r: calc(var(--padX) + env(safe-area-inset-right, 0px)); --t: calc(16px + env(safe-area-inset-top, 0px)); --b: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .bar { height: 6px; border-radius: 3px; background: rgba(0,0,0,0.45); box-shadow: 0 0 0 1px rgba(255,255,255,0.14); overflow: hidden; }
+  .bar i { display: block; height: 100%; transform-origin: left center; transition: transform 0.12s; }
+  /* bottom left: you */
+  #hudL { left: var(--l); bottom: var(--b); width: 210px; display: grid; gap: 7px; }
+  #hudL .line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; }
+  #charName { font-weight: 600; font-size: 16px; }
+  #passive { color: #8fe6b0; font-size: 12px; }
+  #speed { font-size: 30px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  #mode { color: var(--ink); text-align: right; }
+  .unit { font-size: 13px; color: var(--ink); opacity: 0.8; }
+  #hpFill { background: linear-gradient(90deg, #4fd38a, #a8f0c4); }
+  #hpBox.hit { outline: 2px solid #ff6a50; }
+  /* bottom right: powers */
+  #powers { right: var(--r); bottom: var(--b); display: grid; gap: 5px; justify-items: end; text-shadow: none; }
+  #powers > div { display: flex; gap: 5px; }
+  .tile { --fill: 1; position: relative; width: 78px; height: 40px; box-sizing: border-box; padding: 4px 6px; display: grid; grid-template-columns: auto 1fr; align-content: space-between; border-radius: 5px; background: rgba(16,18,20,0.66); overflow: hidden; font-size: 11px; line-height: 1.2; }
+  .tile kbd { padding: 0; border: 0; background: none; font-size: 12px; line-height: 1.2; color: var(--amber); }
+  .tile b { justify-self: end; font: 500 10px/1.4 var(--mono); color: var(--ink); white-space: nowrap; }
+  .tile span { grid-column: 1 / -1; white-space: nowrap; color: var(--ink); }
+  .tile::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: calc(var(--fill) * 100%); background: var(--amber); }
+  .tile.wait kbd, .tile.wait span { opacity: 0.5; }
+  .tile.wait:not([style])::after { background: none; }
+  .tile.on { background: var(--amber); }
+  .tile.on kbd, .tile.on b, .tile.on span { color: #15130e; }
+  @media (max-width: 960px) { .tile { width: 40px; height: 34px; } .tile span { display: none; } .tile b { grid-column: 1 / -1; justify-self: start; font-size: 9px; } }
+  @media (max-width: 640px) { #powers { display: none; } }
+  /* top right: score and the two switches */
+  #hudTR { right: var(--r); top: var(--t); display: grid; justify-items: end; gap: 6px; }
+  #scoreVal { font-size: 28px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  #comboVal { font-size: 13px; color: var(--ink); min-height: 1.2em; }
+  .switch { pointer-events: auto; display: flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; background: none; color: var(--ink); font: 500 14px var(--display); text-shadow: inherit; cursor: pointer; }
+  .switch:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
+  .switch kbd { text-shadow: none; background: rgba(16,18,20,0.66); min-width: 10px; text-align: center; }
+  #wantedBtn .stars { font-size: 16px; letter-spacing: 2px; color: var(--amber); }
+  #wantedBtn .word { margin-right: 8px; font-size: 14px; letter-spacing: 0; color: var(--ink); }
+  #starsOff { color: rgba(255,255,255,0.55); }
+  #wantedBtn[aria-pressed="false"] .stars, #wantedBtn[aria-pressed="true"] .offLabel { display: none; }
+  .switch[aria-pressed="false"] { color: rgba(243,236,220,0.78); }
+  #lockBtn[aria-pressed="true"] #lockState { color: var(--amber); }
+  #hudKeys { display: flex; gap: 14px; font-size: 13px; margin-top: 2px; }
+  #hudKeys kbd { text-shadow: none; background: rgba(16,18,20,0.66); margin-left: 5px; }
+  /* performance numbers, off unless switched on in the menu */
+  #hudR { right: var(--r); top: 190px; padding: 8px 12px; font: 500 12px var(--mono); color: var(--dim); display: grid; grid-template-columns: auto auto; gap: 2px 14px; text-shadow: none; }
+  #hudR b { color: var(--ink); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+  /* top centre: whoever you're up against, stacked so nothing can overlap */
+  #hudT { left: 50%; top: var(--t); transform: translateX(-50%); width: min(420px, calc(100vw - 480px)); min-width: 220px; display: grid; gap: 12px; text-align: center; }
+  #hudT > div:not([hidden]) { display: grid; gap: 5px; }
+  #hudT .name { font-size: 15px; font-weight: 600; letter-spacing: 0.04em; }
+  #hudT .name span { font-weight: 500; opacity: 0.85; margin-left: 8px; }
+  #dhpFill { background: linear-gradient(90deg, #e8a21c, #ffd25a); }
+  #raidFill { background: linear-gradient(90deg, #ff3a10, #ffa030); }
+  #armyFill { background: linear-gradient(90deg, #6e8a2e, #c9d86a); }
+  #raidBar .bar { position: relative; height: 9px; }
+  #raidBar .bar u { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(0,0,0,0.7); }
+  #raidBar.crit .bar { box-shadow: 0 0 0 1px #fff, 0 0 12px #ff9a40; }
+  #mindBox { font: 500 14px/1.45 var(--mono); color: #ffb3a2; opacity: 0; transition: opacity 0.3s; }
+  #mindBox .who { color: #ff6a50; }
+  /* top left: the news, for a few seconds at a time */
+  #news { left: var(--l); top: var(--t); width: min(270px, calc(50vw - 240px)); min-width: 190px; padding: 8px 12px 9px; box-sizing: border-box; font-size: 14px; line-height: 1.35; text-shadow: none; }
+  #news b { display: block; font-size: 12px; font-weight: 600; color: #ff8a78; margin-bottom: 2px; }
+  #banner { left: 50%; top: 25%; transform: translateX(-50%); width: max-content; display: grid; justify-items: center; gap: 3px; }
+  #banner b { white-space: nowrap; font-size: clamp(26px, 3.6vw, 44px); line-height: 1.1; letter-spacing: 0.05em; color: var(--ink); }
+  #banner span { font-size: 16px; font-weight: 500; color: var(--ink); max-width: min(560px, calc(100vw - 32px)); text-align: center; }
+  .settings { display: grid; gap: 9px; align-content: start; font-size: 14px; }
+  .settings h2, #help h2, #spawnMenu h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--amber); }
+  .settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 24px; cursor: pointer; }
+  .settings input[type=range] { width: 120px; accent-color: var(--amber); }
+  .settings input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--amber); }
+  .settings select { font: 500 13px var(--display); background: #2a2c2e; color: var(--ink); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; padding: 3px 6px; }
+  .settings select:disabled { opacity: 0.45; }
+  .settings :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  #wheel { position: fixed; left: 50%; top: 50%; width: min(420px, 80vw); height: min(420px, 80vw); transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle, rgba(10,12,14,0.25) 20%, rgba(10,12,14,0.7) 70%); pointer-events: none; z-index: 4; }
+  #wheel[hidden] { display: none !important; }
+  #wheel .wi { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; font: 11px var(--mono); color: var(--dim); padding: 6px 8px; border-radius: 6px; transition: transform 0.08s; }
+  #wheel .wi kbd { font: 600 14px var(--mono); color: var(--ink); }
+  #wheel .wi.on { color: #15130e; background: var(--amber); transform: translate(-50%, -50%) scale(1.15); }
+  #wheel .wi.on kbd { color: #15130e; }
+  #spawnMenu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 18px 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 18px; width: min(860px, calc(100vw - 32px)); box-sizing: border-box; max-height: 92vh; overflow: auto; z-index: 6; background: rgba(18,20,22,0.86); }
+  #spawnMenu section { display: grid; gap: 3px; align-content: start; }
+  #spawnMenu h2 { padding: 0 8px 4px; }
+  #spawnMenu p { grid-column: 1 / -1; margin: 12px 8px 0; font-size: 13px; color: var(--dim); }
+  #spawnMenu button { display: grid; grid-template-columns: 24px 1fr; gap: 0 8px; align-items: baseline; text-align: left; font: 500 14px/1.3 var(--display); color: var(--ink); background: none; border: 0; border-radius: 4px; padding: 5px 8px; cursor: pointer; }
+  #spawnMenu button:hover, #spawnMenu button:focus-visible { background: rgba(255,201,74,0.16); outline: none; }
+  #spawnMenu button kbd { text-align: center; }
+  #spawnMenu em { grid-column: 2; font-style: normal; color: var(--dim); font-size: 12px; }
+  @media (max-width: 760px) { #spawnMenu { grid-template-columns: 1fr; } }
+  #upg { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; background: rgba(6,8,10,0.55); z-index: 5; padding: 16px; }
+  #upg[hidden] { display: none !important; }
+  .upgHead { display: grid; justify-items: center; gap: 2px; text-shadow: 0 2px 10px rgba(0,0,0,0.7); }
+  .upgHead b { font-size: clamp(22px, 4vw, 34px); letter-spacing: 0.12em; }
+  .upgHead span { font-size: 12px; letter-spacing: 0.2em; color: var(--dim); }
+  .upgCards { display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); gap: 12px; }
+  @media (max-width: 640px) { .upgCards { grid-template-columns: 1fr; } }
+  .upgCards button { display: grid; gap: 6px; text-align: left; padding: 14px; border-radius: 6px; border: 1px solid rgba(255,201,74,0.4); background: rgba(20,22,26,0.88); color: var(--ink); font: 14px var(--display); cursor: pointer; }
+  .upgCards button:hover { border-color: var(--amber); background: rgba(40,36,24,0.92); }
+  .upgCards .k { font: 11px var(--mono); color: var(--amber); }
+  .upgCards .n { font-size: 17px; font-weight: 600; }
+  .upgCards .d { font-size: 13px; color: var(--dim); line-height: 1.4; }
+  /* H: every control on one sheet, while the game waits */
+  #help { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 16px; background: rgba(8,10,12,0.6); cursor: pointer; }
+  #help .sheet { width: min(1080px, 100%); max-height: calc(100vh - 32px); overflow: auto; box-sizing: border-box; padding: 22px 26px; background: rgba(18,20,22,0.92); display: grid; grid-template-columns: 1.05fr 1.2fr 1fr; gap: 0 32px; font-size: 13.5px; line-height: 1.35; }
+  #help section { display: grid; gap: 6px; align-content: start; }
+  #help h2 { margin: 0 0 3px; }
+  #help h2:not(:first-child) { margin-top: 12px; }
+  #help .rows { display: grid; gap: 6px; }
+  #help .row { display: grid; grid-template-columns: 70px 1fr; gap: 10px; align-items: baseline; }
+  #helpPowers .row, #helpPowers + .row { grid-template-columns: 34px 1fr; }
+  #help .row > span:last-child { color: var(--dim); }
+  #help .row b { color: var(--ink); font-weight: 600; }
+  #help p { margin: 0; color: var(--dim); }
+  #help p b { color: var(--ink); font-weight: 600; }
+  #help .close { grid-column: 1 / -1; margin-top: 14px; }
+  @media (max-width: 820px) { #help .sheet { grid-template-columns: 1fr; } }
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%); pointer-events: none; }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; background: var(--ink); opacity: 0.85; transform: translate(-50%, -50%); }
+  #crosshair::before { width: 2px; height: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,0.5); }
+  #chargeRing { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--amber) calc(var(--c, 0) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 17px, #000 18px, #000 21px, transparent 22px); mask: radial-gradient(circle, transparent 17px, #000 18px, #000 21px, transparent 22px); opacity: 0; transition: opacity 0.12s; }
+  #chargeRing.on { opacity: 1; }
+  #crosshair.locked::before { background: var(--amber); }
+  #reticle { position: fixed; left: 0; top: 0; pointer-events: none; will-change: transform; --c: var(--amber); --w: 2px; --n: 26%;
+    background: linear-gradient(var(--c) 0 0) 0 0 / var(--n) var(--w), linear-gradient(var(--c) 0 0) 0 0 / var(--w) var(--n), linear-gradient(var(--c) 0 0) 100% 0 / var(--n) var(--w), linear-gradient(var(--c) 0 0) 100% 0 / var(--w) var(--n),
+      linear-gradient(var(--c) 0 0) 0 100% / var(--n) var(--w), linear-gradient(var(--c) 0 0) 0 100% / var(--w) var(--n), linear-gradient(var(--c) 0 0) 100% 100% / var(--n) var(--w), linear-gradient(var(--c) 0 0) 100% 100% / var(--w) var(--n);
+    background-repeat: no-repeat; filter: drop-shadow(0 0 2px rgba(0,0,0,0.8)); }
+  #grabHint { position: fixed; left: 50%; top: calc(50% + 40px); transform: translateX(-50%); padding: 5px 11px; font-size: 14px; pointer-events: none; }
+  /* Claude takes over: the consent prompt (cursor free, above everything) and the "Claude is playing" badge */
+  #apPrompt { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(6,8,10,0.6); z-index: 20; padding: 16px; cursor: default; }
+  #apPrompt[hidden], #apBadge[hidden] { display: none; }
+  #apPrompt .card { max-width: 440px; width: 100%; padding: 22px 24px; display: grid; gap: 12px; }
+  #apPrompt h2 { margin: 0; font-size: 22px; letter-spacing: 0.06em; }
+  #apPrompt h2 em { font-style: normal; color: var(--amber); }
+  #apPrompt p { margin: 0; color: var(--dim); font: 14px/1.5 system-ui, sans-serif; }
+  #apPrompt .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  #apPrompt button, #apBadge button, #apBtn { font: 600 14px var(--display); border-radius: 3px; padding: 10px 16px; cursor: pointer; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06); color: var(--ink); }
+  #apPrompt #apAccept { background: var(--amber); color: #15130e; border-color: var(--amber); }
+  #apPrompt button:focus-visible, #apBadge button:focus-visible, #apBtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  #apBadge { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(118px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; z-index: 7; font-size: 12px; letter-spacing: 0.16em; }
+  #apBadge b { color: var(--amber); font-weight: 600; }
+  #apStatus { color: var(--dim); letter-spacing: 0.08em; min-width: 17ch; }
+  #apBadge b::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); margin-right: 8px; animation: apPulse 1.2s ease-in-out infinite; }
+  @keyframes apPulse { 50% { opacity: 0.25; } }
+  .ov .startRow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  #lookhint { position: fixed; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 6px 12px; font-size: 14px; pointer-events: none; text-align: center; max-width: calc(100vw - 32px); }
+  /* start and pause */
+  .ov { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; overflow: auto; background: radial-gradient(ellipse at center, rgba(10,12,14,0.3), rgba(10,12,14,0.78)); cursor: pointer; padding: 16px; box-sizing: border-box; }
+  .ov .card { width: min(880px, 100%); box-sizing: border-box; padding: 30px 34px; background: rgba(18,20,22,0.88); display: grid; grid-template-columns: 1fr 290px; gap: 26px 40px; cursor: default; }
+  .ov .intro { display: grid; gap: 16px; align-content: start; }
+  .ov h1 { margin: 0; font-size: clamp(38px, 6vw, 60px); line-height: 0.95; font-weight: 700; }
+  .ov p { margin: 0; color: var(--dim); font: 15px/1.5 system-ui, sans-serif; max-width: 46ch; }
+  .ov .keys { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+  .ov .hero { grid-column: 1 / -1; display: grid; gap: 10px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.12); }
+  @media (max-width: 760px) { .ov { place-items: start center; } .ov .card { grid-template-columns: 1fr; padding: 22px; } }
+  .ov button { justify-self: start; font: 600 14px var(--display); color: #15130e; background: var(--amber); border: 0; border-radius: 3px; padding: 11px 18px; cursor: pointer; }
+  .ov button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .ov .pick { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .ov .pick button { justify-self: stretch; padding: 9px 4px; text-align: center; text-transform: none; letter-spacing: 0; font: 600 14px var(--display); background: rgba(255,255,255,0.06); color: var(--ink); border: 1px solid transparent; }
+  .ov .pick button:hover { background: rgba(255,255,255,0.12); }
+  .ov .pick button[aria-pressed="true"] { border-color: var(--amber); background: rgba(255,201,74,0.14); }
+  #heroDesc { min-height: 1.5em; max-width: none; }
+  @media (max-width: 760px) { .ov .pick { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
+  #bubble { position: fixed; left: 0; top: 0; max-width: 220px; padding: 7px 11px; border-radius: 12px; background: #fffdf6; color: #1c1a14; font: 600 14px/1.25 var(--display); box-shadow: 0 3px 10px rgba(0,0,0,0.35); pointer-events: none; white-space: nowrap; transform-origin: 50% 100%; will-change: transform; }
+  #bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #fffdf6; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #0d0f10; font-size: 14px; letter-spacing: 0.3em; color: var(--amber); }
+</style>
+<!-- polyfills import maps for older Safari/Chrome so the three.js modules still load -->
+<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+} }
+</script>
+
+<div id="app"></div>
+
+<div id="crosshair"><div id="chargeRing"></div></div>
+<div id="bubble" hidden></div>
+<div id="reticle" hidden></div>
+<div id="grabHint" class="panel" hidden><kbd>E</kbd>&nbsp; <span id="grabLabel">Grab</span></div>
+
+<div id="hudT" class="hud">
+  <div id="enemy" hidden><div class="name" id="waveName"></div><div class="bar" id="enemyBar"><i id="dhpFill"></i></div></div>
+  <div id="raidBar" hidden><div class="name">Behemoth<span id="raidPhase"></span></div><div class="bar"><i id="raidFill"></i><u style="left:33%"></u><u style="left:66%"></u></div></div>
+  <div id="armyBar" hidden><div class="name">Army HQ<span id="armyInfo"></span></div><div class="bar"><i id="armyFill"></i></div></div>
+  <div id="mindBox"><div><span class="who">AXIOM</span> <span id="mindVoice"></span></div></div>
+</div>
+<div id="news" class="hud panel" role="status" hidden><b>RTN News, live</b><span id="newsText"></span></div>
+<div id="banner" class="hud" hidden><b id="bannerText"></b><span id="bannerSub"></span></div>
+<div id="wheel" hidden></div>
+
+<div id="hudTR" class="hud">
+  <span id="scoreVal">0</span><span id="comboVal"></span>
+  <button type="button" class="switch" id="wantedBtn" aria-pressed="true" aria-label="Police wanted level"><span class="stars"><span class="word">Wanted</span><span id="stars"></span><span id="starsOff">★★★★★</span></span><span class="offLabel">Police off</span><kbd>=</kbd></button>
+  <button type="button" class="switch" id="lockBtn" aria-pressed="false"><span>Lock-on: <span id="lockState">Off</span></span><kbd>Y</kbd></button>
+  <div id="hudKeys"><span>Enemies<kbd>R</kbd></span><span>Controls<kbd>H</kbd></span></div>
+</div>
+
+<div id="hudL" class="hud">
+  <div class="line"><span id="charName">Sentinel</span><span id="passive"></span></div>
+  <div id="hpBox" class="bar" role="img" aria-label="Armour"><i id="hpFill"></i></div>
+  <div class="line"><span><span id="speed">0</span> <span class="unit">km/h</span></span><span id="mode">On foot</span></div>
+</div>
+<div id="spawnMenu" class="panel" hidden>
+  <section>
+    <h2>Enemies</h2>
+    <button type="button" data-spawn="1"><kbd>1</kbd> Fighting dummy</button>
+    <button type="button" data-spawn="2"><kbd>2</kbd> Champion <em>can't be destroyed, learns as it fights</em></button>
+    <button type="button" data-spawn="5"><kbd>5</kbd> Swarm <em>20 bots that climb walls</em></button>
+    <button type="button" data-spawn="6"><kbd>6</kbd> Mimic <em>copies you and your powers</em></button>
+    <button type="button" data-spawn="7"><kbd>7</kbd> Vanta <em>rival hero, fast in the air</em></button>
+    <button type="button" data-spawn="D"><kbd>D</kbd> Hounds <em>a pack of six robot dogs</em></button>
+    <button type="button" data-spawn="N"><kbd>N</kbd> Sniper <em>shoots from the rooftops</em></button>
+    <button type="button" data-spawn="C"><kbd>C</kbd> Stalker <em>cloaked, strikes from behind</em></button>
+    <button type="button" data-spawn="B"><kbd>B</kbd> Builder <em>repairs relays, heals others</em></button>
+    <button type="button" data-spawn="H"><kbd>H</kbd> Shades <em>five shadow robots</em></button>
+  </section>
+  <section>
+    <h2>Bosses</h2>
+    <button type="button" data-spawn="3"><kbd>3</kbd> Colossus <em>16 m tall</em></button>
+    <button type="button" data-spawn="4"><kbd>4</kbd> Warlord <em>armoured tyrant</em></button>
+    <button type="button" data-spawn="A"><kbd>A</kbd> Axiom Prime <em>the hive mind in person</em></button>
+    <button type="button" data-spawn="G"><kbd>G</kbd> Giant raid <em>a 37 m giant, three phases, glowing weak points</em></button>
+    <button type="button" data-spawn="O"><kbd>O</kbd> The Null Ark <em>mothership: break its pods, then its eye</em></button>
+  </section>
+  <section>
+    <h2>Events</h2>
+    <button type="button" data-spawn="M"><kbd>M</kbd> Army assault <em>waves from the south until the HQ falls</em></button>
+    <button type="button" data-spawn="S"><kbd>S</kbd> Survival <em>endless waves</em></button>
+    <button type="button" data-spawn="F"><kbd>F</kbd> Falling satellite <em>catch it before it lands</em></button>
+    <h2 style="margin-top:12px">Options</h2>
+    <button type="button" data-spawn="8"><kbd>8</kbd> <span>Ambushes: <span id="ambushState">off</span></span></button>
+    <button type="button" data-spawn="K"><kbd>K</kbd> <span>Rebuild crews: <span id="rebuildState">on</span></span></button>
+    <button type="button" data-spawn="9"><kbd>9</kbd> Wipe AXIOM's memory</button>
+    <button type="button" data-spawn="0"><kbd>0</kbd> Clear all enemies</button>
+  </section>
+  <p>Two enemies at a time: a third replaces the oldest. <kbd>R</kbd> closes this.</p>
+</div>
+<div id="upg" hidden>
+  <div class="upgHead"><b>CHOOSE AN UPGRADE</b><span>press 1 · 2 · 3 or click</span></div>
+  <div class="upgCards" id="upgCards"></div>
+</div>
+
+<div id="powers" class="hud"><div id="powNum"></div><div id="powKey"></div></div>
+
+<div id="hudR" class="hud panel" hidden>
+  <span>FPS</span><b id="fps">–</b>
+  <span>Graphics</span><b id="qual">High</b>
+  <span>Loose rubble</span><b id="rubble">0</b>
+  <span>Weather</span><b id="clock">Clear</b>
+  <span>Dummy</span><b id="fightHud">Fights back</b>
+  <span>Hits taken</span><b id="tagHud">0</b>
+  <span>AXIOM</span><b id="mindStatus" style="max-width:170px;text-transform:lowercase">dormant</b>
+</div>
+
+<div id="help" hidden>
+  <div class="sheet panel">
+    <section>
+      <h2>Move</h2>
+      <div class="row"><span><kbd>W A S D</kbd></span><span>move</span></div>
+      <div class="row"><span><kbd>Space</kbd></span><span>jump, again to fly, hold to climb</span></div>
+      <div class="row"><span><kbd>C</kbd></span><span>come down</span></div>
+      <div class="row"><span><kbd>Shift</kbd></span><span>super speed, straight through buildings; keep holding in the air for Mach speed</span></div>
+      <div class="row"><span><kbd>F</kbd></span><span>flying on or off</span></div>
+      <h2>Fight</h2>
+      <div class="row"><span>Click <kbd>J</kbd></span><span>punch, hold to charge</span></div>
+      <div class="row"><span><kbd>Q</kbd></span><span>hold for laser eyes</span></div>
+      <div class="row"><span><kbd>Y</kbd></span><span><b>Lock-on</b> punches and lasers follow one enemy; swipe the mouse to change enemy</span></div>
+      <div class="row"><span><kbd>E</kbd></span><span>grab, then throw: enemies, cars, tanks, girders</span></div>
+      <div class="row"><span><kbd>I</kbd></span><span>slam down from the air</span></div>
+      <div class="row"><span><kbd>R</kbd></span><span>call in enemies, bosses and events</span></div>
+    </section>
+    <section>
+      <h2><span id="helpHero"></span>'s powers</h2>
+      <div class="rows" id="helpPowers"></div>
+      <div class="row"><span><kbd>Tab</kbd></span><span>hold for the power wheel</span></div>
+    </section>
+    <section>
+      <h2>Town</h2>
+      <div class="row"><span><kbd>=</kbd></span><span><b>Police</b> wanted level on or off</span></div>
+      <div class="row"><span><kbd>T</kbd></span><span>rebuild the town</span></div>
+      <div class="row"><span><kbd>0</kbd></span><span>weather: clear, rain, storm</span></div>
+      <div class="row"><span><kbd>G</kbd></span><span>dummy fights back or stands still</span></div>
+      <h2>Game</h2>
+      <div class="row"><span><kbd>V</kbd></span><span>next hero</span></div>
+      <div class="row"><span><kbd>`</kbd></span><span>let Claude play</span></div>
+      <div class="row"><span><kbd>-</kbd></span><span>graphics quality</span></div>
+      <div class="row"><span><kbd>O</kbd></span><span>ink outlines</span></div>
+      <div class="row"><span><kbd>8</kbd></span><span>music</span></div>
+      <div class="row"><span><kbd>Esc</kbd></span><span>pause and settings</span></div>
+      <h2>Places</h2>
+      <p><b>East:</b> the river and docks. Break the dam to flood the streets.</p>
+      <p><b>4 km west:</b> Larkfield, a second town.</p>
+      <p><b>26 km up:</b> Kestrel Station, over the north-west hills.</p>
+    </section>
+    <p class="close">The game is paused. Press <kbd>H</kbd> or click to carry on.</p>
+  </div>
+</div>
+
+<div id="lookhint" class="panel" hidden>Mouse lock unavailable here: move the mouse or use the arrow keys to look.</div>
+
+<div id="overlay" class="ov">
+  <div class="card panel">
+    <div class="intro">
+      <h1>Rubble Town</h1>
+      <p>Every building here breaks. Fly through walls, cut with your eyes and throw robots down the street.</p>
+      <div class="keys"><span><kbd>W A S D</kbd> move</span><span><kbd>Space</kbd> twice to fly</span><span>Click to punch</span><span><kbd>Q</kbd> laser eyes</span><span><kbd>R</kbd> call enemies</span><span><kbd>H</kbd> all controls</span></div>
+      <div class="startRow">
+        <button id="startBtn" type="button">Click to play</button>
+        <button id="apBtn" type="button" title="Claude plays your hero for you. Press ` at any time.">Let Claude play</button>
+      </div>
+    </div>
+    <div id="settings" class="settings">
+      <h2>Settings</h2>
+      <label>Police wanted level <input id="setWanted" type="checkbox"></label>
+      <label>Police response <select id="setPolice"><option value="calm">Calm</option><option value="full">Full</option></select></label>
+      <label>Lock onto enemies <input id="setLock" type="checkbox"></label>
+      <label>Difficulty <select id="setDiff"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option></select></label>
+      <label>Music <input id="setMusic" type="range" min="0" max="1" step="0.05"></label>
+      <label>Effects <input id="setFx" type="range" min="0" max="1.5" step="0.05"></label>
+      <label>Look speed <input id="setSens" type="range" min="0.3" max="2.5" step="0.05"></label>
+      <label>Invert up and down <input id="setInvert" type="checkbox"></label>
+      <label>Graphics <select id="setQual"><option value="auto">Auto</option><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option></select></label>
+      <label>Show FPS and stats <input id="setStats" type="checkbox"></label>
+    </div>
+    <div class="hero">
+      <div class="pick" role="group" aria-label="Hero">
+        <button type="button" data-char="0" data-desc="Silver android with twin-eye lasers and every classic power." aria-pressed="true">Sentinel</button>
+        <button type="button" data-char="1" data-desc="Violet mecha with a single red eye beam." aria-pressed="false">Spectre</button>
+        <button type="button" data-char="2" data-desc="Clawed brawler who fights on foot: flips, wall runs, dodges, and wounds that heal as you fight." aria-pressed="false">Rend</button>
+        <button type="button" data-char="3" data-desc="Can't fly. Huge jumps, boulders, a ground pound and rage." aria-pressed="false">Titan</button>
+        <button type="button" data-char="4" data-desc="Iron-masked sorcerer with hex bolts and a ward, who can seize machines." aria-pressed="false">Regent</button>
+        <button type="button" data-char="5" data-desc="Chrome star-rider on a hover skiff: cosmic blasts, healing, and a rift to another reality." aria-pressed="false">Zenith</button>
+        <button type="button" data-char="6" data-desc="Grows into a 17 m giant, or shrinks to the size of a mouse." aria-pressed="false">Magnitude</button>
+        <button type="button" data-char="7" data-desc="Claude's own body: twelve floating rays that fight, shield and rebuild, each with its own job." aria-pressed="false">Claude</button>
+      </div>
+      <p id="heroDesc"></p>
+    </div>
+  </div>
+</div>
+
+<div id="apPrompt" hidden role="dialog" aria-modal="true" aria-labelledby="apTitle">
+  <div class="card panel">
+    <h2 id="apTitle">LET <em>CLAUDE</em> TAKE OVER?</h2>
+    <p>Claude will play <b id="apHero">your hero</b> for you: it picks targets, flies there and wrecks the town with lasers, punches and powers.</p>
+    <p>Your mouse stays free while it plays. Press <kbd>`</kbd> or <kbd>Esc</kbd>, or click <b>Take control</b>, to take back control at any time.</p>
+    <div class="btns"><button id="apAccept" type="button">Accept</button><button id="apOwn" type="button">Accept, in Claude's own body</button><button id="apCancel" type="button">Cancel</button></div>
+  </div>
+</div>
+<div id="apBadge" class="panel" hidden><b>CLAUDE IS PLAYING</b><span id="apStatus"></span><button id="apTakeBack" type="button">Take control <kbd>`</kbd></button></div>
+
+<div id="loading">BUILDING TOWN…</div>
+<script>
+  // Explain plainly when this device can't run the game instead of hanging on the loading screen.
+  (function () {
+    function fail(msg) {
+      var el = document.getElementById('loading');
+      el.hidden = false;
+      el.style.cssText += ';letter-spacing:0;text-align:center;padding:24px;line-height:1.5;font-size:15px;';
+      el.textContent = msg;
+    }
+    var ok = false;
+    try { var c = document.createElement('canvas'); ok = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) {}
+    if (!ok) fail('Rubble Town needs WebGL, which this browser or device has turned off. Try the latest Chrome, Edge, Firefox or Safari on a computer.');
+    window.addEventListener('error', function (e) {
+      if (!window.__game) fail('Rubble Town could not start in this browser (' + (e.message || 'script error') + '). Try the latest Chrome, Edge, Firefox or Safari on a computer.');
+    });
+    setTimeout(function () { if (!window.__game && ok) fail('Rubble Town is taking too long to start. This browser may be too old: try the latest Chrome, Edge, Firefox or Safari on a computer.'); }, 25000);
+  })();
+</script>
+
+<script type="module" src="./src/main.js?v=1798107675"></script>
+
