@@ -15,6 +15,15 @@
 //            distance, keeps dodging, raises its shield and backs off to heal when hurt)
 //   patrol - after it beats every enemy: cruises over the town without wrecking anything, then calls in
 //            the next fight after 10 to 20 seconds
+// It may also change hero when another suits the moment better (a flyer against things in the air, a
+// hero with a town-safe weapon for fights, one that repairs buildings for the lull after a win), and it
+// keeps two last resorts for when a fight truly needs them: Nova when its ultimate is charged and a boss
+// fight is going nowhere or it is badly hurt and swarmed, and Cataclysm (14 s of invulnerability, and the
+// end of everything nearby) only to avoid being taken down. It stops time to get clear of a crowd, to
+// heal, or to pin an enemy too fast to hit.
+// Portals and dimensions are tools too: Regent's Sanctum portal drags small enemies in and banishes them
+// (no harm to the town at all), and Zenith's rift can lead a dangerous fight into the Umbral Reach, then
+// slip home and shut it, leaving the enemies stranded on the far side.
 // A hero can describe its own powers for this brain with kit.ai = { ranged, shield, repair, keep }: key
 // codes for a town-safe ranged weapon, a guard, a building repair, and its preferred fighting distance.
 // Powers from the hero's own kit are fired throughout.
@@ -43,7 +52,7 @@ export class Autopilot {
     this.checkT = 0; this.powerT = 3; this.punchT = 0; this.stuckT = 0; this.picked = 0;
     this.fightT = rnd(35, 60); this.ignoreFoeT = 0;
     this.lastPos = new THREE.Vector3();
-    this.lead = new THREE.Vector3(); this.clock = 0; this.thinkT = 0; this.jinkT = 0; this.droneT = 0; this.stance = 'kite'; this.aiT = 0; this.repairT = 0;
+    this.lead = new THREE.Vector3(); this.clock = 0; this.thinkT = 0; this.jinkT = 0; this.droneT = 0; this.stance = 'kite'; this.aiT = 0; this.repairT = 0; this.heroT = 0; this.fightClock = 0; this.lastResortT = 0; this.frozenFor = 0; this.freezeCool = 0; this.plan = null; this.banishCool = 0; this.riftCool = 0;
     this.status = '';
   }
 
@@ -71,7 +80,8 @@ export class Autopilot {
       for (const k in w) { r -= w[k]; if (r <= 0) { m = k; break; } }
     }
     this.mode = m; this.phase = 0; this.phaseT = 0; this.car = null;
-    if (m === 'fight') { this.T = null; this.goal = null; this.focusId = null; this.thinkT = 0; }
+    if (m === 'fight') { this.plan = null; this.T = null; this.goal = null; this.focusId = null; this.thinkT = 0; this.fightClock = 0; this.bossHp0 = null; }
+    if (m === 'fight' || m === 'patrol') this.heroT = Math.min(this.heroT, 0.5); // a good moment to reconsider the hero
     this.modeT = { scout: rnd(6, 10), siege: rnd(7, 12), orbit: rnd(6, 9), ram: 8, dive: 9, throw: 16, fight: 90, idle: 1, patrol: 1e9 }[m];
     this.orbitDir = Math.random() < 0.5 ? 1 : -1;
     if (m === 'scout' || m === 'patrol') this.pickWaypoint(m === 'patrol');
@@ -178,7 +188,7 @@ export class Autopilot {
       this.fightT -= dt;
       if (this.fightT <= 0) { this.fightT = rnd(50, 90); this.ctx.spawnFoe(); }
       // every enemy beaten: patrol, and call in the next fight soon
-      if (this.mode === 'fight') { this.next('patrol'); this.fightT = rnd(10, 20); }
+      if (this.mode === 'fight' && !this.plan) { this.next('patrol'); this.fightT = rnd(10, 20); if (this.ctx.frozen()) this.ctx.freeze(false); }
     }
     if (this.mode !== 'fight' && this.ctx.health().shieldOn && (this.shieldT = (this.shieldT || 0) - dt) <= 0) { this.ctx.toggleShield(); this.shieldT = 0.6; }
     if (this.modeT <= 0 && this.mode !== 'throw') this.next();
@@ -200,7 +210,7 @@ export class Autopilot {
     else if (M === 'ram') this.doRam(dt);
     else if (M === 'dive') this.doDive(dt);
     else if (M === 'throw') this.doThrow(dt);
-    else if (M === 'fight' && foe) this.doFight(dt);
+    else if (M === 'fight' && (foe || this.plan)) this.doFight(dt);
 
     // unstick: on foot and not getting anywhere, jump
     if (P.pos.distanceTo(this.lastPos) < dt * 1.5 && keys.has('KeyW')) this.stuckT += dt; else this.stuckT = 0;
@@ -305,14 +315,149 @@ export class Autopilot {
     }
     if ((units.length >= 3 || T.threat >= 3) && this.ctx.dronesReady() && (this.droneT -= 0.3) <= 0) { this.ctx.press('Digit6', 80); this.droneT = 12; }
     this.T = T; this.pressure = pressure;
+
+    // last resorts, weighed against what they cost the town
+    this.lastResortT -= 0.3;
+    if (T.threat >= 2) { if (this.bossHp0 == null) this.bossHp0 = T.hp; } // progress against a boss or the Champion
+    const stalled = T.threat >= 2 && this.fightClock > 45 && T.hp > (this.bossHp0 ?? 1) - 0.15;
+    const dire = H.hp < 0.15 && H.shieldE < 0.2 && pressure > 1.5;
+    if (this.lastResortT <= 0) {
+      if (dire && this.ctx.cataReady()) { this.ctx.cataclysm(); this.lastResortT = 20; this.setStatus('last resort · cataclysm'); }
+      else if ((stalled || (H.hp < 0.35 && units.length >= 6)) && this.ctx.novaReady()) { this.ctx.nova(); this.lastResortT = 90; this.setStatus('nova · the fight needed it'); }
+    }
+    // stop time when it buys something: to slip out of a crowd, to heal, or to pin a target that moves
+    // too fast to hit. Released after a few seconds, or as soon as the reason has passed.
+    const fast = this.lead.length() > 25;
+    const wantFreeze = !this.plan && (this.stance === 'break' || this.stance === 'recover' || (fast && T.d < 60)); // frozen enemies can't follow it through a rift
+    if (this.ctx.frozen()) {
+      this.frozenFor += 0.3;
+      if (this.frozenFor > 6 || this.plan || (!wantFreeze && this.frozenFor > 2) || this.ctx.freezeEnergy() < 0.1) { this.ctx.freeze(false); this.freezeCool = 10; }
+      else this.setStatus(`time stopped · ${this.stance === 'recover' ? 'healing' : this.stance === 'break' ? 'getting clear' : `pinning ${T.name}`}`);
+    } else if ((this.freezeCool -= 0.3) <= 0 && wantFreeze && this.ctx.freezeEnergy() > 0.5) { this.ctx.freeze(true); this.frozenFor = 0; }
+    this.choosePlan(units, H, stalled);
+    if (!this.plan) this.pickHero(units, H);
+  }
+
+  // Bigger moves that use portals and other dimensions, chosen when they beat fighting it out here.
+  choosePlan(units, H, stalled) {
+    const c = this.ctx;
+    this.banishCool -= 0.3; this.riftCool -= 0.3;
+    if (this.plan || c.pocketInside() || c.riftInside()) return;
+    const me = c.player.pos;
+    // banish: two or more small enemies (or one dummy/flyer) close by, and Regent can open the Sanctum
+    const near = c.banishable().filter((p) => p.distanceTo(me) < 22);
+    const regent = c.heroOf('regent');
+    if (this.banishCool <= 0 && regent >= 0 && near.length >= 2 && !c.pocketOpen()) {
+      const ctr = near.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(near.length);
+      this.plan = { kind: 'banish', phase: 0, t: 0, at: ctr }; this.banishCool = 18;
+      return;
+    }
+    // strand: something big, a crowd, or a fight going nowhere; lead it into the Reach and leave it there
+    const zen = c.heroOf('zenith');
+    const big = units.some((u) => u.threat >= 3);
+    if (this.riftCool <= 0 && zen >= 0 && c.riftReady() && (big || units.length >= 6 || stalled) && H.hp > 0.35) {
+      this.plan = { kind: 'strand', phase: 0, t: 0 }; this.riftCool = 90;
+    }
+  }
+
+  // carrying out a plan; returns false when there is none (or it has ended) so normal fighting resumes
+  doPlan(dt) {
+    const P = this.plan; if (!P) return false;
+    const c = this.ctx, { keys, player: pl } = c;
+    P.t += dt;
+    if (P.kind === 'banish') {
+      const regent = c.heroOf('regent');
+      if (c.heroIndex() !== regent) { c.setHero(regent); this.heroT = 20; }
+      if (P.phase === 0) {
+        // face the cluster from 8-14 m away, then open the portal between us
+        this.setStatus('opening a portal to banish them');
+        const turn = this.look(P.at, 6, dt), d = this.dist(P.at);
+        if (d > 14) keys.add('KeyW'); else if (d < 8) keys.add('KeyS');
+        this.hold(P.at.y + 1, 2);
+        if ((turn < 0.15 && d <= 15) || P.t > 4) { c.press('KeyL', 80); P.phase = 1; P.t = 0; }
+      } else {
+        // hold still beside it while it drags them in, still lasering anything with a clear line
+        this.setStatus('banishing them to the Sanctum');
+        const units = c.enemies(); const T = units.sort((a, b) => a.p.distanceTo(pl.pos) - b.p.distanceTo(pl.pos))[0];
+        if (T) { this.look(T.p, 6, dt); c.mouse.r = c.clearShot(new THREE.Vector3(pl.pos.x, pl.pos.y + 1.6, pl.pos.z), T.p) && !c.aimHitsTown(); }
+        if (!c.pocketOpen() || P.t > 14 || !T) { this.plan = null; this.heroT = 0.5; }
+      }
+      return true;
+    }
+    if (P.kind === 'strand') {
+      const zen = c.heroOf('zenith');
+      if (c.heroIndex() !== zen && P.phase < 3) { c.setHero(zen); this.heroT = 20; }
+      if (P.phase === 0) { this.setStatus('opening a rift to lead them away'); c.press('KeyL', 80); P.phase = 1; P.t = 0; return true; }
+      if (P.phase === 1 || P.phase === 3) {
+        // fly into the mouth on this side: in (phase 1) or home (phase 3)
+        const wantInside = P.phase === 1;
+        if (c.riftInside() === wantInside) { P.phase++; P.t = 0; return true; }
+        const m = c.riftMouth();
+        if (!m) {
+          // it closed on us: open a fresh way home (once it has reformed)
+          if (P.phase === 3 && !P.reopened && P.t > 1.8) { c.press('KeyL', 80); P.reopened = true; }
+          if (P.t > 6) this.plan = null;
+          return true;
+        }
+        this.setStatus(wantInside ? 'leading them into the Umbral Reach' : 'slipping home through the rift');
+        // line up first, then go straight in: flying at it while still turning just orbits the mouth
+        const turn = this.look(m, 10, dt), d = this.dist(m);
+        if (turn < 0.2 || d > 25) keys.add('KeyW');
+        else if (pl.vel.length() > 6) keys.add('KeyS'); // brake and re-aim
+        if (P.t > 12) this.plan = null; // couldn't reach it
+        return true;
+      }
+      if (P.phase === 2) {
+        // in the Reach: wait by the mouth for them to follow (fighting is free here, it isn't our town)
+        this.setStatus('in the Reach · waiting for them to follow');
+        const units = c.enemies();
+        if (units.length) { this.look(units[0].p, 6, dt); c.mouse.r = true; }
+        if ((units.length && P.t > 4) || P.t > 10) { P.phase = 3; P.t = 0; }
+        return true;
+      }
+      if (P.phase === 4) {
+        // home: shut it behind us, stranding whatever followed
+        if (c.riftOpen()) c.press('KeyL', 80);
+        this.setStatus('rift shut · they are stranded');
+        this.plan = null; this.heroT = 0.5;
+        return true;
+      }
+    }
+    this.plan = null; return false;
+  }
+
+  // Which hero suits this moment? Scored on: flight (vital when enemies are in the air or it is
+  // swarmed on the ground), a weapon that can't hurt the town, a guard, armour, healing when hurt,
+  // and building repair in a lull. It only switches for a clear gain, and not too often.
+  pickHero(units, H, step = 0.3) {
+    if ((this.heroT -= step) > 0) return;
+    this.heroT = 20;
+    const air = units ? units.some((u) => u.p.y > 12) : false;
+    const lull = !units || !units.length;
+    const score = (k) => {
+      let s = 0;
+      if (k.canFly) s += air ? 4 : 1.5;
+      else if (air) s -= 4;
+      if (k.ai?.ranged) s += lull ? 0 : 3;
+      if (k.ai?.shield) s += lull ? 0 : 1;
+      if (k.ai?.repair && lull) s += 3;
+      s += (1 - (k.armor ?? 1)) * 3; // lower armour multiplier = takes less damage
+      if (k.regen && H.hp < 0.6) s += 1.5;
+      return s;
+    };
+    const list = this.ctx.heroes(), cur = this.ctx.heroIndex();
+    let best = cur, bs = score(list[cur].kit) + 1.5; // switching has a cost: it needs a clear gain
+    for (const h of list) { const sc = score(h.kit); if (sc > bs) { bs = sc; best = h.i; } }
+    if (best !== cur) this.ctx.setHero(best);
   }
 
   doFight(dt) {
     const { keys, mouse, player: P } = this.ctx;
-    this.clock += dt; this.thinkT -= dt;
+    this.clock += dt; this.thinkT -= dt; this.fightClock += dt;
     const units = this.ctx.enemies();
-    if (!units.length) return;
+    if (!units.length) { if (this.plan) this.doPlan(dt); return; }
     if (this.thinkT <= 0 || !this.T || !units.some((u) => u.id === this.T.id)) { this.think(units); this.thinkT = 0.3; }
+    if (this.plan && this.doPlan(dt)) return;
     const T = units.find((u) => u.id === this.T.id) || this.T;
     this.target.copy(T.p); this.hasTarget = true;
     const d = this.dist(T.p);
@@ -346,6 +491,7 @@ export class Autopilot {
   doScout(dt) {
     const { keys, player: P } = this.ctx;
     // a lull after a win: a hero that can repair buildings (kit.ai.repair) puts the town back together
+    if (this.mode === 'patrol') this.pickHero(null, this.ctx.health(), dt);
     const AI = this.ctx.kit().ai;
     if (this.mode === 'patrol' && AI?.repair && (this.repairT -= dt) <= 0) { this.ctx.press(AI.repair, 80); this.repairT = 4; this.setStatus('patrolling · repairing the town'); }
     // look where it's going, with the odd glance around

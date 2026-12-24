@@ -1514,7 +1514,8 @@ const ap = new Autopilot({
       const big = (r.S || 1) > 3;
       out.push({ id: r, p, hp: r.max ? r.hp / r.max : 1, threat: big ? 3 : 2, radius: big ? (r.S || 4) * 1.2 : 1.2, name: r.name ? r.name.charAt(0) + r.name.slice(1).toLowerCase() : 'the enemy' });
     }
-    return out.filter((u) => u.p.y < 150 && u.hp > 0); // not chasing a jet into the stratosphere
+    const side = inRift(player.pos.x, player.pos.z);
+    return out.filter((u) => u.p.y < 150 && u.hp > 0 && inRift(u.p.x, u.p.z) === side); // not chasing a jet into the stratosphere, nor anything stranded beyond the rift
   },
   enemyPos(out) {
     let best = null, bd = 220;
@@ -1530,6 +1531,26 @@ const ap = new Autopilot({
     picker.opts.forEach((u, i) => { const r = rank.indexOf(u.id); const rr = r < 0 ? 50 : r; if (rr < br) { br = rr; bi = i; } });
     pickUpgrade(bi);
   },
+  // hero switching and the two last resorts, for the brain to weigh
+  heroes: () => CHAR_TYPES.map((_, i) => { const c = getChar(i); return { i, name: c.name, kit: c.kit }; }),
+  heroIndex: () => charIdx,
+  setHero(i) { if (i === charIdx) return; setCharacter(i); banner('CLAUDE', `switched to ${robot.name}`, 1.4); },
+  novaReady: () => ult.k >= 1 && !ult.lock && !pocket.inside,
+  nova() { if (ult.k >= 1) { ult.k = 0; banner('NOVA', 'Claude judged it necessary', 1.6); nuke(chestPos(new THREE.Vector3())); } },
+  // portals and dimensions: Regent's Sanctum portal banishes small enemies; Zenith's rift strands them in the Reach
+  heroOf: (id) => CHAR_TYPES.findIndex((_, i) => getChar(i).kit.id === id),
+  banishable: () => (pocket.inside || rift.inside ? [] : pocket.g.pullTargets().filter((T) => T.label !== 'tank' && T.label !== 'police').map((T) => T.pos)),
+  pocketOpen: () => pocket.portals.some((P) => P.side === 'town' && !P.closing),
+  pocketInside: () => pocket.inside,
+  riftInside: () => rift.inside,
+  riftOpen: () => rift.open,
+  riftReady: () => !rift.a && rift.cd <= 0 && !pocket.inside,
+  riftMouth: () => { if (!rift.a || rift.a.closing) return null; const side = rift.inside ? 1 : 0; return (rift.a.side === side ? rift.a : rift.b).p; }, // the mouth on this side
+  frozen: () => tf.on,
+  freezeEnergy: () => tf.energy ?? 1,
+  freeze(on) { if (on) freezeOn(); else freezeOff(); },
+  cataReady: () => !cata.on && cata.cool <= 0 && !pocket.inside,
+  cataclysm() { cataclysm(); },
   aimHitsTown: () => aim.kind === 'voxel' || aim.kind === 'car', // the crosshair is on a building or a parked car
   press(code, ms) { dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms); },
   primary(down) { if (down) onPrimaryDown(); else onPrimaryUp(); },
