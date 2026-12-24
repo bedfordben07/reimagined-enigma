@@ -2,6 +2,19 @@
 
 Notable changes to Rubble Town.
 
+## 2026-12-24 · Looking around
+
+### Fixed
+- **The camera can always be turned.** Where the browser won't hold the mouse, the camera used to stop as soon as the cursor reached the edge of the window. Now resting the cursor against an edge keeps turning, and the first few clicks ask for the mouse again.
+- On browsers that don't report mouse movement, such as older iPads, the first movement broke the camera for good.
+- With lock-on switched on, a slow look on a trackpad was ignored. It now frees the camera, and so do the arrow keys.
+- Moving the cursor over the pause menu no longer turns the camera behind it.
+
+### Added
+- Scroll with two fingers to look around. It works everywhere and never runs out of room.
+- Drag a finger to look on a touchscreen.
+- The start screen and the controls sheet (H) say how to look.
+
 ## 2026-12-24 · Let Claude play: a tactical brain
 
 ### Changed

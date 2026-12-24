@@ -26,14 +26,15 @@ export class LockOn {
     }
     return best;
   }
-  // the mouse moved this many pixels: small movements are ignored, a real swipe frees the camera for a moment
-  look(px) { if (!this.target) return; this.swipe += px; if (this.swipe > 90) this.free = 0.45; }
+  // the mouse moved this many pixels: small movements are ignored, a real swipe, or a slow steady
+  // one on a trackpad, frees the camera for a moment
+  look(px) { if (!this.target) return; this.swipe += px; if (this.swipe > 45) this.free = 0.45; }
   clear() { this.target = null; this.free = 0; this.swipe = 0; this.findT = 0; }
 
   update(dt) {
     if (!this.g.enabled()) { if (this.target) this.clear(); return; }
     const P = this.g.player, eye = this.g.eye(new THREE.Vector3());
-    this.swipe = Math.max(0, this.swipe - dt * 220);
+    this.swipe = Math.max(0, this.swipe - dt * 60);
     if (this.target && (!this.target.pos(_p) || _p.distanceTo(eye) > KEEP)) { this.target = null; this.findT = 0; }
     if (!this.target) { this.findT -= dt; if (this.findT <= 0) { this.findT = 0.2; this.target = this._best(); this.chosen = false; } if (!this.target) return; }
     // a police car will do until a robot turns up, unless you swiped over to it yourself
