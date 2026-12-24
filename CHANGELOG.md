@@ -11,6 +11,7 @@ Notable changes to Rubble Town.
 - **The Sanctum** (Regent's dimension): a swirling green sky round a black star, paved islands with glowing script, broken columns, chains, falls of light, crystals, braziers with real flames, and a carved throne under a floating stone ring. The town far below no longer shows through.
 - **The Umbral Reach** (Zenith's dimension): a floor of cracked black glass that mirrors the sky, with light running along the cracks from the throne. A storm-banded ringed planet, a black sun, a ring of mountains, spired towers with pointed windows, and crystal thickets with light inside them. The Sovereign's throne, crown and ground spikes match.
 - Portals show the sky of the place they lead to, with arcs of energy licking round the edge.
+
 ## 2026-12-24 · Looking around
 
 ### Fixed
