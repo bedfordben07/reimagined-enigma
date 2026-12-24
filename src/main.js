@@ -1497,16 +1497,40 @@ addEventListener('mousemove', (e) => {
 // control), H, Q, O and 8.
 const ap = new Autopilot({
   player, keys, mouse, vox, kit,
-  enemyPos(out) {
-    let best = null, bd = 150;
+  // every enemy unit it could fight, for its tactical planner: where it is, how hurt, how dangerous, how big
+  enemies() {
+    const out = [];
     for (const e of enemies) {
       const r = e.ref; if (!r || r.dead || r.active === false) continue;
-      const p = r.chest ? r.chest(out.clone()) : (r.pos || r.group?.position || r.root?.position);
-      if (!p || p.y > 150) continue; // not chasing a jet into the stratosphere
-      const dd = p.distanceTo(player.pos); if (dd < bd) { bd = dd; best = p; }
+      if (e.kind === 'swarm') { for (const b of r.bots || []) out.push({ id: b, p: b.p, hp: Math.max(0, b.hp) / 30, threat: 0.5, radius: 0.5, name: 'the swarm', small: true }); continue; }
+      if (e.kind === 'hounds') { for (const d of r.dogs || []) out.push({ id: d, p: d.p, hp: Math.max(0, d.hp) / 140, threat: 1, radius: 0.8, name: 'the hounds', small: true }); continue; }
+      if (e.kind === 'dummy') {
+        if (r.ko) continue; // knocked out counts as beaten
+        out.push({ id: r, p: r.chest(new THREE.Vector3()), hp: r.hp / (r.v?.hp || 260), threat: r.adapt ? 2 : 1.4, radius: 0.8, name: r.adapt ? 'the Champion' : 'the dummy' });
+        continue;
+      }
+      const p = r.chest ? r.chest(new THREE.Vector3()) : (r.pos || r.group?.position || r.root?.position);
+      if (!p) continue;
+      const big = (r.S || 1) > 3;
+      out.push({ id: r, p, hp: r.max ? r.hp / r.max : 1, threat: big ? 3 : 2, radius: big ? (r.S || 4) * 1.2 : 1.2, name: r.name ? r.name.charAt(0) + r.name.slice(1).toLowerCase() : 'the enemy' });
     }
+    return out.filter((u) => u.p.y < 150 && u.hp > 0); // not chasing a jet into the stratosphere
+  },
+  enemyPos(out) {
+    let best = null, bd = 220;
+    for (const u of this.enemies()) { const dd = u.p.distanceTo(player.pos); if (dd < bd) { bd = dd; best = u.p; } }
     return best ? out.copy(best) : null;
   },
+  dronesReady: () => !drones || !drones.length,
+  // the upgrade picker after a win: it chooses for itself, survival first (its brief is to avoid damage)
+  upgradeChoice() {
+    if (!picker.open) return;
+    const rank = ['deflector', 'aegis', 'plating', 'nanite', 'heavy', 'leech', 'quick', 'thrust', 'reactor', 'adrenaline', 'thorns', 'wind', 'breaker', 'swarm'];
+    let bi = 0, br = 1e9;
+    picker.opts.forEach((u, i) => { const r = rank.indexOf(u.id); const rr = r < 0 ? 50 : r; if (rr < br) { br = rr; bi = i; } });
+    pickUpgrade(bi);
+  },
+  aimHitsTown: () => aim.kind === 'voxel' || aim.kind === 'car', // the crosshair is on a building or a parked car
   press(code, ms) { dispatchEvent(new KeyboardEvent('keydown', { code })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code })), ms); },
   primary(down) { if (down) onPrimaryDown(); else onPrimaryUp(); },
   cars, grab: () => tryGrab(), throwHeld: () => throwDummy(),
@@ -1516,6 +1540,11 @@ const ap = new Autopilot({
     spawnChoice(pick[0]); banner('CLAUDE', `called in ${pick[1]}`, 1.6);
   },
   onStatus(t) { const el = $('apStatus'); if (el) el.textContent = t; },
+  // for fighting without taking damage or doing any to the town
+  health: () => ({ hp: game.php / game.pmax, shieldOn: shield.on, shieldE: shield.e }),
+  toggleShield() { dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit5' })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit5' })), 60); },
+  drop() { if (player.holdingCar) { cars.release(player.holdingCar, new THREE.Vector3(), null); player.holdingCar = null; player.holding = false; } },
+  clearShot(from, to) { const d = new THREE.Vector3().subVectors(to, from); const len = d.length(); if (len < 0.5) return true; d.divideScalar(len); return !vox.raycast(from, d, Math.max(0, len - 1)); },
 });
 const apPrompt = { open: false };
 function askTakeover() {

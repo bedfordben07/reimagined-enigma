@@ -2,6 +2,14 @@
 
 Notable changes to Rubble Town.
 
+## 2026-12-24 · Let Claude play: a tactical brain
+
+### Changed
+- **Claude fights with a plan, not one objective at a time.** Several times a second it weighs every enemy at once (how dangerous, how close, how hurt, whether it can be shot without hitting a building, and how it is moving, so its shots are led) along with its own health, its shield energy and whether it is being swarmed. From that it picks a stance (finish off a weak enemy, kite at range, thin out a pack, break out when crowded, or back off to heal), a target, and the best firing position from dozens it scores for range, a clear line of fire, distance from the other enemies and a path that doesn't fly through walls. The badge shows the plan, for example "picking off the hounds · clear shot".
+- **It avoids damage in fights.** None to the town: no rams, dives, thrown cars or area powers while enemies are about, and the laser only fires when the line to the target and the crosshair are both clear of buildings. As little as possible to itself: it keeps its distance, jinks when anything is close or it takes a hit, raises the shield when pressed and sends in drones when outnumbered.
+- **After it beats every enemy it patrols** above the rooftops without wrecking anything, picks an upgrade (survival first), and calls in the next fight after 10 to 20 seconds. Knocked-out dummies now count as beaten.
+- Heroes can describe their powers to it with `kit.ai = { ranged, shield, repair, keep }` (a town-safe weapon, a guard, a building repair for lulls, and a preferred fighting distance).
+
 ## 2026-12-24
 
 ### Added

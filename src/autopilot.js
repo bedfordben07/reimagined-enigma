@@ -9,7 +9,14 @@
 //   ram    - climb to a tower's mid height and boost straight through it
 //   dive   - climb high above a target and dive bomb it, punching on arrival
 //   throw  - fly down to a parked car, lift it, carry it up and hurl it at a building
-//   fight  - go after enemies; now and then it picks a fight itself by calling one in
+//   fight  - go after enemies; now and then it picks a fight itself by calling one in. In a fight it
+//            avoids damage: none to the town (no rams, dives, thrown cars or area powers, and its lasers
+//            fire only with a clear line to the enemy) and as little as it can to itself (it keeps its
+//            distance, keeps dodging, raises its shield and backs off to heal when hurt)
+//   patrol - after it beats every enemy: cruises over the town without wrecking anything, then calls in
+//            the next fight after 10 to 20 seconds
+// A hero can describe its own powers for this brain with kit.ai = { ranged, shield, repair, keep }: key
+// codes for a town-safe ranged weapon, a guard, a building repair, and its preferred fighting distance.
 // Powers from the hero's own kit are fired throughout.
 import * as THREE from 'three';
 
@@ -18,13 +25,14 @@ const MOVE_KEYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'KeyC', 'ShiftLeft']
 const SKIP = new Set(['X', 'B', 'U', 'L', '7', 'Space', 'C']);
 const STATUS = {
   scout: 'scouting the town', siege: 'tearing into a building', orbit: 'circling and cutting', ram: 'ramming through a tower',
-  dive: 'dive bombing', throw: 'throwing a car', fight: 'fighting', idle: 'catching its breath',
+  dive: 'dive bombing', throw: 'throwing a car', fight: 'fighting', idle: 'catching its breath', patrol: 'patrolling',
 };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export class Autopilot {
-  // ctx: { player, keys, mouse, vox, cars, kit(), enemyPos(out) -> Vector3|null, press(code, ms), primary(down),
-  //        grab(), throwHeld(), spawnFoe(), onStatus(text) }
+  // ctx: { player, keys, mouse, vox, cars, kit(), enemies() -> [{ id, p, hp 0..1, threat, radius, name, small }], enemyPos(out) -> Vector3|null, dronesReady(), press(code, ms), primary(down),
+  //        grab(), throwHeld(), spawnFoe(), onStatus(text), health() -> { hp 0..1, shieldOn, shieldE 0..1 },
+  //        toggleShield(), drop(), clearShot(from, to) -> true when no building is in the way }
   constructor(ctx) {
     this.ctx = ctx;
     this.on = false;
@@ -35,6 +43,7 @@ export class Autopilot {
     this.checkT = 0; this.powerT = 3; this.punchT = 0; this.stuckT = 0; this.picked = 0;
     this.fightT = rnd(35, 60); this.ignoreFoeT = 0;
     this.lastPos = new THREE.Vector3();
+    this.lead = new THREE.Vector3(); this.clock = 0; this.thinkT = 0; this.jinkT = 0; this.droneT = 0; this.stance = 'kite'; this.aiT = 0; this.repairT = 0;
     this.status = '';
   }
 
@@ -62,9 +71,10 @@ export class Autopilot {
       for (const k in w) { r -= w[k]; if (r <= 0) { m = k; break; } }
     }
     this.mode = m; this.phase = 0; this.phaseT = 0; this.car = null;
-    this.modeT = { scout: rnd(6, 10), siege: rnd(7, 12), orbit: rnd(6, 9), ram: 8, dive: 9, throw: 16, fight: rnd(18, 28), idle: 1 }[m];
+    if (m === 'fight') { this.T = null; this.goal = null; this.focusId = null; this.thinkT = 0; }
+    this.modeT = { scout: rnd(6, 10), siege: rnd(7, 12), orbit: rnd(6, 9), ram: 8, dive: 9, throw: 16, fight: 90, idle: 1, patrol: 1e9 }[m];
     this.orbitDir = Math.random() < 0.5 ? 1 : -1;
-    if (m === 'scout') this.pickWaypoint();
+    if (m === 'scout' || m === 'patrol') this.pickWaypoint(m === 'patrol');
     else if (m === 'ram') this.pickBuilding(60, 220);
     else if (m === 'throw') { this.car = this.nearestCar(140); if (!this.car) return this.next('siege'); }
     else if (m !== 'fight') this.pickBuilding(0, 140);
@@ -103,12 +113,12 @@ export class Autopilot {
     this.hasTarget = false; return false;
   }
 
-  pickWaypoint() {
+  pickWaypoint(high) {
     const { vox, player } = this.ctx;
     // somewhere new inside the town's footprint, at least 80 m away
     for (let i = 0; i < 20; i++) {
       const x = vox.ox + rnd(0.05, 0.7) * vox.nx * 0.5, z = vox.oz + rnd(0.05, 0.95) * vox.nz * 0.5; // 0.5 m voxels
-      this.way.set(x, rnd(28, 55), z);
+      this.way.set(x, high ? rnd(72, 90) : rnd(28, 55), z); // patrols fly above the rooftops
       if (Math.hypot(x - player.pos.x, z - player.pos.z) > 80) break;
     }
   }
@@ -153,18 +163,24 @@ export class Autopilot {
     for (const k of MOVE_KEYS) keys.delete(k);
     mouse.r = false;
     this.modeT -= dt; this.phaseT += dt; this.checkT -= dt;
+    if ((this.upgT = (this.upgT ?? 1.5) - dt) <= 0) { this.ctx.upgradeChoice?.(); this.upgT = 1.5; }
 
-    // enemies take priority; when the town has been quiet a while it picks a fight of its own
-    // after a long fight it breaks off for a while to do something else (some foes can't be beaten)
+    // enemies take priority; when the town has been quiet a while it picks a fight of its own.
+    // A fight that drags on 90 s (some foes can't be beaten) is broken off for a patrol.
     this.ignoreFoeT -= dt;
     const foe = this.ctx.enemyPos(new THREE.Vector3());
-    if (foe && this.ignoreFoeT <= 0 && this.mode !== 'fight' && this.mode !== 'throw') this.next('fight');
-    if (this.mode === 'fight' && this.modeT <= 0) { this.ignoreFoeT = rnd(12, 20); this.next(); }
+    if (foe && this.ignoreFoeT <= 0 && this.mode !== 'fight') {
+      if (this.mode === 'throw' && P.holding) this.ctx.drop(); // set the car down rather than hurl it at a building
+      this.next('fight');
+    }
+    if (this.mode === 'fight' && this.modeT <= 0) { this.ignoreFoeT = rnd(15, 25); this.next('patrol'); this.fightT = rnd(10, 20); }
     if (!foe) {
       this.fightT -= dt;
       if (this.fightT <= 0) { this.fightT = rnd(50, 90); this.ctx.spawnFoe(); }
-      if (this.mode === 'fight') this.next();
+      // every enemy beaten: patrol, and call in the next fight soon
+      if (this.mode === 'fight') { this.next('patrol'); this.fightT = rnd(10, 20); }
     }
+    if (this.mode !== 'fight' && this.ctx.health().shieldOn && (this.shieldT = (this.shieldT || 0) - dt) <= 0) { this.ctx.toggleShield(); this.shieldT = 0.6; }
     if (this.modeT <= 0 && this.mode !== 'throw') this.next();
     else if (this.mode === 'throw' && this.modeT <= 0) { if (P.holding) this.ctx.throwHeld(); this.next(); }
 
@@ -178,16 +194,13 @@ export class Autopilot {
 
     this.fly();
     const M = this.mode;
-    if (M === 'scout') this.doScout(dt);
+    if (M === 'scout' || M === 'patrol') this.doScout(dt);
     else if (M === 'siege') this.doSiege(dt);
     else if (M === 'orbit') this.doOrbit(dt, this.target);
     else if (M === 'ram') this.doRam(dt);
     else if (M === 'dive') this.doDive(dt);
     else if (M === 'throw') this.doThrow(dt);
-    else if (M === 'fight' && foe) {
-      this.target.copy(foe); this.hasTarget = true;
-      if (this.phaseT % 8 < 4.5) this.doSiege(dt); else this.doOrbit(dt, foe);
-    }
+    else if (M === 'fight' && foe) this.doFight(dt);
 
     // unstick: on foot and not getting anywhere, jump
     if (P.pos.distanceTo(this.lastPos) < dt * 1.5 && keys.has('KeyW')) this.stuckT += dt; else this.stuckT = 0;
@@ -202,25 +215,149 @@ export class Autopilot {
 
     // powers from the hero's own kit, every few seconds, when something is in front of it
     this.powerT -= dt;
-    if (this.powerT <= 0 && this.hasTarget && M !== 'scout' && M !== 'throw' && this.dist(this.target) < 90) {
+    if (this.powerT <= 0 && this.hasTarget && !['scout', 'patrol', 'throw', 'fight'].includes(M) && this.dist(this.target) < 90) {
       const kitKeys = (K.hud || []).map(([k]) => k).filter((k) => !SKIP.has(k) && (!K.allowed || /^[0-9]$/.test(k) || K.allowed.has('Key' + k)));
       if (kitKeys.length) { const k = kitKeys[Math.floor(Math.random() * kitKeys.length)]; this.ctx.press(/^[0-9]$/.test(k) ? 'Digit' + k : 'Key' + k, 250); }
       this.powerT = rnd(2.5, 6);
     }
   }
 
+  // ------------------------------------------------------------ the tactical brain
+  // A fight is not one objective at a time. Every few tenths of a second it weighs everything at once:
+  //  - every enemy: how dangerous it is, how close, how hurt (finish the weak ones), whether it can be shot
+  //    without hitting a building, and how it is moving (shots are led)
+  //  - itself: health, shield energy, whether it is being swarmed
+  //  - the ground: a scored set of firing positions around the target, rated for range, a clear line of
+  //    fire, distance from every other enemy, a clean flight path (no flying through walls) and the cost
+  //    of getting there
+  // and from those picks a stance (press, kite, thin the pack, break out, recover), a target, a position,
+  // and which of its safe tools to use (laser, punches up close, shield, drones). The badge shows the plan.
+  think(units) {
+    const { player: P, vox } = this.ctx;
+    const H = this.ctx.health(), me = P.pos;
+    const eye = new THREE.Vector3(me.x, me.y + 1.6, me.z);
+    // threat and priority for every unit
+    let pressure = 0, smalls = 0;
+    for (const u of units) {
+      u.d = u.p.distanceTo(me);
+      u.clear = this.ctx.clearShot(eye, u.p);
+      u.danger = u.threat * (1 + 30 / (u.d + 5));
+      if (u.d < 15) pressure += u.threat;
+      if (u.small) smalls++;
+      u.score = u.danger + (1 - u.hp) * 2.2 + (u.clear ? 1 : 0) - u.d / 70 + (u.id === this.focusId ? 1.2 : 0); // finish the weak, stick with a target
+    }
+    units.sort((a, b) => b.score - a.score);
+    const T = units[0];
+    this.focusId = T.id; this.focusName = T.name;
+    // lead the target: its velocity since the last think
+    const now = this.clock;
+    if (this.lastT && this.lastT.id === T.id && now > this.lastT.t) this.lead.subVectors(T.p, this.lastT.p).divideScalar(now - this.lastT.t).clampLength(0, 60);
+    else this.lead.set(0, 0, 0);
+    this.lastT = { id: T.id, p: T.p.clone(), t: now };
+
+    // stance
+    if (H.hp < 0.3 || (this.stance === 'recover' && H.hp < 0.6)) this.stance = 'recover';
+    else if (pressure > 3.5 || (pressure > 2 && H.hp < 0.5)) this.stance = 'break';
+    else if (T.hp < 0.25 && pressure < 1.5 && H.hp > 0.6 && !T.small) this.stance = 'press';
+    else if (smalls >= 4) this.stance = 'thin';
+    else this.stance = 'kite';
+    const AI = this.ctx.kit().ai || {};
+    const keep = AI.keep || 22;
+    const band = { press: [5, 10], kite: [keep - 6, keep + 6], thin: [Math.max(8, keep - 10), keep], break: [30, 45], recover: [45, 70] }[this.stance];
+    const r0 = T.radius + band[0], r1 = T.radius + band[1];
+
+    // firing positions around the target, scored
+    const K = this.ctx.kit(), flies = K.canFly;
+    let best = null, bestS = -1e9;
+    const c = new THREE.Vector3(), dir = new THREE.Vector3();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      for (const r of [r0, (r0 + r1) / 2, r1]) {
+        for (const h of flies ? [3, 12, 24] : [0]) {
+          c.set(T.p.x + Math.sin(a) * r, flies ? Math.max(2, T.p.y + h) : Math.max(0.2, me.y), T.p.z + Math.cos(a) * r);
+          if (vox.solidAt(c.x, c.y, c.z) || vox.solidAt(c.x, c.y + 1.5, c.z)) continue; // inside a building
+          let sc = 0;
+          sc += this.ctx.clearShot(c, T.p) ? 4 : -3; // a shot that can't hit the town
+          for (const u of units) if (u !== T) sc -= u.threat * 14 / (c.distanceTo(u.p) + 3); // away from the rest
+          const travel = c.distanceTo(me); sc -= travel / 35;
+          if (travel > 2) { dir.subVectors(c, eye).divideScalar(travel); if (vox.raycast(eye, dir, travel)) sc -= 4; } // don't fly through walls to get there
+          if (this.stance === 'recover' || this.stance === 'break') sc += Math.min(...units.map((u) => c.distanceTo(u.p))) / 8;
+          if (this.goal && c.distanceTo(this.goal) < 4) sc += 1.5; // don't dither between equal spots
+          if (sc > bestS) { bestS = sc; best = c.clone(); }
+        }
+      }
+    }
+    this.goal = best || this.goal || me.clone();
+
+    const plan = { press: `finishing off ${T.name}`, kite: `focusing ${T.name}`, thin: `picking off ${T.name}`, break: 'breaking out, too many close', recover: 'backing off to heal' }[this.stance];
+    this.setStatus(this.stance === 'recover' || this.stance === 'break' ? `${plan} · shield up` : `${plan} · ${T.clear ? 'clear shot' : 'moving for a clear shot'}`);
+
+    // tools: shield when pressed or hurt; drones when outnumbered or up against something big
+    const wantShield = H.shieldE > 0.15 && (this.stance === 'recover' || this.stance === 'break' || H.hp < 0.55 || pressure > 1.5);
+    if (wantShield !== H.shieldOn) this.ctx.toggleShield();
+    // a hero that describes its own powers (kit.ai) gets them used where they fit:
+    // ranged = a weapon that can't hurt the town, fired whenever a target is in reach;
+    // shield = its own guard, for when it is hurt or under heavy fire
+    this.aiT -= 0.3;
+    if (this.aiT <= 0) {
+      if (AI.shield && (H.hp < 0.45 || pressure > 2.5 || this.stance === 'break')) { this.ctx.press(AI.shield, 80); this.aiT = 3; }
+      else if (AI.ranged && T.d < 90 && this.stance !== 'recover') { this.ctx.press(AI.ranged, 80); this.aiT = 1.5; }
+    }
+    if ((units.length >= 3 || T.threat >= 3) && this.ctx.dronesReady() && (this.droneT -= 0.3) <= 0) { this.ctx.press('Digit6', 80); this.droneT = 12; }
+    this.T = T; this.pressure = pressure;
+  }
+
+  doFight(dt) {
+    const { keys, mouse, player: P } = this.ctx;
+    this.clock += dt; this.thinkT -= dt;
+    const units = this.ctx.enemies();
+    if (!units.length) return;
+    if (this.thinkT <= 0 || !this.T || !units.some((u) => u.id === this.T.id)) { this.think(units); this.thinkT = 0.3; }
+    const T = units.find((u) => u.id === this.T.id) || this.T;
+    this.target.copy(T.p); this.hasTarget = true;
+    const d = this.dist(T.p);
+
+    // aim, leading a moving target a little
+    const aimAt = new THREE.Vector3().copy(T.p).addScaledVector(this.lead, Math.min(0.25, d / 200));
+    const turn = this.look(aimAt, 7, dt), facing = turn < 0.3;
+
+    // move to the chosen position: world offset turned into the camera's forward/right/up keys
+    const off = new THREE.Vector3().subVectors(this.goal, P.pos);
+    const fx = Math.sin(P.camYaw), fz = Math.cos(P.camYaw);
+    const fwd = off.x * fx + off.z * fz, right = -off.x * fz + off.z * fx; // rightH = (-cos, 0, sin)
+    if (fwd > 2) keys.add('KeyW'); else if (fwd < -2) keys.add('KeyS');
+    if (right > 2) keys.add('KeyD'); else if (right < -2) keys.add('KeyA');
+    if (P.flying) { if (off.y > 1.5) keys.add('Space'); else if (off.y < -1.5) keys.add('KeyC'); }
+    // and never a sitting duck: jink when anything is close or after taking a hit
+    const H = this.ctx.health();
+    if (this.lastHp != null && H.hp < this.lastHp - 0.005) this.jinkT = Math.min(this.jinkT, 0.05);
+    this.lastHp = H.hp;
+    if ((this.jinkT -= dt) <= 0) { this.orbitDir = -this.orbitDir; this.jinkT = rnd(0.6, 1.4); }
+    if (this.pressure > 0.5 || this.stance === 'break') { keys.delete('KeyA'); keys.delete('KeyD'); keys.add(this.orbitDir > 0 ? 'KeyD' : 'KeyA'); }
+
+    // attack only when it is safe for the town: laser with a clear line, punches only point blank
+    const eye = new THREE.Vector3(P.pos.x, P.pos.y + 1.6, P.pos.z);
+    const clear = this.ctx.clearShot(eye, T.p);
+    const attacking = this.stance !== 'recover';
+    mouse.r = attacking && facing && clear && d < 70 && !this.ctx.aimHitsTown();
+    this.punch(dt, attacking && facing && d < T.radius + 4.5);
+  }
+
   doScout(dt) {
     const { keys, player: P } = this.ctx;
+    // a lull after a win: a hero that can repair buildings (kit.ai.repair) puts the town back together
+    const AI = this.ctx.kit().ai;
+    if (this.mode === 'patrol' && AI?.repair && (this.repairT -= dt) <= 0) { this.ctx.press(AI.repair, 80); this.repairT = 4; this.setStatus('patrolling · repairing the town'); }
     // look where it's going, with the odd glance around
     const glance = Math.sin(this.phaseT * 0.9) * 0.5;
     const ahead = new THREE.Vector3().copy(this.way);
     ahead.x += Math.cos(P.camYaw) * glance * 30; ahead.z -= Math.sin(P.camYaw) * glance * 30;
     this.look(ahead, 2.5, dt);
     keys.add('KeyW');
-    if (this.dist(this.way) > 140 && (P.burn || 0) < 1.5) keys.add('ShiftLeft'); // short bursts: the afterburner overshoots
+    if (this.mode === 'scout' && this.dist(this.way) > 140 && (P.burn || 0) < 1.5) keys.add('ShiftLeft'); // short bursts: the afterburner overshoots; never on patrol (it would smash through walls)
     this.hold(this.way.y, 4);
     this.punch(dt, false);
-    if (Math.hypot(this.way.x - P.pos.x, this.way.z - P.pos.z) < 15) this.next();
+    if (Math.hypot(this.way.x - P.pos.x, this.way.z - P.pos.z) < 15) { if (this.mode === 'patrol') this.pickWaypoint(true); else this.next(); }
   }
 
   doSiege(dt) {
