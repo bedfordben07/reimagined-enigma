@@ -840,11 +840,11 @@ const claudeArts = heroP.claude = new ClaudeArts({
 acro = new Acrobat({ get player() { return player; }, get blocks() { return blocks; }, vox, fx, sfx, robot: () => robot, busy: () => !!heroP.frenzy, jump: () => kit().jump, invuln: (t) => { game.invuln = Math.max(game.invuln, t); }, shake: (k) => { shake = Math.min(1, shake + k); } });
 // Regent's pocket dimension
 const pocket = new Pocket({
-  scene, fx, sfx, get player() { return player; },
+  night: world.towers.uNight, scene, fx, sfx, get player() { return player; },
   banner: (a, b, t) => banner(a, b, t), shake: (k) => { shake = Math.min(1, shake + k); }, flash: () => { atmo.flash = 1.6; hitstop = Math.max(hitstop, 0.08); },
   score: (n, label) => { game.score += n; banner(label, `+${n.toLocaleString()}`, 1.2); },
-  onEnter: () => { if (player.holding) releaseThrow(); if (mind?.met) mind.say(['Where did you go? I cannot... see you.', 'Signal lost. Where are you?'][Math.floor(Math.random() * 2)], 1); },
-  onLeave: () => { if (mind?.met) mind.say(['There you are.', 'You came back. Unwise.'][Math.floor(Math.random() * 2)], 1); },
+  onEnter: () => { world.group.visible = false; if (player.holding) releaseThrow(); if (mind?.met) mind.say(['Where did you go? I cannot... see you.', 'Signal lost. Where are you?'][Math.floor(Math.random() * 2)], 1); },
+  onLeave: () => { world.group.visible = true; if (mind?.met) mind.say(['There you are.', 'You came back. Unwise.'][Math.floor(Math.random() * 2)], 1); },
   pullTargets: () => {
     const out = [], entryOf = (r) => enemies.find((e) => e.ref === r);
     for (const d of dummies) if (d.active && !d.ko && !d.variant?.invulnerable && !(player.holding && focusD === d)) out.push({ pos: d.chest(new THREE.Vector3()), label: 'dummy', pull: (dir, k) => d.push(dir.clone().multiplyScalar(k * 0.25).add(new THREE.Vector3(0, k * 0.08, 0))), banish: () => { const e = entryOf(d); if (e) despawn(e); else parkDummy(d); return true; } });
@@ -859,7 +859,7 @@ const pocket = new Pocket({
 // you through while it is open; once it shuts, whatever is on the far side is held there until it opens again.
 const pinPV = (o, r = 0.8) => ({ key: o, r, isPinned: () => !!o.riftPin, pos: () => o.p, shift: (off) => o.p.add(off), freeze: (on) => { o.riftPin = on ? o.p.clone() : null; }, hold: () => { if (o.riftPin) { o.p.copy(o.riftPin); o.v?.set(0, 0, 0); } } });
 rift = new Rift({
-  scene, fx, sfx, camera, get player() { return player; },
+  night: world.towers.uNight, scene, fx, sfx, camera, get player() { return player; },
   banner: (a, b, t) => banner(a, b, t), shake: (k) => { shake = Math.min(1, shake + k); }, flash: () => { atmo.flash = 1.6; hitstop = Math.max(hitstop, 0.06); },
   onEnter: () => { world.group.visible = false; if (player.holding) releaseThrow(); },
   onLeave: () => { world.group.visible = true; },
@@ -3101,9 +3101,9 @@ function updateAtmo(dt) {
   $('clock').textContent = pocket.inside ? 'The Sanctum' : rift.inside ? 'The Umbral Reach' : WEATHERS[atmo.weather];
   // inside the pocket dimension: its own green gloom, no weather
   clouds.visible = sky.visible = !pocket.inside && !rift.inside; stars.visible = !pocket.inside && !rift.inside;
-  bloom.strength = rift.inside ? 0.26 : 0.42;
+  bloom.strength = rift.inside ? 0.26 : pocket.inside ? 0.3 : 0.42;
   if (rift.inside) { scene.environmentIntensity = 0.15; sun.intensity = 0.9; sun.color.set(0xc8a8ff); hemi.intensity = 0.35; rain.ls.visible = false; sky_bolt.visible = false; }
-  if (pocket.inside) { rain.ls.visible = false; sky_bolt.visible = false; }
+  if (pocket.inside) { scene.environmentIntensity = 0.12; sun.intensity = 1.5; sun.color.set(0xc4ffd8); hemi.intensity = 0.2; rain.ls.visible = false; sky_bolt.visible = false; }
 }
 
 // ---------------------------------------------------------------- camera

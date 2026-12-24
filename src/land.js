@@ -7,20 +7,21 @@ import { noise2D, rng } from './textures.js?v=1798107675';
 export const wet = { value: 0 }; // 0 dry .. 1 pouring; shared by everything that gets wet
 
 // ---------------------------------------------------------------- the countryside
+let detail = null;
 // Two tiling noise fields in one texture: R broad mottling, G fine grain, B cracks (ridged), A blades
-function detailTex() {
+export function detailTex() {
+  if (detail) return detail;
   const n = 512, a = noise2D(n, 71, 4, 6, 0.55), b = noise2D(n, 72, 32, 4, 0.6), c = noise2D(n, 73, 6, 6, 0.55), e = noise2D(n, 74, 128, 2);
   const d = new Uint8Array(n * n * 4);
   for (let i = 0; i < n * n; i++) { d[i * 4] = a[i] * 255; d[i * 4 + 1] = b[i] * 255; d[i * 4 + 2] = Math.pow(1 - Math.abs(c[i] * 2 - 1), 3) * 255; d[i * 4 + 3] = e[i] * 255; }
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
-  return t;
+  return (detail = t);
 }
-let detail = null;
 
 // PBR ground for the wide terrain: grass, meadow, rock on the steep parts, sand by the water and snow up high.
 // snow: height the snow line starts at.
 export function landMaterial({ snow, sea, rock = 1 }) {
-  detail ||= detailTex();
+  detailTex();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { tLand: { value: detail }, uWet: wet });

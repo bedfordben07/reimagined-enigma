@@ -2,6 +2,7 @@
 // destruction gets serious, a train on a line through the countryside, and container ships at sea.
 // All of them can be wrecked: hit them hard and they become tumbling wrecks that crash and burn.
 import * as THREE from 'three';
+import { Chopper } from './chopper.js?v=1798107675';
 import { groundH, terrainH, SEA_LEVEL } from './world.js?v=1798107675';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -12,30 +13,6 @@ const std = (c, r = 0.5, m = 0.3, e = null) => new THREE.MeshStandardMaterial({ 
 function box(w, h, d, mat, x = 0, y = 0, z = 0, parent) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent?.add(m); return m; }
 
 // ---------------------------------------------------------------- models
-function heliModel(color = 0x1f3550, armed = false) {
-  const g = new THREE.Group();
-  const body = std(color, 0.35, 0.5), dark = std(0x1a1c20, 0.6, 0.4), glass = new THREE.MeshPhysicalMaterial({ color: 0x0c1a22, roughness: 0.05, clearcoat: 1, metalness: 0.2 });
-  const hull = new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 16), body); hull.scale.set(1, 0.9, 1.9); hull.castShadow = true; g.add(hull);
-  const cab = new THREE.Mesh(new THREE.SphereGeometry(1.25, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), glass); cab.scale.set(1, 0.9, 1.3); cab.position.set(0, 0.2, 1.4); cab.rotation.x = 0.5; g.add(cab);
-  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.45, 6, 12), body); boom.rotation.x = Math.PI / 2; boom.position.set(0, 0.3, -4.5); boom.castShadow = true; g.add(boom);
-  box(0.15, 1.6, 0.9, body, 0, 1, -7.3, g);
-  for (const sx of [-1, 1]) { box(0.12, 0.12, 4, dark, sx * 1.1, -1.6, 0.2, g); box(0.1, 0.6, 0.1, dark, sx * 1.0, -1.3, 1.1, g); box(0.1, 0.6, 0.1, dark, sx * 1.0, -1.3, -0.8, g); }
-  const rotor = new THREE.Group(); rotor.position.set(0, 1.55, 0); g.add(rotor);
-  box(11, 0.06, 0.35, dark, 0, 0, 0, rotor); box(0.35, 0.06, 11, dark, 0, 0, 0, rotor); box(0.4, 0.4, 0.4, dark, 0, -0.2, 0, rotor);
-  const tail = new THREE.Group(); tail.position.set(0.25, 1.1, -7.3); g.add(tail);
-  box(0.05, 2, 0.2, dark, 0, 0, 0, tail);
-  // night searchlight: a soft additive cone under the nose
-  const beam = new THREE.Mesh(new THREE.ConeGeometry(9, 90, 24, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.9, 0.8), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-  beam.position.set(0, -45, 1.5); g.add(beam);
-  const blink = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.4, 0.3) })); blink.position.set(0, 1.8, -7.3); g.add(blink);
-  if (armed) {
-    // stub wings with rocket pods and a chin gun
-    box(5.2, 0.15, 1.1, dark, 0, -0.3, 0.1, g);
-    for (const sx of [-1, 1]) { const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 2, 10), dark); pod.rotation.x = Math.PI / 2; pod.position.set(sx * 2.3, -0.65, 0.3); g.add(pod); }
-    const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6), dark); gun.rotation.x = Math.PI / 2; gun.position.set(0, -1.3, 2.4); g.add(gun);
-  }
-  return { g, rotor, tail, beam, blink };
-}
 function policeModel() {
   const g = new THREE.Group();
   const white = std(0xe8e8ea, 0.35, 0.4), black = std(0x15161a, 0.35, 0.5), glass = std(0x101418, 0.1, 0.6), tyre = std(0x111111, 0.8, 0);
@@ -97,7 +74,7 @@ export class Life {
     this.wrecks = [];
     this.heat = 0;
     // helicopters
-    this.helis = [0, 1].map((i) => { const m = heliModel(); g.scene.add(m.g); return { ...m, a: i * Math.PI, r: 70 + i * 25, alt: 85 + i * 25, speed: 0.22 - i * 0.05, alive: true, respawn: 0, p: new THREE.Vector3(0, 100, 0), center: new THREE.Vector3() }; });
+    this.helis = [0, 1].map((i) => { const m = new Chopper('news'); g.scene.add(m.g); return { g: m.g, ship: m, a: i * Math.PI, r: 70 + i * 25, alt: 85 + i * 25, speed: 0.22 - i * 0.05, alive: true, respawn: 0, p: new THREE.Vector3(0, 100, 0), center: new THREE.Vector3() }; });
     // police
     this.police = []; this.polT = 0;
     // train
@@ -170,7 +147,7 @@ export class Life {
     this.g.fire.explode(T.p.clone().setY(1.5)); this.addHeat(150);
   }
   _killGunship(H, v) {
-    if (H.dead) return; H.dead = true;
+    if (H.dead) return; H.dead = true; H.ship.kill();
     this._wreck(H.g, H.p, v.clone().multiplyScalar(0.6), new THREE.Vector3((Math.random() - 0.5) * 3, 6 + Math.random() * 4, (Math.random() - 0.5) * 3), { score: 2500, label: 'GUNSHIP DOWN' });
     this.g.fx.wave(H.p, 8, 0.35, new THREE.Color(3, 2, 1)); this.g.sfx.boom(1.2); this.addHeat(150);
   }
@@ -322,23 +299,23 @@ export class Life {
       H.g.position.copy(H.p);
       const face = Math.atan2(playerPos.x - H.p.x, playerPos.z - H.p.z);
       H.g.rotation.set(0, face, 0); H.g.rotateX(0.12 + Math.min(0.2, prev.distanceTo(H.p) * 0.5)); 
-      H.rotor.rotation.y += dt * 40; H.tail.rotation.x += dt * 60;
+      H.ship.update(dt, H.ally > 0 ? null : g.playerChest());
       this._mark(H, _v.copy(H.p).setY(H.p.y + 2), dt);
       if (H.ally > 0) {
         // seized: escort you and shoot at your enemies
         const at = this._allyTarget(H.p);
         H.fireT -= dt;
-        if (at) { H.g.rotation.set(0, Math.atan2(at.x - H.p.x, at.z - H.p.z), 0); if (H.fireT <= 0 && at.distanceTo(H.p) < 130) { H.fireT = 1.4; const from = new THREE.Vector3(2.3, -0.65, 1.5); H.g.localToWorld(from); this._fire('rocket', from, at.clone().sub(from).normalize(), 70, H, true); } }
+        if (at) { H.g.rotation.set(0, Math.atan2(at.x - H.p.x, at.z - H.p.z), 0); if (H.fireT <= 0 && at.distanceTo(H.p) < 130) { H.fireT = 1.4; const from = new THREE.Vector3(2.3, -0.78, 1.5); H.g.localToWorld(from); this._fire('rocket', from, at.clone().sub(from).normalize(), 70, H, true); } }
         continue;
       }
       H.fireT -= dt;
       if (H.fireT <= 0 && H.p.distanceTo(playerPos) < 120) {
         H.fireT = 3 + Math.random() * 2; H.salvo = 2;
       }
-      if (H.salvo > 0) { H.salvoT = (H.salvoT ?? 0) - dt; if (H.salvoT <= 0) { H.salvo--; H.salvoT = 0.35; const side = H.salvo ? 2.3 : -2.3; const from = new THREE.Vector3(side, -0.65, 1.5); H.g.localToWorld(from); this._fire('rocket', from, this._aimAt(from, 70, 0.08, playerVel), 70, H); } }
+      if (H.salvo > 0) { H.salvoT = (H.salvoT ?? 0) - dt; if (H.salvoT <= 0) { H.salvo--; H.salvoT = 0.35; const side = H.salvo ? 2.3 : -2.3; const from = new THREE.Vector3(side, -0.78, 1.5); H.g.localToWorld(from); this._fire('rocket', from, this._aimAt(from, 70, 0.08, playerVel), 70, H); } }
       // chin gun
       H.gunT = (H.gunT ?? 0) - dt;
-      if (H.gunT <= 0 && H.p.distanceTo(playerPos) < 90) { H.gunT = H.army ? 0.25 : M.burst < 3 ? 0.35 : 0.18; if (Math.random() < 0.5) { const from = new THREE.Vector3(0, -1.3, 3.2); H.g.localToWorld(from); this._fire('bullet', from, this._aimAt(from, 160, 0.09, playerVel), 160, H); } }
+      if (H.gunT <= 0 && H.p.distanceTo(playerPos) < 90) { H.gunT = H.army ? 0.25 : M.burst < 3 ? 0.35 : 0.18; if (Math.random() < 0.5) { const from = H.ship.muzzle(new THREE.Vector3()); this._fire('bullet', from, this._aimAt(from, 160, 0.09, playerVel), 160, H); } }
     }
     this.tanks = this.tanks.filter((T) => !(T.dead && !T.held && !this.wrecks.some((W) => W.obj === T.g)));
     this.gunships = this.gunships.filter((H) => !(H.dead && !this.wrecks.some((W) => W.obj === H.g)));
@@ -362,16 +339,16 @@ export class Life {
     this.tanks.push(T); return T;
   }
   addGunship(p, extra = {}) {
-    const m = heliModel(0x3a4430, true); m.g.position.copy(p); this.g.scene.add(m.g);
-    const H = { ...m, p: p.clone(), a: Math.random() * 6.28, r: 40 + Math.random() * 20, hp: 70, max: 70, fireT: 5, dead: false, ...extra };
+    const m = new Chopper('gunship'); m.g.position.copy(p); this.g.scene.add(m.g);
+    const H = { g: m.g, ship: m, p: p.clone(), a: Math.random() * 6.28, r: 40 + Math.random() * 20, hp: 70, max: 70, fireT: 5, dead: false, ...extra };
     this.gunships.push(H); return H;
   }
   _spawnGunship(playerPos) {
-    const m = heliModel(0x3a4430, true);
+    const m = new Chopper('gunship');
     const a = Math.random() * 6.28;
     const p = new THREE.Vector3(playerPos.x + Math.cos(a) * 220, 70, playerPos.z + Math.sin(a) * 220);
     m.g.position.copy(p); this.g.scene.add(m.g);
-    this.gunships.push({ ...m, p, a, r: 40 + Math.random() * 20, hp: 70, max: 70, fireT: 4, dead: false });
+    this.gunships.push({ g: m.g, ship: m, p, a, r: 40 + Math.random() * 20, hp: 70, max: 70, fireT: 4, dead: false });
   }
 
   // ---------------------------------------------------------------- rail line through the south
@@ -473,7 +450,7 @@ export class Life {
     H.alive = false; H.respawn = 30;
     this.g.scene.remove(H.g);
     const g = H.g; g.position.copy(H.p); this.g.scene.add(g);
-    H.beam.material.opacity = 0;
+    H.ship.kill();
     this._wreck(g, H.p, v.clone().multiplyScalar(0.6), new THREE.Vector3((Math.random() - 0.5) * 3, 6 + Math.random() * 4, (Math.random() - 0.5) * 3), { score: 1500, label: 'CHOPPER DOWN' });
     this.g.fx.wave(H.p, 8, 0.35, new THREE.Color(3, 2, 1)); this.g.sfx.boom(1); this.g.sfx.glass();
     this.g.dummy.say?.(['That was a NEWS crew!', 'Film THAT!'], true);
@@ -511,7 +488,7 @@ export class Life {
     // helicopters circle the player when there's something to film (in town), else the town centre
     let nearHeli = 1e9;
     for (const H of this.helis) {
-      if (!H.alive) { H.respawn -= dt; if (H.respawn <= 0) { H.alive = true; H.a = Math.random() * 6.28; H.g.quaternion.identity(); g.scene.add(H.g); } continue; }
+      if (!H.alive) { H.respawn -= dt; if (H.respawn <= 0) { H.alive = true; H.ship.revive(); H.a = Math.random() * 6.28; H.g.quaternion.identity(); g.scene.add(H.g); } continue; }
       // news crews go where the damage is; otherwise they follow you around town
       const hotP = g.hotspot?.();
       const want = hotP || (inTown(playerPos.x, playerPos.z) || playerPos.distanceTo(H.center) < 400 ? playerPos : _a.set(0, 0, 0));
@@ -525,9 +502,7 @@ export class Life {
       H.g.position.copy(H.p);
       const vel = _v.subVectors(H.p, prev);
       if (vel.lengthSq() > 1e-6) { H.g.rotation.set(0, Math.atan2(vel.x, vel.z), 0); H.g.rotateX(0.12); H.g.rotateZ(-0.25); }
-      H.rotor.rotation.y += dt * 40; H.tail.rotation.x += dt * 60;
-      H.blink.visible = (performance.now() % 1000) < 120;
-      H.beam.material.opacity = 0.05 * night;
+      H.ship.update(dt, _a.set(H.center.x, groundH(H.center.x, H.center.z) + 3, H.center.z), night);
       nearHeli = Math.min(nearHeli, H.p.distanceTo(playerPos));
     }
     g.sfx.heli?.(nearHeli < 400 ? nearHeli : 0);

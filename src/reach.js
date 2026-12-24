@@ -18,6 +18,8 @@ import { Robot } from './robot.js?v=1798107675';
 import { turnTo } from './motion.js?v=1798107675';
 import { SHADE, SOVEREIGN } from './designs.js?v=1798107675';
 import { facadeMaterial } from './blocks.js?v=1798107675';
+import { crystal, crystalGeometry, fuse } from './realm.js?v=1798107675';
+import { extrude } from './geom.js?v=1798107675';
 
 const C = new THREE.Vector3(RIFT.x, 0, RIFT.z);
 export const THRONE = new THREE.Vector3(RIFT.x, 0, RIFT.z - 260);
@@ -30,7 +32,7 @@ const VIOLET = new THREE.Color(2.2, 0.8, 5);
 
 // ---------------------------------------------------------------- the dark-twin city
 export function buildReachCity(blocks, parent, obsidianId) {
-  const { mat } = facadeMaterial({ roughness: 0.5, metalness: 0.4, cell: [2, 2.5], glow: [1.0, 0.42, 2.1], dark: [0.015, 0.01, 0.04], lit: 1, litShare: 0.32, envMapIntensity: 0.15 });
+  const { mat } = facadeMaterial({ roughness: 0.5, metalness: 0.4, cell: [2, 4], lancet: true, glow: [0.42, 0.15, 1.0], dark: [0.015, 0.01, 0.04], lit: 1, litShare: 0.26, envMapIntensity: 0.15 });
   blocks.style('obsidian', { material: mat, debrisMat: obsidianId, dust: 0x3a2a55, parent });
   let seed = 4242; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const S = 4, placed = [], col = new THREE.Color();
@@ -192,19 +194,19 @@ export class Sovereign extends Colossus {
     this.S = 9; this.name = 'THE UMBRAL SOVEREIGN'; this.baseHp = 9000; this.walkSpeed = 8; this.reach = 14; this.dropH = 34; this.score = 30000;
     this.beam.material.color.setRGB(3.5, 1.4, 9);
     this.rockMat = new THREE.MeshStandardMaterial({ color: 0x150c22, emissive: 0x5a1aa8, emissiveIntensity: 0.6, roughness: 0.4, metalness: 0.5, flatShading: true });
-    this.crysMat = new THREE.MeshStandardMaterial({ color: 0x9a5cff, emissive: 0x8a3cff, emissiveIntensity: 1.1, roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.9 });
-    this.crysGeo = new THREE.OctahedronGeometry(1, 0); this.crysGeo.scale(0.7, 3.2, 0.7); this.crysGeo.translate(0, 2.4, 0);
+    this.crysMat = crystal({ deep: 0x12062a, bright: 0x8a3cff, rim: 0xe0c4ff, power: 1.3 });
+    this.crysGeo = [1, 2, 3].map((i) => crystalGeometry(80 + i, 3).scale(7, 7.5, 7)); this.crownGeo = crystalGeometry(90, 0).scale(7, 2, 7).translate(0, -1, 0);
     this.spikes = [];
   }
   _build() {
     const r = this.robot = this._rig(SOVEREIGN, 10);
     // a crown of crystal spikes and crystals growing from the shoulders
     for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2, m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), this.crysMat);
+      const a = (i / 7) * Math.PI * 2, m = new THREE.Mesh(this.crownGeo, this.crysMat);
       m.scale.set(0.035, 0.13 + (i % 2) * 0.06, 0.035); m.position.set(Math.cos(a) * 0.085, 0.24, Math.sin(a) * 0.095 - 0.015); m.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3); m.userData.noOutline = true; r.head.add(m);
     }
     for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
-      const m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), this.crysMat); m.scale.set(0.04, 0.16 - i * 0.03, 0.04);
+      const m = new THREE.Mesh(this.crownGeo, this.crysMat); m.scale.set(0.04, 0.16 - i * 0.03, 0.04);
       m.position.set(side * (0.02 + i * 0.035), 0.15 - i * 0.02, -0.03 - i * 0.03); m.rotation.z = -side * (0.5 + i * 0.2); m.userData.noOutline = true; r.arms[side].sh.add(m);
     }
   }
@@ -236,7 +238,7 @@ export class Sovereign extends Colossus {
         if (!s.warned) { s.warned = true; g.fx.ring(s.p.clone().setY(s.p.y + 0.1), 5, 0.9); }
       } else if (!s.m) {
         s.m = new THREE.Group(); s.m.position.copy(s.p);
-        for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(this.crysGeo, this.crysMat); c.position.set((Math.random() - 0.5) * 5, -1, (Math.random() - 0.5) * 5); c.rotation.set((Math.random() - 0.5) * 0.7, Math.random() * 3, (Math.random() - 0.5) * 0.7); c.scale.setScalar(0.8 + Math.random() * 1.1); c.castShadow = true; s.m.add(c); }
+        for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(this.crysGeo[i % 3], this.crysMat); c.position.set((Math.random() - 0.5) * 5, -1, (Math.random() - 0.5) * 5); c.rotation.set((Math.random() - 0.5) * 0.7, Math.random() * 3, (Math.random() - 0.5) * 0.7); c.scale.setScalar(0.8 + Math.random() * 1.1); c.castShadow = true; s.m.add(c); }
         s.m.scale.setScalar(0.01); g.scene.add(s.m);
         g.fx.wave(s.p.clone().setY(s.p.y + 1), 7, 0.35, VIOLET); g.sfx.boom(1); g.shake(0.2);
         g.smash(s.p.clone().setY(s.p.y + 2), 2.6, { outward: 8, up: 9, max: 500 }); g.blastAll(s.p.clone(), 8, 30, null, 1.2);
@@ -260,18 +262,29 @@ export class Reach {
     this.g = g; this.shades = []; this.spawnT = 3; this.inT = 0; this.sov = null; this.beatenAt = -1e9; this.time = 0;
     // the throne: a stepped obsidian dais with a seat backed by a fan of glowing crystal
     const R = new THREE.Group(); R.position.copy(THRONE); g.rift.root.add(R); this.throne = R;
-    const obs = new THREE.MeshStandardMaterial({ color: 0x120c1c, roughness: 0.35, metalness: 0.5, envMapIntensity: 0.2 });
-    const crys = new THREE.MeshStandardMaterial({ color: 0x9a5cff, emissive: 0x8a3cff, emissiveIntensity: 1.0, roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.9 });
-    [[34, 2], [26, 2], [18, 2]].forEach(([r, h], i) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 1.5, h, 8), obs); m.position.y = h / 2 + i * 2; m.receiveShadow = m.castShadow = true; R.add(m); });
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(12, 4, 9), obs); seat.position.set(0, 8, -2); seat.castShadow = true; R.add(seat);
-    this.fan = new THREE.Group(); R.add(this.fan);
+    const obs = g.rift.hewn, crys = g.rift.crystal, rock = [], rim = [];
+    // eight-sided steps with a lit seam under each lip
+    [[34, 2], [26, 2], [18, 2]].forEach(([r, h], i) => {
+      const y = i * 2; rock.push(new THREE.CylinderGeometry(r + 0.5, r + 1.5, h - 0.5, 8).translate(0, y + (h - 0.5) / 2, 0), new THREE.CylinderGeometry(r, r + 0.35, 0.36, 8).translate(0, y + h - 0.18, 0));
+      rim.push(new THREE.CylinderGeometry(r + 0.42, r + 0.42, 0.14, 8, 1, true).translate(0, y + h - 0.43, 0));
+    });
+    // the seat: a block cut with a slope, high arms, and a back of black blades that the crystal bursts through
+    const S = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), put = (geo, x, y, z) => rock.push(geo.translate(x, y, z));
+    put(extrude(S([[-6.4, 0], [6.4, 0], [5.6, 3.4], [-5.6, 3.4]]), 8, 0.35, 3), 0, 6, -2);
+    for (const side of [-1, 1]) {
+      put(extrude(S([[0, 0], [9.5, 0], [9.9, 5.4], [8.6, 6.8], [0.5, 7.6]]), 1.5, 0.25, 3).rotateY(-Math.PI / 2), side * 6.2, 6, -6.4);
+      for (let i = 0; i < 4; i++) { const h = 17 - i * 3.4; put(extrude(S([[-1.1, 0], [1.1, 0], [0.75, h * 0.6], [0.0, h], [-0.6, h * 0.55]]), 0.9, 0.2, 2).rotateZ(-side * (0.1 + i * 0.2)), side * (2.4 + i * 2.1), 6, -7.4 - i * 0.5); }
+    }
+    const dais = new THREE.Mesh(fuse(rock), obs); dais.castShadow = dais.receiveShadow = true; R.add(dais);
+    R.add(new THREE.Mesh(fuse(rim), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.6, 3.6) })));
+    this.fan = new THREE.Group(); R.add(this.fan); const spear = [0, 1, 2].map((i) => crystalGeometry(100 + i, 2 + i));
     for (let i = 0; i < 9; i++) {
-      const m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), crys); const a = (i - 4) * 0.2;
-      m.scale.set(1.4, 9 + (4 - Math.abs(i - 4)) * 3.5, 1.4); m.position.set(Math.sin(a) * 8, 14 + (4 - Math.abs(i - 4)) * 2, -7 - Math.cos(a) * 1.5); m.rotation.z = -a; m.castShadow = true; this.fan.add(m);
+      const a = (i - 4) * 0.2, h = 20 + (4 - Math.abs(i - 4)) * 6.5, m = new THREE.Mesh(spear[i % 3], crys);
+      m.scale.set(16, h, 16); m.position.set(Math.sin(a) * 9, 6, -9.5 - Math.cos(a) * 1.5); m.rotation.set(-0.08, i * 1.3, -a, 'ZXY'); m.castShadow = true; this.fan.add(m);
     }
     for (let i = 0; i < 10; i++) { // a ring of crystal pillars round the dais
-      const a = (i / 10) * Math.PI * 2, m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), crys);
-      m.scale.set(2, 12 + (i % 3) * 4, 2); m.position.set(Math.cos(a) * 46, 8, Math.sin(a) * 46); m.castShadow = true; R.add(m);
+      const a = (i / 10) * Math.PI * 2 + 0.31, h = 19 + (i % 3) * 6, m = new THREE.Mesh(spear[(i + 1) % 3], crys);
+      m.scale.set(h * 0.9, h, h * 0.9); m.position.set(Math.cos(a) * 46, -0.6, Math.sin(a) * 46); m.rotation.set(Math.sin(a) * 0.1, i * 2.1, -Math.cos(a) * 0.1); m.castShadow = true; R.add(m);
     }
     const L = new THREE.PointLight(0xa060ff, 900, 120, 1.6); L.position.set(0, 24, 0); R.add(L); this.light = L;
   }

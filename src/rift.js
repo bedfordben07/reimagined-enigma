@@ -5,86 +5,63 @@
 // Once it closes, whatever is on the other side is stranded there, held where it stood, until the rift opens again.
 import * as THREE from 'three';
 import { RIFT, inRift, groundH } from './world.js?v=1798107675';
+import { rng } from './textures.js?v=1798107675';
+import { rockGeometry } from './land.js?v=1798107675';
+import { realmTime, skyDome, stone, crystal, crystalGeometry, glassFloor, portalMaterial, portalFringe, fuse } from './realm.js?v=1798107675';
 
 const PR = 3.4;                       // portal radius
 const LIFE = 25;                      // seconds a rift stays open
 const C = new THREE.Vector3(RIFT.x, 0, RIFT.z);
-const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
+const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 
-const swirlVert = `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const swirlFrag = `
-uniform float uTime; uniform float uOpen; varying vec2 vUv;
-float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-void main() {
-  vec2 p = vUv * 2.0 - 1.0; float r = length(p); if (r > 1.0) discard;
-  float a = atan(p.y, p.x) - uTime * 1.2 - 2.4 / (r + 0.2);
-  float s = n(vec2(a * 2.5, r * 4.0 - uTime * 1.5)) * 0.6 + n(vec2(a * 6.0, r * 12.0 + uTime * 2.5)) * 0.4;
-  vec3 deep = vec3(0.01, 0.0, 0.04), vio = vec3(0.42, 0.12, 0.95), cyan = vec3(0.15, 0.7, 1.0);
-  vec3 c = mix(deep, mix(vio, cyan, smoothstep(0.4, 0.9, s)), smoothstep(0.3, 1.0, s + r * 0.45));
-  float st = step(0.985, h(floor(vec2(a * 9.0, r * 30.0)))); c += vec3(1.1) * st * (1.0 - r);   // stars of the far side
-  c += vec3(1.3, 0.9, 2.1) * 1.1 * smoothstep(0.86, 1.0, r);                                    // bright rim
-  c *= 0.55 + 0.45 * smoothstep(0.0, 0.4, r);                                                    // dark heart
-  gl_FragColor = vec4(c, uOpen * (0.9 + 0.1 * smoothstep(0.9, 1.0, r)));
-}`;
-const skyFrag = `
-uniform float uTime; uniform vec3 uPlanet; uniform vec3 uSun; varying vec3 vP;
-float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-float n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-  return mix(mix(mix(h(i), h(i+vec3(1,0,0)), f.x), mix(h(i+vec3(0,1,0)), h(i+vec3(1,1,0)), f.x), f.y),
-             mix(mix(h(i+vec3(0,0,1)), h(i+vec3(1,0,1)), f.x), mix(h(i+vec3(0,1,1)), h(i+vec3(1,1,1)), f.x), f.y), f.z); }
-void main() {
-  vec3 d = normalize(vP);
-  float y = d.y;
-  vec3 hor = vec3(0.55, 0.16, 0.42), mid = vec3(0.16, 0.05, 0.3), top = vec3(0.02, 0.01, 0.06);
-  vec3 c = mix(hor, mid, smoothstep(-0.02, 0.25, y)); c = mix(c, top, smoothstep(0.25, 0.9, y));
-  // nebula and aurora curtains
-  float f = n(d * 3.0 + vec3(uTime * 0.02, 0.0, 0.0)) * 0.6 + n(d * 8.0 - vec3(0.0, uTime * 0.03, 0.0)) * 0.4;
-  c += vec3(0.5, 0.15, 0.8) * pow(smoothstep(0.45, 0.95, f), 2.0) * smoothstep(0.0, 0.3, y) * 0.8;
-  float au = sin(d.x * 9.0 + n(d * 4.0 + uTime * 0.05) * 6.0 + uTime * 0.3) * 0.5 + 0.5;
-  c += vec3(0.1, 0.9, 0.8) * pow(au, 8.0) * smoothstep(0.12, 0.35, y) * smoothstep(0.75, 0.4, y) * 0.5;
-  float st = step(0.997, h(floor(d * 300.0))); c += vec3(0.9, 0.85, 1.0) * st * smoothstep(0.05, 0.4, y);
-  // the black sun with a white corona
-  float sd = acos(clamp(dot(d, uSun), -1.0, 1.0));
-  c += vec3(1.0, 0.8, 1.4) * exp(-pow((sd - 0.06) / 0.012, 2.0)) * 1.1 + vec3(0.4, 0.2, 0.6) * exp(-sd * 9.0) * 0.5;
-  if (sd < 0.06) c = vec3(0.0);
-  // a giant ringed world low over the horizon
-  vec3 P = uPlanet; float pd = acos(clamp(dot(d, P), -1.0, 1.0)), pr = 0.32;
-  vec3 ax = normalize(cross(P, vec3(0.2, 1.0, 0.1))), ay = cross(ax, P);
-  vec2 q = vec2(dot(d - P, ax), dot(d - P, ay));
-  float ring = length(vec2(q.x, q.y * 4.2)); float rk = smoothstep(0.40, 0.42, ring) * smoothstep(0.62, 0.58, ring) * (0.6 + 0.4 * sin(ring * 120.0));
-  bool front = q.y < 0.0;
-  if (!front) c = mix(c, vec3(0.9, 0.6, 1.0), rk * 0.55);
-  if (pd < pr) {
-    float lat = q.y / pr; float band = sin(lat * 18.0 + n(vec3(q * 9.0, 1.0)) * 3.0) * 0.5 + 0.5;
-    vec3 pc = mix(vec3(0.25, 0.08, 0.35), vec3(0.65, 0.35, 0.6), band);
-    float lit = clamp(dot(normalize(vec3(q, sqrt(max(0.0, pr * pr - dot(q, q))))), normalize(vec3(-0.6, 0.4, 0.7))), 0.0, 1.0);
-    c = pc * (0.15 + 0.85 * lit) + vec3(0.3, 0.1, 0.5) * smoothstep(pr * 0.8, pr, pd);
-  }
-  if (front) c = mix(c, vec3(0.9, 0.6, 1.0), rk * 0.55);
-  gl_FragColor = vec4(c, 1.0);
-}`;
+const VIOLET = new THREE.Vector3(1.05, 0.5, 2.2);
 
-function windowTex() {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
-  x.fillStyle = '#000'; x.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
-    const r = Math.random(); if (r < 0.55) continue;
-    x.fillStyle = r > 0.93 ? '#ff7ae8' : r > 0.8 ? '#6ff2ff' : '#3a2a7a'; x.fillRect(i * 16 + 4, j * 16 + 4, 8, 10);
+// A tower of the dark twin city, 1 tall and 1 across: a buttressed shaft that steps in twice, then a crown of spires
+function towerGeometry(seed) {
+  const r = rng(seed), list = [], box = (w, h, d, x, y, z) => list.push(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z)), s1 = 0.5 + r() * 0.12, s2 = 0.74 + r() * 0.08;
+  box(0.86, s1, 0.86, 0, 0, 0); box(0.66, s2 - s1, 0.66, 0, s1, 0); box(0.44, 0.92 - s2, 0.44, 0, s2, 0);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    box(0.14, s1 + 0.05, 0.14, x * 0.43, 0, z * 0.43); list.push(new THREE.ConeGeometry(0.09, 0.09, 4).rotateY(Math.PI / 4).translate(x * 0.43, s1 + 0.095, z * 0.43));
+    box(0.1, s2 - s1 + 0.03, 0.1, x * 0.33, s1, z * 0.33); list.push(new THREE.ConeGeometry(0.07, 0.07, 4).rotateY(Math.PI / 4).translate(x * 0.33, s2 + 0.065, z * 0.33));
   }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; return t;
+  list.push(new THREE.ConeGeometry(0.24, 0.24, 4).rotateY(Math.PI / 4).translate(0, 1.04, 0));
+  return fuse(list);
 }
-function gridTex() {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
-  x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
-  x.strokeStyle = '#7a3cff'; x.lineWidth = 3; x.strokeRect(0, 0, 256, 256);
-  x.strokeStyle = '#2a1460'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(128, 0); x.lineTo(128, 256); x.moveTo(0, 128); x.lineTo(256, 128); x.stroke();
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+// Windows are laid out in metres on each tower's own walls, however it is stretched, tilted or hung
+function towerMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0x100c18, roughness: 0.42, metalness: 0.45, envMapIntensity: 0.35 });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uTime = realmTime;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vT; varying vec3 vTn; varying float vTi;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vTn = normal; vTi = fract(instanceMatrix[3].x * 0.0173 + instanceMatrix[3].z * 0.0311);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vT; varying vec3 vTn; varying float vTi; uniform float uTime; float th2(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float wu = abs(vTn.x) > 0.5 ? vT.z : vT.x, wall = step(abs(vTn.y), 0.3); vec2 wc = vec2(wu / 2.6, vT.y / 4.2), wi = floor(wc), wf = fract(wc), px = fwidth(wc);
+        float h = th2(wi + vTi * 97.0 + step(0.5, abs(vTn.x)) * 13.0), near = 1.0 - smoothstep(0.25, 0.8, max(px.x, px.y));
+        // tall lancets with a pointed head
+        float lx = abs(wf.x - 0.5), top = 0.84 - lx * lx * 2.6, win = smoothstep(0.24 + px.x, 0.24, lx) * smoothstep(0.14, 0.14 + px.y, wf.y) * smoothstep(top + px.y, top, wf.y);
+        vec3 lamp = h > 0.95 ? vec3(0.25, 1.5, 1.5) : h > 0.88 ? vec3(1.8, 0.4, 1.1) : vec3(0.75, 0.32, 1.7); float on = step(0.68, h) * (0.55 + 0.45 * sin(uTime * 0.6 + h * 90.0));
+        totalEmissiveRadiance += wall * mix(vec3(0.018, 0.007, 0.042), lamp * on * win * 1.25 + vec3(0.012, 0.006, 0.03) * win, near);
+        float rib = smoothstep(0.42, 0.5, lx) * wall * near; diffuseColor.rgb *= 1.0 + rib;`);
+  };
+  m.customProgramCacheKey = () => 'reachtower';
+  return m;
+}
+// Mountains all the way round: broken ridges of black glass
+function ridgeGeometry() {
+  const seg = 420, rows = 7, pos = [], idx = [], n = (a, f, o) => Math.sin(a * f + o), R0 = RIFT.r + 520;
+  for (let j = 0; j < rows; j++) for (let i = 0; i <= seg; i++) {
+    const a = (i % seg) / seg * Math.PI * 2, u = j / (rows - 1), big = 0.5 + 0.28 * n(a, 5, 1) + 0.22 * n(a, 9, 4), peak = Math.pow(1 - Math.abs(n(a, 23, 2) * 0.6 + n(a, 41, 5) * 0.4), 1.6) * 0.75 + Math.pow(1 - Math.abs(n(a, 87, 1)), 2) * 0.3;
+    const h = Math.sin(Math.min(1, u * 1.18) * Math.PI / 2) ** 1.6 * (90 + 330 * Math.max(0.12, big) * peak) * (u > 0.9 ? 0.92 : 1), rr = R0 + u * 330 + 45 * n(a, 31 + j * 7, j) * u;
+    pos.push(Math.cos(a) * rr, j ? h : -4, Math.sin(a) * rr);
+  }
+  for (let j = 0; j < rows - 1; j++) for (let i = 0; i < seg; i++) { const p = j * (seg + 1) + i, q = p + 1, c = p + seg + 1; idx.push(p, q, c, q, c + 1, c); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return f;
 }
 
 export class Rift {
   constructor(g) {
-    // g: { scene, fx, sfx, banner, shake, flash, player, targets(), onEnter, onLeave }
+    // g: { scene, fx, sfx, banner, shake, flash, player, night, targets(), onEnter, onLeave }
     this.g = g;
     this.a = null; this.b = null;    // the open pair: a on the side it was opened from, b on the far side
     this.lastTown = null;            // where the rift last opened in town (the way home from the Reach)
@@ -98,62 +75,53 @@ export class Rift {
   // ---------------------------------------------------------------- the Umbral Reach
   _build() {
     const R = this.root, S = RIFT.r + 900;
-    const gt = gridTex(); gt.repeat.set(S / 24, S / 24);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(S, 96), new THREE.MeshLambertMaterial({ color: 0x07050c, emissive: 0xffffff, emissiveMap: gt, emissiveIntensity: 0.55 }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(S, 96), glassFloor(new THREE.Vector3(C.x, 0, C.z - 260)));
     ground.rotation.x = -Math.PI / 2; ground.position.set(C.x, 0.01, C.z); ground.receiveShadow = true; R.add(ground);
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 48, 24), new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uPlanet: { value: new THREE.Vector3(0.55, 0.32, -0.77).normalize() }, uSun: { value: new THREE.Vector3(-0.5, 0.42, 0.75).normalize() } },
-      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false, fog: false,
-    }));
-    this.sky.renderOrder = -5; this.sky.frustumCulled = false; R.add(this.sky);
+    this.sky = skyDome('reach', 1800); R.add(this.sky);
+    this.rock = stone({ color: 0x17121f, glow: 0x9a4cff, power: 1.5, veins: 1, scale: 14, roughness: 0.45, metalness: 0.35 }); this.hewn = stone({ color: 0x17121f, glow: 0x9a4cff, power: 1.5, veins: 0.8, scale: 14, roughness: 0.32, metalness: 0.4, carved: 1 });
+    const ridge = new THREE.Mesh(ridgeGeometry(), stone({ color: 0x140e1c, glow: 0xa048ff, power: 1.1, veins: 1, scale: 190, roughness: 0.4, metalness: 0.4 })); ridge.position.set(C.x, 0, C.z); ridge.frustumCulled = false; R.add(ridge);
     // the dark twin of the town: obsidian towers with violet and cyan windows, and a mirror city hanging overhead
-    const wt = windowTex(); wt.repeat.set(2, 6);
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0x14101e, roughness: 0.7, metalness: 0.3, envMapIntensity: 0.1, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 1.3 });
-    const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
-    const n = 150, im = new THREE.InstancedMesh(box, towerMat, n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
-    let k = 0;
+    const towerMat = towerMaterial(), kinds = [towerGeometry(11), towerGeometry(23), towerGeometry(37)], city = kinds.map(() => []);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
     const rnd = (a, b) => a + Math.random() * (b - a);
-    for (let i = 0; i < 95; i++) { // standing, some cracked and leaning
-      const a = Math.random() * Math.PI * 2, d = rnd(780, RIFT.r + 500); // the inner city is breakable (reach.js)
-      p.set(C.x + Math.cos(a) * d, -2, C.z + Math.sin(a) * d);
-      s.set(rnd(14, 34), rnd(30, 150), rnd(14, 34));
+    for (let i = 0; i < 110; i++) { // standing, some cracked and leaning
+      const a = Math.random() * Math.PI * 2, d = rnd(780, RIFT.r + 380); // the inner city is breakable (reach.js)
+      p.set(C.x + Math.cos(a) * d, -2, C.z + Math.sin(a) * d); const w = rnd(22, 52); s.set(w, rnd(60, 230), w * rnd(0.8, 1.25));
       q.setFromEuler(e.set(rnd(-0.12, 0.12) * (Math.random() < 0.3 ? 1 : 0), Math.random() * 3, rnd(-0.12, 0.12) * (Math.random() < 0.3 ? 1 : 0)));
-      im.setMatrixAt(k++, m.compose(p, q, s));
+      city[i % 3].push(m.compose(p, q, s).clone());
     }
-    for (; k < n; k++) { // the upside-down city in the sky
+    for (let i = 0; i < 70; i++) { // the upside-down city in the sky
       const a = Math.random() * Math.PI * 2, d = rnd(800, RIFT.r + 300);
-      p.set(C.x + Math.cos(a) * d, rnd(520, 620), C.z + Math.sin(a) * d);
-      s.set(rnd(16, 40), rnd(60, 220), rnd(16, 40));
+      p.set(C.x + Math.cos(a) * d, rnd(520, 620), C.z + Math.sin(a) * d); const w = rnd(22, 52); s.set(w, rnd(90, 260), w * rnd(0.8, 1.25));
       q.setFromEuler(e.set(Math.PI + rnd(-0.06, 0.06), Math.random() * 3, rnd(-0.06, 0.06)));
-      im.setMatrixAt(k, m.compose(p, q, s));
+      city[i % 3].push(m.compose(p, q, s).clone());
     }
-    im.castShadow = true; im.receiveShadow = true; R.add(im);
-    // keep the plaza round the arrival point clear
-    // crystal spires growing out of the plain
-    const cry = new THREE.OctahedronGeometry(1, 0); cry.scale(1, 3.2, 1); cry.translate(0, 2.2, 0);
-    const cm = new THREE.MeshStandardMaterial({ color: 0x8a4cff, emissive: 0x9a46ff, emissiveIntensity: 0.8, roughness: 0.6, metalness: 0.1, transparent: true, opacity: 0.85 });
-    const cn = 140, ci = new THREE.InstancedMesh(cry, cm, cn);
-    for (let i = 0; i < cn; i++) {
-      const a = Math.random() * Math.PI * 2, d = rnd(40, RIFT.r + 300), sc = rnd(1.2, 6);
-      p.set(C.x + Math.cos(a) * d, -0.5, C.z + Math.sin(a) * d); s.set(sc, sc * rnd(0.8, 1.8), sc);
-      q.setFromEuler(e.set(rnd(-0.35, 0.35), Math.random() * 3, rnd(-0.35, 0.35)));
-      ci.setMatrixAt(i, m.compose(p, q, s));
+    const inst = (geo, mat, list, shade = true) => { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = shade; im.receiveShadow = true; im.frustumCulled = false; R.add(im); return im; };
+    kinds.forEach((g, i) => inst(g, towerMat, city[i]));
+    // crystal growing out of the breaks in the plain, in thickets, with broken rock heaved up round each
+    this.crystal = crystal({ deep: 0x12062a, bright: 0x9430ff, rim: 0xe0c4ff });
+    const cry = [[], [], []], rocks = [[], []];
+    for (let i = 0; i < 95; i++) {
+      const a = Math.random() * Math.PI * 2, d = i < 55 ? rnd(45, 700) : rnd(700, RIFT.r + 300), x = C.x + Math.cos(a) * d, z = C.z + Math.sin(a) * d, big = rnd(5, d > 700 ? 60 : 24);
+      if (Math.hypot(x - C.x, z - C.z - 25) < 38 || Math.hypot(x - C.x, z - C.z + 260) < 58) continue;      // clear of the way in and the throne
+      for (let k = 0, n = 1 + Math.floor(Math.random() * 4); k < n; k++) { const h = k ? big * rnd(0.25, 0.6) : big, o = k ? big * 0.45 : 0, b = Math.random() * 6.28; p.set(x + Math.cos(b) * o, -h * 0.04, z + Math.sin(b) * o); q.setFromEuler(e.set(rnd(-0.22, 0.22), Math.random() * 6.28, rnd(-0.22, 0.22))); s.set(h * rnd(0.8, 1.2), h, h * rnd(0.8, 1.2)); cry[(i + k) % 3].push(m.compose(p, q, s).clone()); }
+      for (let k = 0; k < 5; k++) { const b = Math.random() * 6.28, w = big * rnd(0.08, 0.26), o = big * rnd(0.16, 0.42); p.set(x + Math.cos(b) * o, w * 0.12, z + Math.sin(b) * o); q.setFromEuler(e.set(rnd(-0.5, 0.5), Math.random() * 6.28, rnd(-0.5, 0.5))); s.set(w * rnd(0.8, 1.6), w * rnd(0.6, 1.3), w); rocks[k % 2].push(m.compose(p, q, s).clone()); }
     }
-    ci.castShadow = true; R.add(ci);
-    // floating shards drifting over the plain
-    this.shards = [];
-    const sg = new THREE.OctahedronGeometry(1, 0), sm = new THREE.MeshStandardMaterial({ color: 0x1a1426, roughness: 0.4, metalness: 0.7, emissive: 0x4a1a8a, emissiveIntensity: 0.5, flatShading: true });
-    for (let i = 0; i < 46; i++) {
-      const mesh = new THREE.Mesh(sg, sm); const a = Math.random() * Math.PI * 2, d = rnd(60, 1400);
-      mesh.position.set(C.x + Math.cos(a) * d, rnd(25, 260), C.z + Math.sin(a) * d); mesh.scale.set(rnd(2, 9), rnd(4, 18), rnd(2, 9));
-      R.add(mesh); this.shards.push({ mesh, w: rnd(-0.3, 0.3), y0: mesh.position.y, bob: Math.random() * 6 });
-    }
+    cry.forEach((l, i) => inst(crystalGeometry(20 + i, 5 + i), this.crystal, l)); rocks.forEach((l, i) => inst(fuse([rockGeometry(31 + i)]), this.rock, l));
+    // torn-up pieces of the plain drifting over it, crystal still growing out of them
+    this.shards = []; const n = 46, body = fuse([rockGeometry(51)]); this.shardRock = inst(body, this.rock, Array.from({ length: n }, () => m)); this.shardCry = inst(crystalGeometry(60, 6), this.crystal, Array.from({ length: n }, () => m));
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, d = rnd(60, 1400), k = rnd(6, 26); this.shards.push({ p: new THREE.Vector3(C.x + Math.cos(a) * d, rnd(35, 260), C.z + Math.sin(a) * d), e: new THREE.Euler(rnd(-0.3, 0.3), Math.random() * 6, rnd(-0.3, 0.3)), s: new THREE.Vector3(k * rnd(0.8, 1.4), k * rnd(0.5, 0.9), k), c: k * rnd(0.6, 1.1), w: rnd(-0.12, 0.12), bob: Math.random() * 6 }); }
+    this._drift(0, 0);
     this.light = new THREE.HemisphereLight(0xb07aff, 0x1a0830, 1.1); this.light.position.set(C.x, 200, C.z); R.add(this.light);
     this.arrive = new THREE.Vector3(C.x, 0, C.z + 30);
     this.portalGeo = new THREE.CircleGeometry(PR, 56);
-    this.ringGeo = new THREE.TorusGeometry(PR + 0.05, 0.2, 12, 72);
+    this.ringGeo = new THREE.TorusGeometry(PR + 0.02, 0.07, 10, 96);
     this.ringMat = new THREE.MeshPhysicalMaterial({ color: 0xe8ecff, metalness: 1, roughness: 0.12, emissive: 0x9a6bff, emissiveIntensity: 0.9, iridescence: 1 });
+  }
+
+  _drift(dt, time) {
+    this.shards.forEach((S, i) => { S.e.y += S.w * dt; _v.copy(S.p); _v.y += Math.sin(time * 0.3 + S.bob) * 3; _q.setFromEuler(S.e); this.shardRock.setMatrixAt(i, _m.compose(_v, _q, S.s)); _a.set(0, S.s.y * 0.3, 0).applyQuaternion(_q).add(_v); this.shardCry.setMatrixAt(i, _m.compose(_a, _q, _b.setScalar(S.c))); });
+    this.shardRock.instanceMatrix.needsUpdate = this.shardCry.instanceMatrix.needsUpdate = true;
   }
 
   get open() { return !!(this.a && !this.a.closing && this.a.k > 0.8); }
@@ -162,12 +130,13 @@ export class Rift {
   _mouth(p, n) {
     const g = this.g, group = new THREE.Group();
     group.position.copy(p); group.lookAt(_v.copy(p).add(n)); g.scene.add(group);
-    const mat = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uOpen: { value: 0 } }, vertexShader: swirlVert, fragmentShader: swirlFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    const far = inRift(p.x, p.z) ? 'town' : 'reach', mat = portalMaterial(far, { rim: VIOLET, spin: -1, night: g.night });
     const disc = new THREE.Mesh(this.portalGeo, mat); disc.userData.noOutline = true; group.add(disc);
+    const fringe = portalFringe(PR, VIOLET); fringe.material.uniforms.uOpen = mat.uniforms.uOpen; group.add(fringe);
     const ring = new THREE.Mesh(this.ringGeo, this.ringMat); ring.userData.noOutline = true; group.add(ring);
     const light = new THREE.PointLight(0xa070ff, 0, 30, 1.6); group.add(light);
     g.fx.wave(p, 6, 0.4, new THREE.Color(1.6, 0.8, 3));
-    return { p: p.clone(), n: n.clone().setY(0).normalize(), group, mat, ring, light, k: 0, closing: false, side: inRift(p.x, p.z) ? 1 : 0 };
+    return { p: p.clone(), n: n.clone().setY(0).normalize(), group, mat, fringe, ring, light, k: 0, closing: false, side: inRift(p.x, p.z) ? 1 : 0 };
   }
   _spot(x, z, y) { return new THREE.Vector3(x, Math.max(y, groundH(x, z) + PR + 0.3), z); }
 
@@ -198,7 +167,7 @@ export class Rift {
     const n = this._countFar();
     this.g.banner('RIFT CLOSED', n ? `${n} left on the other side` : '', 1.2);
   }
-  _clearMouths() { for (const P of [this.a, this.b]) if (P) { this.g.scene.remove(P.group); P.mat.dispose(); } this.a = this.b = null; }
+  _clearMouths() { for (const P of [this.a, this.b]) if (P) { this.g.scene.remove(P.group); P.mat.dispose(); P.fringe.geometry.dispose(); P.fringe.material.dispose(); } this.a = this.b = null; }
 
   // ---------------------------------------------------------------- crossing
   // where something that enters mouth P comes out
@@ -264,13 +233,12 @@ export class Rift {
   }
 
   update(dt, time) {
-    const g = this.g, pl = g.player;
+    const g = this.g, pl = g.player; realmTime.value = time;
     this.cd = Math.max(0, this.cd - dt); this.pcool = Math.max(0, (this.pcool || 0) - dt);
     const now = inRift(pl.pos.x, pl.pos.z);
     if (now !== this.inside) { this.inside = now; this.root.visible = now; if (now) g.onEnter?.(); else g.onLeave?.(); }
     if (this.inside) {
-      this.sky.position.copy(g.camera.position); this.sky.material.uniforms.uTime.value = time;
-      for (const S of this.shards) { S.mesh.rotation.y += S.w * dt; S.mesh.position.y = S.y0 + Math.sin(time * 0.3 + S.bob) * 3; }
+      this.sky.position.copy(g.camera.position); this._drift(dt, time);
       if (Math.random() < dt * 20) g.fx.sparks.emit(_v.copy(pl.pos).add(_a.set((Math.random() - 0.5) * 40, Math.random() * 12, (Math.random() - 0.5) * 40)), _a.set(0, 0.6, 0), new THREE.Color(1.2, 0.6, 2.4), 2.5, 0, 0.05);
     }
     // the far side, held still while the rift is shut
@@ -281,7 +249,7 @@ export class Rift {
     for (const P of [this.a, this.b]) {
       P.k += ((P.closing ? 0 : 1) - P.k) * Math.min(1, dt * (P.closing ? 4 : 2.5));
       const s = Math.max(0.001, P.k); P.group.scale.set(s, s, s);
-      P.mat.uniforms.uTime.value = time; P.mat.uniforms.uOpen.value = Math.min(1, P.k * 1.2);
+      P.mat.uniforms.uOpen.value = Math.min(1, P.k * 1.2);
       P.ring.rotation.z -= dt * 1.2; P.light.intensity = 45 * P.k;
       if (P.k > 0.5 && Math.random() < 0.8) { const a = Math.random() * Math.PI * 2; _v.set(Math.cos(a) * PR, Math.sin(a) * PR, 0).applyQuaternion(P.group.quaternion).add(P.p); g.fx.sparks.emit(_v, _a.subVectors(P.p, _v).multiplyScalar(0.7), new THREE.Color(1.1, 0.7, 2.2), 0.5, 0, 0.04); }
     }
