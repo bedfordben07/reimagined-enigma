@@ -4,6 +4,14 @@ Notable changes to Rubble Town.
 
 ## 2026-12-24
 
+### Added
+- Rend, a new hero: a short, heavy brawler in brown leather over a midnight suit, with a single ruby visor and three claws that slide out of each gauntlet. Punches are claw slashes from alternate hands. Hold right click for one broad beam from the visor.
+- Rend's powers: a visor blast that bores through buildings (1), a claw frenzy that leaps on the nearest enemy and lands seven slashes (2), and a heal surge (3). Wounds and scuffed armour also close by themselves, even in the middle of a fight.
+- Mimic copies Rend with a pounce and four slashes.
+
+### Removed
+- Volt, along with overdrive, the lightning storm and the bolt dash. Rend takes the same place in the hero list.
+
 ### Changed
 - Flying: the body now lies along the way it is going. It tips forward as speed builds, stretches up on a climb, goes head first into a dive, rolls into turns, and swings its legs out in front to brake. Legs and arms trail a moment behind the body. Hovering drifts on the air instead of holding still.
 - Flight handling: thrust builds and fades instead of switching on, turns are smooth arcs that keep your speed, and letting go glides to a stop. Taking off from the ground pushes you up off it. Boosting while holding A or D does a barrel roll.
@@ -15,7 +23,7 @@ Notable changes to Rubble Town.
 - Villains use all of the same movement and turn smoothly instead of snapping round. Giants' footsteps shake the ground when a foot lands. Behemoth kneels on one knee instead of sinking into the road, and the Sniper leaps between roofs.
 - Hounds trot and gallop with paws that grip, gather and stretch through a leap, and lean into turns. The builder drone tips the way it flies.
 - Every hero, villain and robot has been remodelled from scratch. Bodies used to be about 200 separate parts pushed together; each is now one continuous skin over a human skeleton that bends at the joints, with muscle under it and bevelled armour plates cut to follow it.
-- Seven new hero designs (Sentinel, Spectre, Volt, Titan, Regent, Zenith, Magnitude), each with its own proportions, helmet, plates and finish. Hands have fingers and thumbs that close into fists.
+- Seven new hero designs (Sentinel, Spectre, Rend, Titan, Regent, Zenith, Magnitude), each with its own proportions, helmet, plates and finish. Hands have fingers and thumbs that close into fists.
 - New designs for Colossus, Warlord, Behemoth, Axiom Prime, the Umbral Sovereign, Vanta, the Sniper and the Stalker, and for the shades and wraiths. Before, most of them were a recoloured Sentinel. Mimic still copies whichever hero you play.
 - The Revenant has a new body that stays in one piece when it is thrown about. Pauldrons, blades and knee guards still get knocked off.
 - Hounds are sculpted dogs with haunches, hocks, paws, teeth and a spined back instead of boxes. Swarm bots and the builder drone are new too.

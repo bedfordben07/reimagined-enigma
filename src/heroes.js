@@ -1,7 +1,7 @@
 // Extra playable heroes. Each shares the rig (springs, poses, hand jets) and wears its own design from designs.js,
 // plus its own kit: movement stats and a set of powers.
-//   Volt  — a lean speedster: very fast flight and sprint, quick punches, overdrive (the world slows
-//           around them), a called-down lightning storm and a lightning dash.
+//   Rend  — a stocky brawler (an original design) with a ruby visor and three claws in each gauntlet. Punches
+//           are slashes, a healing factor closes wounds even in a fight, and the visor lets go one wide beam.
 //   Titan — a huge bruiser that cannot fly: enormous jumps and punches, takes less damage, tears up
 //           boulders to throw, ground-pounds from the sky and goes into a rage.
 //   Regent — an armoured sorcerer-monarch (an original design): riveted iron mask, hooded green cloak,
@@ -14,9 +14,9 @@
 //   Magnitude — a size-shifter: grows into a giant or shrinks to the size of a mouse (see size.js).
 // Sentinel (all the original powers) and Spectre are unchanged.
 import * as THREE from 'three';
-import { Robot } from './robot.js?v=1798103534';
-import { springTo } from './motion.js?v=1798103534';
-import { VOLT, TITAN, REGENT, ZENITH, MAGNITUDE } from './designs.js?v=1798103534';
+import { Robot } from './robot.js?v=1798104823';
+import { springTo } from './motion.js?v=1798104823';
+import { REND, TITAN, REGENT, ZENITH, MAGNITUDE } from './designs.js?v=1798104823';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
@@ -26,15 +26,81 @@ export const SENTINEL_KIT = {
   hud: [['Z', 'HOLE'], ['N', 'CLAP'], ['B', 'LIFT'], ['M', 'METEOR'], ['P', 'GRAVITY'], ['U', 'DECOY'], ['1', 'MISSILES'], ['2', 'QUAKE']],
 };
 
-export class Volt extends Robot {
+// The claws: long, thin sabres that slide out of the backs of the hands. One geometry, cut to a point.
+let clawGeo = null;
+function claw() {
+  if (clawGeo) return clawGeo;
+  const L = 0.45, o = new THREE.Shape(); // x runs from the back edge to the cutting edge, y along the blade
+  o.moveTo(-0.009, 0.03); o.lineTo(-0.0105, -L * 0.4); o.quadraticCurveTo(-0.008, -L * 0.8, 0.012, -L); o.quadraticCurveTo(0.011, -L * 0.6, 0.0095, -L * 0.3); o.lineTo(0.009, 0.03); o.closePath();
+  clawGeo = new THREE.ExtrudeGeometry(o, { depth: 0.0016, bevelEnabled: true, bevelThickness: 0.0022, bevelSize: 0.0035, bevelSegments: 1, curveSegments: 8 });
+  clawGeo.translate(0, 0, -0.0008); clawGeo.rotateY(-Math.PI / 2); return clawGeo;
+}
+
+export class Rend extends Robot {
   constructor() {
-    super(VOLT, { name: 'Volt', eyeIntensity: 7, eyeColor: new THREE.Color(0x60e0ff), laserCore: col(5, 8, 12), laserGlow: col(0.4, 2.2, 5) });
-    this.blurb = 'speedster · overdrive · lightning';
+    super(REND, { name: 'Rend', eyeIntensity: 4.2, eyeColor: new THREE.Color(0xff1c14), laserCore: col(12, 3, 2.2), laserGlow: col(5, 0.3, 0.15) });
+    this.blurb = 'brawler · claws, visor blast, healing factor';
+    this.beamWide = 2.6; // one broad beam from the visor instead of two thin ones
+    this.clawMat = new THREE.MeshPhysicalMaterial({ color: 0xb4bcc6, metalness: 1, roughness: 0.24, envMapIntensity: 1.1 });
+    this.claws = []; this.clawK = 0; this.clawT = 0; this.beamK = 0; this.cutT = 9; this.cutSide = -1; this.lastPunch = 0;
+    const u = this.K.D.hand;
+    for (const side of [-1, 1]) for (const i of [-1, 0, 1]) {
+      const m = new THREE.Mesh(claw(), this.clawMat); m.position.set(i * 0.0205 * u, -0.08 * u, -0.021 * u); m.rotation.z = i * 0.05; m.castShadow = true; m.visible = false;
+      this.arms[side].hand.add(m); this.claws.push(m);
+    }
     this.kit = {
-      id: 'volt', canFly: true, fly: 38, boost: 190, mach: 5, walk: 11, sprint: 34, jump: 15, punch: 0.85, charge: 2, armor: 0.9,
+      id: 'rend', canFly: true, fly: 26, boost: 125, mach: 3, walk: 9, sprint: 24, jump: 17, punch: 1.15, charge: 1.6, armor: 0.75, regen: 9,
       allowed: new Set(['KeyX', 'KeyN', 'KeyB']),
-      hud: [['1', 'OVERDRIVE'], ['2', 'STORM'], ['3', 'BOLT DASH'], ['N', 'CLAP'], ['B', 'LIFT'], ['X', 'STOP TIME']],
+      hud: [['1', 'VISOR BLAST'], ['2', 'FRENZY'], ['3', 'HEAL SURGE'], ['+', 'REGENERATION'], ['N', 'CLAP'], ['B', 'LIFT'], ['X', 'STOP TIME']],
     };
+  }
+  // claws out, low and wide when there's a fight on; punches are slashes from alternate hands; a hand goes to
+  // the visor to steady the beam
+  posePatch(P, s, t) {
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), step = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
+    const dt = s.dt || 0.016, blend = (A, B, k) => { for (const q of ['sx', 'sy', 'sz', 'el', 'curl']) A[q] = mix(A[q], B[q], k); };
+    if (s.punchT > this.lastPunch + 0.05) { this.cutSide = -this.cutSide; this.cutT = 0; }
+    this.lastPunch = s.punchT; this.cutT += dt;
+    const beam = s.laser || this.beamK > 0.05, fight = s.punchT > 0 || s.charge > 0 || this.frenzied;
+    this.clawT = fight ? 2.6 : Math.max(0, this.clawT - dt);
+    this.guard = mix(this.guard || 0, this.clawT > 0 ? 1 : 0, 1 - Math.exp(-9 * dt));
+    const still = s.grounded && !s.flying ? 1 - clamp((s.hSpeed || 0) / 5, 0, 1) : 0, g = this.guard * still;
+    let quick = null;
+    P.spineX += 0.05; P.headX -= 0.04;
+    if (!fight && !s.holding && !(s.throwWind > 0) && !(s.throwT > 0) && !s.tk && !(s.clapT > 0)) {
+      const br = Math.sin(t * 2.1) * 0.03;
+      if (g > 0.01) {
+        blend(P.L, { sx: -0.55 + br, sy: -0.35, sz: -0.62, el: -0.95, curl: 1 }, g); blend(P.R, { sx: -0.35 - br, sy: 0.35, sz: 0.66, el: -1.05, curl: 1 }, g);
+        P.bodyY -= 0.13 * g; P.spineX += 0.24 * g; P.headX -= 0.24 * g; P.bodyYaw += 0.22 * g; P.fl = [mix(P.fl[0], -0.27, g), mix(P.fl[1], 0.26, g), 0]; P.fr = [mix(P.fr[0], 0.27, g), mix(P.fr[1], -0.24, g), 0];
+      }
+      if (this.clawT > 0) P.L.curl = P.R.curl = 1;
+    }
+    // the slash: up and out, then down across the body with the shoulder, hip and back foot behind it
+    if (s.punchT > 0 && this.cutT < 0.5) {
+      const S = this.cutSide, u = this.cutT / 0.3, q = step(u / 0.55), out = 1 - step((u - 0.75) / 0.6), mid = -Math.PI / 2 - s.aimPitch - P.bodyX - this.att.p.x;
+      const A = S > 0 ? P.R : P.L, B = S > 0 ? P.L : P.R;
+      if (S < 0) { // the stance in robot.js leads with the right: mirror it
+        const m = (f) => [-f[0], f[1], f[2] || 0]; [P.fl, P.fr] = [m(P.fr), m(P.fl)]; [P.lHip, P.rHip, P.lKn, P.rKn] = [P.rHip, P.lHip, P.rKn, P.lKn]; P.bodyYaw = -P.bodyYaw;
+      }
+      Object.assign(A, { sx: mix(-0.3, mid - 0.75 + 1.25 * q, out), sy: S * mix(0.1, 0.95 - 1.55 * q, out), sz: S * mix(0.4, 0.3 - 0.2 * q, out), el: mix(-0.9, -0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, q)), out), curl: 1 });
+      Object.assign(B, { sx: mix(-0.4, 0.55, out), sy: 0, sz: -S * 0.5, el: -1.3, curl: 1 });
+      P.chestY = S * mix(0, 0.5 - 1.15 * q, out); P.spineZ = S * -0.12 * out; P.spineX += 0.12 * q * out;
+      quick = 1.7;
+    }
+    if (beam && !(s.punchT > 0)) {
+      const k = Math.max(this.beamK, s.laser ? 1 : 0);
+      blend(P.R, { sx: -1.95 - this.att.p.x * 0.4, sy: -0.5, sz: 0.62, el: -2.25, curl: 0.35 }, k); blend(P.L, { sx: 0.45, sy: 0, sz: -0.45, el: -0.75, curl: 1 }, k);
+      P.headX = mix(P.headX, clamp(-(s.aimPitch || 0) - P.bodyX - this.att.p.x, -1.2, 0.9), k); P.chestY = mix(P.chestY, 0.12, k);
+      if (still) { P.bodyY -= 0.07 * this.beamK; P.spineX += 0.1 * this.beamK; P.fl = [-0.22, mix(P.fl[1], 0.3, this.beamK), 0]; P.fr = [0.23, mix(P.fr[1], -0.32, this.beamK), 0]; }
+    }
+    return quick ? [quick] : null;
+  }
+  animate(s) {
+    super.animate(s);
+    const dt = s.dt || 0.016, out = this.clawT > 0 ? 1 : 0;
+    this.clawK += (out - this.clawK) * Math.min(1, dt * (out ? 26 : 9));
+    const k = this.clawK;
+    for (const m of this.claws) { m.visible = k > 0.03; m.scale.y = Math.max(0.03, k); }
   }
 }
 
@@ -172,8 +238,7 @@ export class Magnitude extends Robot {
 export class HeroPowers {
   constructor(g) {
     this.g = g;
-    this.overdrive = 0; this.odK = 0;      // Volt: world slows while > 0
-    this.storms = []; this.dashes = [];
+    this.frenzy = null; this.frenzyCool = 0; this.surge = 0; this.surgeCool = 0; this.lastPunch = 0; // Rend
     this.boulders = []; this.pound = null; this.rage = 0;
     // Regent
     this.hexes = []; this.ward = 0; this.wardCool = 0; this.domCool = 0; this.hexCool = 0; this.doms = [];
@@ -184,12 +249,6 @@ export class HeroPowers {
     this.wardShell = new THREE.Mesh(new THREE.SphereGeometry(2.55, 32, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.1, 0.9, 0.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     this.wardShell.visible = false; g.scene.add(this.wardShell);
     this.domMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 3, 1), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const arcs = new THREE.BufferGeometry();
-    this.arcPos = new Float32Array(1200 * 3);
-    arcs.setAttribute('position', new THREE.BufferAttribute(this.arcPos, 3));
-    this.arcs = new THREE.LineSegments(arcs, new THREE.LineBasicMaterial({ color: new THREE.Color(2.5, 5, 9), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    this.arcs.frustumCulled = false; this.arcs.visible = false; g.scene.add(this.arcs);
-    this.arcT = 0; this.arcN = 0;
     this.rockGeo = new THREE.IcosahedronGeometry(1, 1);
     { const p = this.rockGeo.attributes.position; for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i); _v.multiplyScalar(0.8 + Math.abs(Math.sin(_v.x * 5.1 + _v.y * 3.7 + _v.z * 2.3)) * 0.35); p.setXYZ(i, _v.x, _v.y, _v.z); } this.rockGeo.computeVertexNormals(); }
     this.rockMat = new THREE.MeshStandardMaterial({ color: 0x77706a, roughness: 0.95, flatShading: true });
@@ -202,55 +261,67 @@ export class HeroPowers {
     for (const m of [this.beamCore, this.beamSheath, this.beamFlare, this.beamHit]) { m.visible = false; m.frustumCulled = false; g.scene.add(m); }
     this.zBeam = null; this.zBeamCool = 0; this.comet = null; this.cometCool = 0; this.waves = []; this.waveCool = 0;
   }
-  get worldScale() { return 1 - 0.72 * this.odK; }
 
-  _arc(a, b, rough = 0.15) {
-    const n = Math.max(4, Math.min(30, Math.round(a.distanceTo(b) / 1.2))), L = a.distanceTo(b);
-    let prev = a.clone();
-    for (let i = 1; i <= n && this.arcN < 1198; i++) {
-      const p = a.clone().lerp(b, i / n);
-      if (i < n) p.add(_v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(L * rough * Math.sin(Math.PI * i / n)));
-      this.arcPos.set([prev.x, prev.y, prev.z, p.x, p.y, p.z], this.arcN * 3); this.arcN += 2; prev = p;
-    }
-  }
-
-  // ---------------------------------------------------------------- Volt
-  toggleOverdrive() {
-    const g = this.g;
-    this.overdrive = this.overdrive > 0 ? 0 : 1e9; // no limit: toggles
-    g.sfx.zap(1.5); g.sfx.freeze(this.overdrive > 0); setTimeout(() => g.sfx.world && g.sfx.world.frequency.setTargetAtTime(this.overdrive > 0 ? 2600 : 20000, g.sfx.ctx.currentTime, 0.1), 60);
-    g.shake(0.15);
-    if (this.overdrive > 0) g.dummy.say(['Why is everything... so... slow...', 'He is a BLUR!'], true);
-  }
-  storm() {
-    const g = this.g, c = g.aim().clone();
-    this.storms.push({ c, n: 9, t: 0 });
-    g.sfx.thunder(0.2, 0.6);
-  }
-  boltDash() {
+  // ---------------------------------------------------------------- Rend
+  // 1: the visor opens all the way: a wide ruby beam that bores through whatever it is pointed at
+  visorBlast() { this._fireBeam('VISOR BLAST', VISOR, 1.5, 4); }
+  // 2: frenzy — a leap onto the nearest enemy near your aim, then seven slashes from both hands. With no enemy in
+  // reach it carves straight ahead
+  frenzyRush() {
     const g = this.g, p = g.player;
-    const from = g.chest(), dir = g.aimDir(from);
-    let len = 48;
-    const to = from.clone().addScaledVector(dir, len);
-    if (to.y < 0.5) { to.y = 0.5; }
-    // tear through everything along the line
-    const steps = Math.ceil(from.distanceTo(to) / 1.4);
-    const dc = g.dummy.chest(new THREE.Vector3());
-    let hitD = false;
-    for (let i = 1; i <= steps; i++) {
-      const q = _a.copy(from).lerp(to, i / steps);
-      if (g.vox.solidAt(q.x, q.y, q.z) || g.vox.solidAt(q.x, q.y + 0.8, q.z)) g.smash(q.clone(), 1.9, { vel: dir.clone().multiplyScalar(30), inherit: 1, outward: 6, up: 2, max: 200 });
-      if (!hitD && dc.distanceTo(q) < 3) { hitD = true; g.dummy.hit(dc, 2.5, dir.clone().multiplyScalar(55).add(_b.set(0, 12, 0)), 1); g.dummy.burn += 0.3; g.dummy.say(['WHAT WAS THAT', 'I did not even SEE it!'], true); }
-      if (i % 3 === 0) g.blastAll(q.clone(), 4, 18, dir, 0.5);
+    if (this.frenzy) return;
+    if (this.frenzyCool > 0) { g.banner?.('FRENZY', `recharging · ${Math.ceil(this.frenzyCool)}s`, 0.8); return; }
+    const c = g.chest(), dir = g.aimDir(c);
+    const tgt = g.targets().find((T) => { const q = T.pos(); return q && q.distanceTo(c) < 55 && (q.distanceTo(c) < 5 || q.clone().sub(c).normalize().dot(dir) > 0.45); }) || null;
+    this.frenzy = { phase: 'leap', t: 0, n: 0, dir, tgt, reach: tgt ? 0.9 : 0.22 }; this.frenzyCool = 6;
+    p.grounded = false; p.stun = 0; p.vel.y = Math.max(p.vel.y, 5);
+    g.sfx.whoosh(); g.fx.ring(p.pos.clone(), 4); g.shake(0.15);
+  }
+  _updateFrenzy(dt, frozen, robot) {
+    const g = this.g, F = this.frenzy;
+    robot.frenzied = !!F;
+    if (!F) return;
+    const p = g.player, c = g.chest(), at = F.tgt?.pos();
+    if (at) { const to = at.clone().sub(c), d = to.length(); if (d > 0.3) F.dir.copy(to.divideScalar(d)); F.gap = d; } else { F.gap = null; if (!F.tgt) F.dir.copy(g.aimDir(c)); }
+    F.t += dt;
+    if (F.phase === 'leap') {
+      p.vel.copy(F.dir).multiplyScalar(F.gap != null ? Math.min(75, 20 + F.gap * 5) : 45);
+      const q = _a.copy(c).addScaledVector(F.dir, 1.6);
+      if (g.vox.solidAt(q.x, q.y, q.z) || g.vox.solidAt(q.x, q.y - 0.9, q.z)) g.smash(q.clone(), 1.7, { vel: F.dir.clone().multiplyScalar(24), inherit: 1, outward: 6, up: 2, max: 240 });
+      if ((F.gap != null && F.gap < 2.8) || F.t > F.reach) { F.phase = 'cut'; F.t = 0; }
+      return;
     }
-    for (const c of g.cars.cars) if (!c.burnt && distToSeg(c.p, from, to) < 2.5) g.fire.heatCar(c, 0.6);
-    this.dashes.push({ from: from.clone(), to: to.clone(), t: 0.35 });
-    g.fx.wave(from, 3, 0.25, new THREE.Color(2, 4, 8)); g.fx.wave(to, 5, 0.3, new THREE.Color(2, 4, 8));
-    for (let i = 0; i < 40; i++) g.fx.sparks.emit(_a.copy(from).lerp(to, Math.random()), _v.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(18), new THREE.Color(2, 4.5, 8), 0.3 + Math.random() * 0.3, 0.6, 0.03);
-    g.teleport(to.addScaledVector(UPV, -1.15));
-    p.vel.copy(dir).multiplyScalar(30);
-    g.sfx.zap(1.6); g.sfx.boom(0.7); g.shake(0.3); g.hitstop(0.05);
-    g.birds.scare(to, 60);
+    // stay on top of whatever is being cut
+    p.vel.copy(F.dir).multiplyScalar(F.gap != null ? Math.max(-6, (F.gap - 1.7) * 9) : 9);
+    if (F.t < F.n * 0.115) return;
+    F.n++;
+    const last = F.n >= 7, hit = c.clone().addScaledVector(F.dir, F.gap != null ? Math.min(2.6, F.gap) : 1.9);
+    p.punchT = 0.4; p.punchHit = true; // drives the slash; the damage is done here
+    if (!frozen) { g.cosmicHit(hit, F.dir.clone(), last ? 3 : 2, (last ? 110 : 38) * this.punchMul); g.fx.sparks.emit(hit, _v.copy(F.dir).multiplyScalar(-8), new THREE.Color(5, 3.6, 2), 0.3, 0.6, 0.03); }
+    if (last) { g.fx.wave(hit, 6, 0.3); g.sfx.boom(1); g.shake(0.4); g.hitstop(0.08); p.vel.multiplyScalar(0.2); this.frenzy = null; }
+    else { g.sfx.punch(0.5); g.shake(0.08); g.hitstop(0.02); }
+  }
+  // 3: heal surge — six seconds of wounds closing as fast as they open, and heavier blows
+  healSurge() {
+    const g = this.g;
+    if (this.surge > 0) return;
+    if (this.surgeCool > 0) { g.banner?.('HEAL SURGE', `recharging · ${Math.ceil(this.surgeCool)}s`, 0.8); return; }
+    this.surge = 6; this.surgeCool = 20;
+    g.fx.wave(g.chest(), 3.5, 0.35, new THREE.Color(4, 0.6, 0.4)); g.sfx.zap(0.8); g.shake(0.12);
+    g.dummy.say(['Those cuts were DEEP. Where did they go?', 'Stay hurt!'], true);
+  }
+  _updateRend(dt, wdt, frozen, robot) {
+    const g = this.g, on = robot.kit?.id === 'rend', p = g.player;
+    this.frenzyCool = Math.max(0, this.frenzyCool - dt); this.surgeCool = Math.max(0, this.surgeCool - dt); this.surge = Math.max(0, this.surge - dt);
+    if (!on) return;
+    this._updateFrenzy(dt, frozen, robot);
+    // the healing factor never stops, even in the middle of a fight, and the suit's scars go with the wounds
+    g.heal((robot.kit.regen + (this.surge > 0 ? 38 : 0)) * dt);
+    robot.wear.k = Math.max(0, robot.wear.k - dt * (this.surge > 0 ? 0.25 : 0.03));
+    if (this.surge > 0 && Math.random() < dt * 40) g.fx.sparks.emit(g.chest().add(_v.set(Math.random() - 0.5, Math.random() * 1.6 - 1, Math.random() - 0.5)), _b.set(0, 2 + Math.random() * 2, 0), new THREE.Color(5, 0.8, 0.5), 0.5, 0, 0.03);
+    // every punch leaves three cuts hanging in the air
+    if (p.punchT > this.lastPunch + 0.05) { const c = g.chest(), dir = this.frenzy ? this.frenzy.dir : g.aimDir(c); this.cut = -(this.cut || 1); g.fx.slash(c.addScaledVector(dir, 0.35), dir, this.cut * (0.75 + Math.random() * 0.4), 1.75); }
+    this.lastPunch = p.punchT;
   }
 
   // ---------------------------------------------------------------- Titan
@@ -388,11 +459,14 @@ export class HeroPowers {
 
   // ---------------------------------------------------------------- Zenith
   // 1: cosmic blast — a thick violet-white beam poured from both palms for 1.6 s, carving whatever it touches
-  cosmicBlast() {
+  cosmicBlast() { this._fireBeam('COSMIC BLAST', COSMIC, 1.6, 3.5); }
+  // a channelled beam in one of the styles below; press again to cut it short
+  _fireBeam(name, look, time, cool) {
     const g = this.g;
     if (this.zBeam) { this.zBeam.t = Math.min(this.zBeam.t, 0.15); return; }
-    if (this.zBeamCool > 0) { g.banner?.('COSMIC BLAST', `recharging · ${Math.ceil(this.zBeamCool)}s`, 0.8); return; }
-    this.zBeam = { t: 1.6, tick: 0, len: 0 }; this.zBeamCool = 3.5;
+    if (this.zBeamCool > 0) { g.banner?.(name, `recharging · ${Math.ceil(this.zBeamCool)}s`, 0.8); return; }
+    this.zBeam = { t: time, max: time, tick: 0, len: 0, look }; this.zBeamCool = cool;
+    this.beamCore.material.color.copy(look.core); this.beamSheath.material.color.copy(look.sheath); this.beamFlare.material.color.copy(look.flare); this.beamHit.material.color.copy(look.hit);
     g.sfx.zap(2); g.sfx.whoosh(); g.shake(0.15);
   }
   get beamOn() { return !!this.zBeam; }
@@ -405,18 +479,18 @@ export class HeroPowers {
     B.t -= dt;
     if (B.t <= 0) { this.zBeam = null; return; }
     if (!vis) return;
-    const from = g.hand(-1).add(g.hand(1)).multiplyScalar(0.5), dir = g.aimDir(from);
-    from.addScaledVector(dir, 0.35);
+    const K = B.look, from = K.eye ? robot.eyeWorld(0, new THREE.Vector3()) : g.hand(-1).add(g.hand(1)).multiplyScalar(0.5), dir = g.aimDir(from);
+    from.addScaledVector(dir, K.eye ? 0.02 : 0.35);
     // march the beam out until it meets something solid (or 170 m)
     let len = 170;
     for (let d = 1; d < 170; d += 0.7) { const q = _a.copy(from).addScaledVector(dir, d); if (q.y < (g.floorAt ? g.floorAt(q.x, q.z) : 0) || g.vox.solidAt(q.x, q.y, q.z)) { len = d; break; } }
     const end = _b.copy(from).addScaledVector(dir, len);
-    const q = new THREE.Quaternion().setFromUnitVectors(UPV, dir), fl = 0.85 + Math.random() * 0.3, w = Math.min(1, (1.6 - B.t) * 6) * Math.min(1, B.t * 6);
-    for (const [m, r] of [[this.beamCore, 0.2], [this.beamSheath, 0.65]]) { m.position.copy(from); m.quaternion.copy(q); m.scale.set(r * fl * w, len, r * fl * w); }
-    this.beamFlare.position.copy(from); this.beamFlare.scale.setScalar(0.45 * fl * w);
+    const q = new THREE.Quaternion().setFromUnitVectors(UPV, dir), fl = 0.85 + Math.random() * 0.3, w = Math.min(1, (B.max - B.t) * 6) * Math.min(1, B.t * 6);
+    for (const [m, r] of [[this.beamCore, 0.2 * K.wide], [this.beamSheath, 0.65 * K.wide]]) { m.position.copy(from); m.quaternion.copy(q); m.scale.set(r * fl * w, len, r * fl * w); }
+    this.beamFlare.position.copy(from); this.beamFlare.scale.setScalar(0.45 * K.wide * (K.eye ? 0.55 : 1) * fl * w);
     this.beamHit.position.copy(end); this.beamHit.scale.setScalar((0.6 + Math.random() * 0.35) * w * Math.min(1, len / 8));
     if (frozen) return;
-    for (let i = 0; i < 4; i++) g.fx.sparks.emit(end, _v.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(22).addScaledVector(dir, -8), new THREE.Color(2.5, 1.5, 6), 0.3 + Math.random() * 0.3, 0.9, 0.035);
+    for (let i = 0; i < 4; i++) g.fx.sparks.emit(end, _v.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(22).addScaledVector(dir, -8), K.spark, 0.3 + Math.random() * 0.3, 0.9, 0.035);
     B.tick -= wdt;
     if (B.tick <= 0) {
       B.tick = 0.07;
@@ -516,42 +590,29 @@ export class HeroPowers {
   _updateZenith(dt, wdt, frozen, robot) {
     const g = this.g;
     this.zBeamCool = Math.max(0, this.zBeamCool - dt); this.cometCool = Math.max(0, this.cometCool - dt); this.waveCool = Math.max(0, this.waveCool - dt);
+    if (robot.beamK !== undefined) this._updateBeam(dt, wdt, frozen, robot);
+    else if (this.zBeam) this.zBeam = null;
     if (robot.board) {
-      this._updateBeam(dt, wdt, frozen, robot);
       // stardust streaming off the skiff's tail
       const sp = g.player.vel.length();
       if (robot.board.visible && robot.boardK > 0.5 && Math.random() < Math.min(1, 0.25 + sp / 40)) {
         const tp = robot.boardTail.getWorldPosition(_a);
         g.fx.sparks.emit(tp, _v.copy(g.player.vel).multiplyScalar(-0.15).add(_b.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(1.5)), new THREE.Color(1.8, 1, 5), 0.35 + Math.random() * 0.5, 0, 0.03 + Math.min(0.04, sp / 4000));
       }
-    } else if (this.zBeam) this.zBeam = null;
+    }
     this._updateComet(dt, wdt, frozen);
     this._updateWaves(dt, wdt, frozen);
   }
 
-  get punchMul() { return this.rage > 0 ? 1.8 : 1; }
+  get punchMul() { return this.rage > 0 ? 1.8 : this.surge > 0 ? 1.35 : 1; }
   get armorMul() { return this.rage > 0 ? 0.4 : 1; }
 
   update(dt, wdt, frozen, robot) {
     const g = this.g;
     this._updateRegent(dt, wdt, frozen);
     this._updateZenith(dt, wdt, frozen, robot);
-    this.odK += ((this.overdrive > 0 ? 1 : 0) - this.odK) * Math.min(1, dt * 6);
-    if (this.overdrive > 0 && g.player.vel.lengthSq() > 30 && Math.random() < 0.8) g.fx.sparks.emit(g.chest(), _v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(3), new THREE.Color(1.5, 3.5, 7), 0.35, 0, 0.04);
-    if (robot.glowMat) robot.glowMat.emissiveIntensity = 2.6 * (this.rage > 0 ? 2.4 + Math.sin(performance.now() / 90) * 0.6 : 1) * (this.overdrive > 0 ? 1.8 : 1);
-    this.arcN = 0;
-    // storm bolts
-    for (const S of this.storms) {
-      if (frozen) continue;
-      S.t -= wdt;
-      if (S.t <= 0 && S.n > 0) { S.n--; S.t = 0.16 + Math.random() * 0.12; g.strike(S.c.clone().add(_v.set((Math.random() - 0.5) * 22, 0, (Math.random() - 0.5) * 22))); }
-    }
-    this.storms = this.storms.filter((S) => S.n > 0);
-    for (const D of this.dashes) { D.t -= dt; this._arc(D.from, D.to, 0.06); this._arc(D.from, D.to, 0.1); }
-    this.dashes = this.dashes.filter((D) => D.t > 0);
-    if (this.overdrive > 0 && g.player.vel.lengthSq() > 200 && Math.random() < 0.3) { const c = g.chest(); this._arc(c, _a.copy(c).add(_v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(4)), 0.3); }
-    this.arcs.visible = this.arcN > 0;
-    this.arcs.geometry.setDrawRange(0, this.arcN); this.arcs.geometry.attributes.position.needsUpdate = true;
+    this._updateRend(dt, wdt, frozen, robot);
+    if (robot.glowMat) robot.glowMat.emissiveIntensity = 2.6 * (this.rage > 0 ? 2.4 + Math.sin(performance.now() / 90) * 0.6 : 1) * (this.surge > 0 ? 1.8 : 1);
     // boulders
     for (const B of this.boulders) {
       if (frozen) { B.m.position.copy(B.p); continue; }
@@ -578,11 +639,10 @@ export class HeroPowers {
       }
     }
   }
-  clear() { this.overdrive = 0; this.rage = 0; this.pound = null; this.ward = 0; this.zBeam = null; this.comet = null; }
+  clear() { this.frenzy = null; this.surge = 0; this.rage = 0; this.pound = null; this.ward = 0; this.zBeam = null; this.comet = null; }
 }
 
 const UPV = new THREE.Vector3(0, 1, 0);
-function distToSeg(p, a, b) {
-  const ab = _b.subVectors(b, a), t = Math.max(0, Math.min(1, _v.subVectors(p, a).dot(ab) / ab.lengthSq()));
-  return _v.copy(a).addScaledVector(ab, t).distanceTo(p);
-}
+// the two channelled beams: Zenith's from both hands, Rend's from the visor
+const COSMIC = { wide: 1, core: col(6, 5, 9), sheath: col(1.8, 0.8, 4.5), flare: col(3, 2, 6), hit: col(2.5, 1.4, 5), spark: col(2.5, 1.5, 6) };
+const VISOR = { wide: 0.55, eye: true, core: col(4, 0.9, 0.6), sheath: col(1.7, 0.07, 0.04), flare: col(2, 0.2, 0.1), hit: col(2.2, 0.3, 0.15), spark: col(6, 1.4, 0.5) };

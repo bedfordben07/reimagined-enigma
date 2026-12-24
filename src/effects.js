@@ -1,9 +1,9 @@
 // Particles, shockwaves, laser beams and scorch marks.
 import * as THREE from 'three';
-import { radialTex, scorchTex, smokeTex } from './textures.js?v=1798103534';
+import { radialTex, scorchTex, smokeTex } from './textures.js?v=1798104823';
 
 const _v = new THREE.Vector3();
-const _y = new THREE.Vector3(0, 1, 0);
+const _y = new THREE.Vector3(0, 1, 0), _z = new THREE.Vector3(0, 0, 1), _q = new THREE.Quaternion();
 
 class DustSystem {
   constructor(cap = 3200) {
@@ -171,6 +171,7 @@ export class Effects {
       m.visible = false; this.fx.add(m); this.rings.push({ m, t: 0, d: 0, r: 0 });
     }
     // laser beams
+    this.beamWide = 1; this.slashes = [];
     this.beams = [];
     const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(12, 9, 4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.5, 0.9, 0.1), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -219,11 +220,42 @@ export class Effects {
     _v.divideScalar(len);
     for (const m of [b.core, b.glow]) { m.position.copy(from); m.quaternion.setFromUnitVectors(_y, _v); }
     const flick = 0.85 + Math.sin(t * 90 + i) * 0.1 + Math.random() * 0.1;
-    b.core.scale.set(0.022 * flick, len, 0.022 * flick);
-    b.glow.scale.set(0.075 * flick, len, 0.075 * flick);
+    const w = flick * this.beamWide;
+    b.core.scale.set(0.022 * w, len, 0.022 * w);
+    b.glow.scale.set(0.075 * w, len, 0.075 * w);
   }
 
-  setLaserColors(core, glow) { this.coreMat.color.copy(core); this.glowMat.color.copy(glow); }
+  // Three claw cuts hanging in the air: thin crescents swept round p, in the plane of dir turned by roll about it.
+  // The sign of roll says which hand; the cut runs from high outside to low inside.
+  slash(p, dir, roll, size = 1.7, color = null) {
+    let S = this.slashes.find((q) => q.t <= 0);
+    if (!S) {
+      if (!this.slashGeo) {
+        const N = 26, pos = [], col = [], idx = [];
+        for (const k of [-1, 0, 1]) for (let i = 0; i <= N; i++) {
+          const u = i / N, a = -1.15 + u * 2.3, w = 0.055 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.97 + 0.015)), 0.8) * (0.35 + u), r = 1 - Math.abs(k) * 0.06, b = Math.pow(u, 1.6) * Math.min(1, (1 - u) * 7);
+          for (const e of [-w * 1.6, w * 0.4]) { pos.push(Math.cos(a) * (r + e), Math.sin(a) * (r + e), k * 0.13); col.push(b, b, b); }
+          if (i < N) { const o = pos.length / 3 - 2; idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); }
+        }
+        this.slashGeo = new THREE.BufferGeometry(); this.slashGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); this.slashGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); this.slashGeo.setIndex(idx);
+      }
+      S = { t: 0, m: new THREE.Mesh(this.slashGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false })), q: new THREE.Quaternion() };
+      S.m.frustumCulled = false; this.fx.add(S.m); this.slashes.push(S);
+    }
+    const x = dir.clone().normalize(), side = new THREE.Vector3().crossVectors(x, Math.abs(x.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : _y).normalize(), up = new THREE.Vector3().crossVectors(side, x);
+    const y = up.multiplyScalar(-Math.cos(roll)).addScaledVector(side, Math.sin(roll)).normalize();
+    S.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
+    S.t = 0.2; S.c = color || new THREE.Color(1.25, 1.4, 1.75); S.m.position.copy(p); S.m.scale.setScalar(size); S.m.visible = true; this._poseSlash(S);
+  }
+  _poseSlash(S) {
+    const u = 1 - S.t / 0.2; S.m.quaternion.copy(S.q).multiply(_q.setFromAxisAngle(_z, -0.9 + 1.2 * Math.min(1, u * 2)));
+    S.m.material.color.copy(S.c).multiplyScalar(1 - u * u);
+  }
+
+  setLaserColors(core, glow, wide = 1) {
+    this.beamWide = wide;
+    this.coreMat.color.copy(core); this.glowMat.color.copy(glow);
+  }
 
   clearScorch() { this.scorch.count = 0; this.scorchI = 0; }
 
@@ -244,6 +276,7 @@ export class Effects {
       w.m.material.opacity = (1 - t) * 0.7;
       if (w.t <= 0) w.m.visible = false;
     }
+    for (const S of this.slashes) if (S.t > 0) { S.t -= dt; if (S.t > 0) this._poseSlash(S); else S.m.visible = false; }
     this.punchLight.intensity *= Math.max(0, 1 - dt * 10);
     if (this.flare.visible) this.flare.quaternion.copy(camera.quaternion);
   }

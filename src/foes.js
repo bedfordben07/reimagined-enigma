@@ -7,13 +7,13 @@
 //           together they drag you down. Shake them off at speed, with a shield, or smash them.
 // Mimic and Vanta follow the same interface as the bosses, so every attack in the game already hits them.
 import * as THREE from 'three';
-import { Wear } from './wear.js?v=1798103534';
-import { groundH } from './world.js?v=1798103534';
-import { Robot } from './robot.js?v=1798103534';
-import { turnTo, clamp, drift, springTo, sstep, ease, footAt } from './motion.js?v=1798103534';
-import { rig, figure, skinned } from './body.js?v=1798103534';
-import { VANTA, SNIPER, STALKER } from './designs.js?v=1798103534';
-import { HOUND, SWARMBOT, BUILDER, solid } from './machines.js?v=1798103534';
+import { Wear } from './wear.js?v=1798104823';
+import { groundH } from './world.js?v=1798104823';
+import { Robot } from './robot.js?v=1798104823';
+import { turnTo, clamp, drift, springTo, sstep, ease, footAt } from './motion.js?v=1798104823';
+import { rig, figure, skinned } from './body.js?v=1798104823';
+import { VANTA, SNIPER, STALKER } from './designs.js?v=1798104823';
+import { HOUND, SWARMBOT, BUILDER, solid } from './machines.js?v=1798104823';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
 const inTown = (x, z) => x > -182 && x < 382 && Math.abs(z) < 182; // the voxel town and the waterfront
@@ -151,7 +151,7 @@ export class FlyerFoe {
   _mirror(power) {
     const g = this.g, pc = g.chest(), from = this.pos.clone().add(_v.set(0, 1.2, 0));
     const say = (t) => g.banner?.('MIMIC', t, 1);
-    if (power === 'missiles' || power === 'drones' || power === 'storm') { say('copies your ' + power); for (let i = 0; i < 8; i++) setTimeout(() => this.active && !this.dead && this._shot(from.clone().add(_v.set((Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2)), g.chest(), 38, { home: 2.5, dmg: 9, r: 4, color: new THREE.Color(5, 2.5, 0.8), size: 0.6 }), i * 90); }
+    if (power === 'missiles' || power === 'drones') { say('copies your ' + power); for (let i = 0; i < 8; i++) setTimeout(() => this.active && !this.dead && this._shot(from.clone().add(_v.set((Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2)), g.chest(), 38, { home: 2.5, dmg: 9, r: 4, color: new THREE.Color(5, 2.5, 0.8), size: 0.6 }), i * 90); }
     else if (power === 'meteor' || power === 'boulder') { say('copies your ' + power); const t = pc.clone(); this._shot(t.clone().add(_v.set(0, 90, 0)), t, 70, { dmg: 35, r: 9, size: 4, color: new THREE.Color(4, 1.4, 0.4) }); }
     else if (power === 'clap' || power === 'quake' || power === 'pound' || power === 'nova' || power === 'gravity slam') {
       say('copies your ' + power);
@@ -268,15 +268,15 @@ export class FlyerFoe {
       }
       case 'signature': { // your hero's own trademark
         const id = this.kind === 'vanta' ? 'vanta' : kit.id;
-        if (id === 'volt') { // bolt dash: a telegraphed lightning streak straight through you
-          if (A.phase === 0) { this.vel.multiplyScalar(0.8); an.charge = A.t / 0.5; for (let i = 0; i < 2; i++) g.fx.sparks.emit(this.pos.clone().add(_a.set(0, 1.2, 0)), _b.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(6), new THREE.Color(1.5, 3, 7), 0.2, 0, 0.03); if (A.t > 0.5) { A.phase = 1; A.t = 0; } }
-          else if (!A.fired) {
-            A.fired = true; const a = this.pos.clone().add(_a.set(0, 1, 0)), dir = to.clone().normalize(), b = pc.clone().addScaledVector(dir, 25);
-            for (let k = 0; k <= 20; k++) { const q = a.clone().lerp(b, k / 20); if (inTown(q.x, q.z) && g.vox.solidAt(q.x, q.y, q.z)) g.smash(q, 1.6, { vel: dir.clone().multiplyScalar(25), outward: 6, max: 300 }); if (k % 2 === 0) g.fx.sparks.emit(q, _b.set(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(6), new THREE.Color(1.5, 3.5, 8), 0.3, 0.5, 0.04); }
-            const ab = b.clone().sub(a), tt = Math.max(0, Math.min(1, pc.clone().sub(a).dot(ab) / ab.lengthSq()));
-            if (a.clone().addScaledVector(ab, tt).distanceTo(pc) < 3) hit(50, 'blast', 30);
-            this.pos.copy(b).y = Math.max(b.y - 1, floorAt(b.x, b.z)); this.vel.copy(dir).multiplyScalar(20); g.sfx.zap?.(1.5); g.sfx.boom(0.8);
-          } else if (A.t > 0.4) done();
+        if (id === 'rend') { // claws out, a crouch to warn you, then a pounce and four slashes
+          if (A.phase === 0) { this.vel.multiplyScalar(0.8); an.charge = A.t / 0.5; if (A.t > 0.5) { A.phase = 1; A.t = 0; g.sfx.whoosh(); } }
+          else if (A.phase === 1) { this.vel.lerp(to.clone().setLength(68), Math.min(1, dt * 9)); an.charge = 1; if (inTown(this.pos.x, this.pos.z)) { const q = this.pos.clone().add(_a.set(0, 1, 0)).addScaledVector(fw, 1.4); if (g.vox.solidAt(q.x, q.y, q.z)) g.smash(q, 1.6, { vel: fw.clone().multiplyScalar(25), outward: 6, max: 300 }); } if (d < 3) { A.phase = 2; A.t = 0; A.n = 0; } else if (A.t > 1.3) done(); }
+          else {
+            this.vel.multiplyScalar(0.8);
+            if (A.n < 4 && A.t > A.n * 0.17) { A.n++; this.jabT = 0.17; const c = this.pos.clone().add(_a.set(0, 1.3, 0)), dir = to.clone().normalize(); g.fx.slash(c, dir, (A.n % 2 ? 1 : -1) * 0.9, 1.75, new THREE.Color(2.4, 0.5, 0.3)); g.sfx.whoosh(); if (d < 4) hit(A.n < 4 ? 11 : 20, A.n < 4 ? 'jab' : 'punch', A.n < 4 ? 7 : 24); }
+            if (this.jabT > 0) { this.jabT -= dt; an.punchT = Math.max(0.01, this.jabT / 0.17); }
+            if (A.t > 0.8) done();
+          }
         } else if (id === 'titan') { // tears up a boulder and hurls it
           an.throwWind = Math.min(1, A.t / 0.6); this.vel.multiplyScalar(0.85);
           if (A.t > 0.6 && !A.fired) { A.fired = true; an.throwT = 1; const from = this.pos.clone().add(_a.set(0, 3, 0)); this._shot(from, pc.clone().add(_a.set(0, 4, 0)), 55, { size: 3.2, dmg: 34, r: 9, grav: 12, color: new THREE.Color(0.9, 0.8, 0.7) }); if (inTown(this.pos.x, this.pos.z)) g.smash(this.pos.clone(), 1.5, { up: 6, outward: 3, max: 200 }); }

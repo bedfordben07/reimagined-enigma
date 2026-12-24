@@ -1,11 +1,11 @@
 // Crash-test dummy: a Verlet ragdoll. Standing still until something hits it, then pure physics.
 // Fast-moving body parts smash through walls.
 import * as THREE from 'three';
-import { extrude, roundRect } from './geom.js?v=1798103534';
-import { rig, figure, skinned } from './body.js?v=1798103534';
-import { REVENANT } from './designs.js?v=1798103534';
-import { Wear } from './wear.js?v=1798103534';
-import { groundH, WORLD_HALF, inRift } from './world.js?v=1798103534';
+import { extrude, roundRect } from './geom.js?v=1798104823';
+import { rig, figure, skinned } from './body.js?v=1798104823';
+import { REVENANT } from './designs.js?v=1798104823';
+import { Wear } from './wear.js?v=1798104823';
+import { groundH, WORLD_HALF, inRift } from './world.js?v=1798104823';
 
 // Lines it says, by situation.
 // Boss waves: each variant tunes the same dummy (health, armour, speed, damage, dodging, colour).

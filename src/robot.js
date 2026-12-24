@@ -1,9 +1,9 @@
 // The animated figure behind every hero and humanoid villain: a design (designs.js) on a skeleton, brought to
 // life by springs. Sentinel, the first hero, is the design it wears unless told otherwise.
 import * as THREE from 'three';
-import { skeleton, figure, skinned } from './body.js?v=1798103534';
-import { SENTINEL } from './designs.js?v=1798103534';
-import { clamp, mix, sstep, wrap, ease, drift, springTo, stride, footAt, reachLeg, ANKLE } from './motion.js?v=1798103534';
+import { skeleton, figure, skinned } from './body.js?v=1798104823';
+import { SENTINEL } from './designs.js?v=1798104823';
+import { clamp, mix, sstep, wrap, ease, drift, springTo, stride, footAt, reachLeg, ANKLE } from './motion.js?v=1798104823';
 
 const lerpA = mix;
 const _pivot = new THREE.Vector3(), _p2 = new THREE.Vector3(), _axis = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _foot = { z: 0, y: 0, pitch: 0 }, _leg = [0, 0, 0], X = new THREE.Vector3(1, 0, 0);

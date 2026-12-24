@@ -7,65 +7,65 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
-import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1798103534';
-import { installTownShadow, TownShadow } from './shadows.js?v=1798103534';
-import { wet } from './land.js?v=1798103534';
-import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1798103534';
-import { VoxelWorld, VS } from './voxels.js?v=1798103534';
-import { DebrisSystem } from './debris.js?v=1798103534';
-import { Dummy, VARIANTS } from './dummy.js?v=1798103534';
-import { Robot } from './robot.js?v=1798103534';
-import { steer, ease } from './motion.js?v=1798103534';
-import { Spectre } from './spectre.js?v=1798103534';
-import { Volt, Titan, Regent, Zenith, Magnitude, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1798103534';
-import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift, TOWN2 } from './world.js?v=1798103534';
-import { buildWaterfront, Waterfront } from './waterfront.js?v=1798103534';
-import { Crowd } from './crowd.js?v=1798103534';
-import { Behemoth, Raid, PHASES } from './raid.js?v=1798103534';
-import { Army } from './army.js?v=1798103534';
-import { installCurvature, Space, MAX_ALT } from './space.js?v=1798103534';
-import { installBlockNoise } from './blockfx.js?v=1798103534';
+import { ScenePass, VolumePass, ParticlePass } from './gfx.js?v=1798104823';
+import { installTownShadow, TownShadow } from './shadows.js?v=1798104823';
+import { wet } from './land.js?v=1798104823';
+import { bindWater, setWaterQuality, updateWater, ripple } from './water.js?v=1798104823';
+import { VoxelWorld, VS } from './voxels.js?v=1798104823';
+import { DebrisSystem } from './debris.js?v=1798104823';
+import { Dummy, VARIANTS } from './dummy.js?v=1798104823';
+import { Robot } from './robot.js?v=1798104823';
+import { steer, ease } from './motion.js?v=1798104823';
+import { Spectre } from './spectre.js?v=1798104823';
+import { Rend, Titan, Regent, Zenith, Magnitude, HeroPowers, SENTINEL_KIT } from './heroes.js?v=1798104823';
+import { buildWorld, groundH, WORLD_HALF, RIVER, riverK, RIFT, inRift, TOWN2 } from './world.js?v=1798104823';
+import { buildWaterfront, Waterfront } from './waterfront.js?v=1798104823';
+import { Crowd } from './crowd.js?v=1798104823';
+import { Behemoth, Raid, PHASES } from './raid.js?v=1798104823';
+import { Army } from './army.js?v=1798104823';
+import { installCurvature, Space, MAX_ALT } from './space.js?v=1798104823';
+import { installBlockNoise } from './blockfx.js?v=1798104823';
 installCurvature(); // the world bends into a planet as you climb (flat at ground level)
 installTownShadow(); // the far half of the sun's shadow
 installBlockNoise(); // broken blocks get ragged corners in every pass
-import { Relays } from './relays.js?v=1798103534';
-import { Overmind } from './mind.js?v=1798103534';
-import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1798103534';
-import { ConstructionSite } from './site.js?v=1798103534';
-import { Underground } from './under.js?v=1798103534';
-import { VoxelTrain } from './train.js?v=1798103534';
-import { Life } from './life.js?v=1798103534';
-import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1798103534';
-import { newStats, rollUpgrades } from './upgrades.js?v=1798103534';
+import { Relays } from './relays.js?v=1798104823';
+import { Overmind } from './mind.js?v=1798104823';
+import { FlyerFoe, Swarm, Sniper, Stalker, Builder, Hounds } from './foes.js?v=1798104823';
+import { ConstructionSite } from './site.js?v=1798104823';
+import { Underground } from './under.js?v=1798104823';
+import { VoxelTrain } from './train.js?v=1798104823';
+import { Life } from './life.js?v=1798104823';
+import { Colossus, Warlord, AxiomPrime } from './boss.js?v=1798104823';
+import { newStats, rollUpgrades } from './upgrades.js?v=1798104823';
 const up = newStats();
 const ult = { k: 0 }, shield = { on: false, e: 1, flash: 0 };
 let drones = [];
 let life = null, boss = null, train = null, helpers = null, swarm = null, site = null, under = null, army = null;
 let lastPower = null, mind = null, relays = null, hounds = null;
-import { addOutline } from './outline.js?v=1798103534';
-import { sculpting } from './body.js?v=1798103534';
-import * as D from './designs.js?v=1798103534';
-import * as M from './machines.js?v=1798103534';
-import { Autopilot } from './autopilot.js?v=1798103534';
-import { Effects } from './effects.js?v=1798103534';
-import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1798103534';
-import { CarSystem } from './cars.js?v=1798103534';
-import { Powers } from './powers.js?v=1798103534';
-import { PropSystem } from './props.js?v=1798103534';
-import { Birds } from './birds.js?v=1798103534';
-import { FireSystem } from './fire.js?v=1798103534';
-import { Sfx } from './audio.js?v=1798103534';
-import { Pocket, RY as POCKET_Y } from './pocket.js?v=1798103534';
-import { Rift } from './rift.js?v=1798103534';
-import { MysticArts } from './mystic.js?v=1798103534';
-import { BlockWorks } from './blocks.js?v=1798103534';
-import { buildReachCity, Reach } from './reach.js?v=1798103534';
-import { buildTown2 } from './town2.js?v=1798103534';
-import { Rebuild } from './rebuild.js?v=1798103534';
-import { buildStation, Satellites, Ark, Drone, STATION } from './orbit.js?v=1798103534';
-import { SizeShift } from './size.js?v=1798103534';
-import { Wear } from './wear.js?v=1798103534';
-import { Collapses } from './collapse.js?v=1798103534';
+import { addOutline } from './outline.js?v=1798104823';
+import { sculpting } from './body.js?v=1798104823';
+import * as D from './designs.js?v=1798104823';
+import * as M from './machines.js?v=1798104823';
+import { Autopilot } from './autopilot.js?v=1798104823';
+import { Effects } from './effects.js?v=1798104823';
+import { makeVoxelMaterials, buildVoxelTown, buildScenery, SITE, MAT, CAR_SPOTS, PROP_SPOTS, BIRD_HOMES } from './town.js?v=1798104823';
+import { CarSystem } from './cars.js?v=1798104823';
+import { Powers } from './powers.js?v=1798104823';
+import { PropSystem } from './props.js?v=1798104823';
+import { Birds } from './birds.js?v=1798104823';
+import { FireSystem } from './fire.js?v=1798104823';
+import { Sfx } from './audio.js?v=1798104823';
+import { Pocket, RY as POCKET_Y } from './pocket.js?v=1798104823';
+import { Rift } from './rift.js?v=1798104823';
+import { MysticArts } from './mystic.js?v=1798104823';
+import { BlockWorks } from './blocks.js?v=1798104823';
+import { buildReachCity, Reach } from './reach.js?v=1798104823';
+import { buildTown2 } from './town2.js?v=1798104823';
+import { Rebuild } from './rebuild.js?v=1798104823';
+import { buildStation, Satellites, Ark, Drone, STATION } from './orbit.js?v=1798104823';
+import { SizeShift } from './size.js?v=1798104823';
+import { Wear } from './wear.js?v=1798104823';
+import { Collapses } from './collapse.js?v=1798104823';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -180,7 +180,7 @@ debris.floorAt = (x, z) => (x > RIVER.x0 + 0.5 && x < RIVER.x1 - 0.5 && z > RIVE
 const fx = new Effects(scene);
 const sfx = new Sfx();
 // heroes are built the first time they're picked (each carries its own set of armour textures)
-const CHAR_TYPES = [Robot, Spectre, Volt, Titan, Regent, Zenith, Magnitude];
+const CHAR_TYPES = [Robot, Spectre, Rend, Titan, Regent, Zenith, Magnitude];
 const chars = [];
 let onNewChar = null;
 function getChar(i) {
@@ -199,7 +199,7 @@ function setCharacter(i) {
   charIdx = (i + CHAR_TYPES.length) % CHAR_TYPES.length;
   robot = getChar(charIdx);
   scene.add(robot.root);
-  fx.setLaserColors(robot.laserCore, robot.laserGlow);
+  fx.setLaserColors(robot.laserCore, robot.laserGlow, robot.beamWide);
   try { localStorage.setItem('rubble-char', String(charIdx)); } catch (e) { /* ignore */ }
   const el = document.getElementById('charName'); if (el) el.textContent = robot.name;
   if (heroP && mind?.met) mind.event('hero');
@@ -760,10 +760,9 @@ function spawnChoice(k) {
 document.querySelectorAll('[data-spawn]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const v = b.dataset.spawn; spawnChoice(/^[0-9]$/.test(v) ? +v : v); }));
 heroP = new HeroPowers({
   scene, fx, sfx, vox, dummy, cars, props, birds, smash, blastAll, get fire() { return fire; }, get player() { return player; },
-  strike: (p) => strikeLightning(p), quake: () => powers.quake(),
+  quake: () => powers.quake(), heal: (n) => { game.php = Math.min(game.pmax, game.php + n); },
   chest: () => chestPos(new THREE.Vector3()), aim: () => aim.point, aimDir: (from) => aimDirFrom(from, new THREE.Vector3()),
   hand: (side) => robot.handWorld(side, new THREE.Vector3()),
-  teleport: (p) => { player.pos.copy(p); player.stun = 0; },
   shake: (k) => { shake = Math.min(1, shake + k); }, hitstop: (t) => { hitstop = Math.max(hitstop, t); },
   banner: (a, b, t) => banner(a, b, t),
   // Regent: who the hex bolts go after (nearest first), what a hex does when it lands, Dominion, the ward
@@ -937,7 +936,10 @@ const POW_STATE = {
   METEOR: () => (powers.meteor ? 'incoming' : 'ready'), GRAVITY: () => (powers.grav ? 'active' : 'ready'), DECOY: () => (powers.decoy ? 'up' : 'ready'),
   MISSILES: () => (powers.missiles.length ? powers.missiles.length + ' in air' : 'ready'), QUAKE: () => (powers.quakes.length ? 'shaking' : 'ready'),
   TORNADO: () => (powers.twisters.length ? powers.twisters.length + ' active' : 'ready'),
-  OVERDRIVE: () => (heroP.overdrive > 0 ? 'ON' : 'off'), STORM: () => (heroP.storms.length ? 'striking' : 'ready'),
+  'VISOR BLAST': () => (heroP.zBeam ? 'FIRING' : heroP.zBeamCool > 0 ? Math.ceil(heroP.zBeamCool) + 's' : 'ready'),
+  FRENZY: () => (heroP.frenzy ? 'CUTTING' : heroP.frenzyCool > 0 ? Math.ceil(heroP.frenzyCool) + 's' : 'ready'),
+  'HEAL SURGE': () => (heroP.surge > 0 ? 'healing ' + Math.ceil(heroP.surge) + 's' : heroP.surgeCool > 0 ? Math.ceil(heroP.surgeCool) + 's' : 'ready'),
+  REGENERATION: () => (game.php >= game.pmax ? 'unhurt' : 'healing'),
   BOULDER: () => (heroP.boulders.length ? 'thrown' : 'ready'), 'GROUND POUND': () => (heroP.pound ? heroP.pound.phase : 'ready'),
   RAGE: () => (heroP.rage > 0 ? 'RAGING' : 'off'),
   'HEX BOLTS': () => (heroP.hexes.length ? heroP.hexes.length + ' seeking' : heroP.hexCool > 0 ? '…' : 'ready'),
@@ -1257,7 +1259,7 @@ function setOutline(v) { outlineOn = v; outlines.forEach((o) => o.setVisible(v))
 setOutline(outlineOn);
 // sculpt the rest of the cast in the gaps between frames, so nobody makes the game stutter when they turn up
 {
-  const queue = [M.HOUND, D.SHADE, D.VANTA, D.COLOSSUS, D.WARLORD, D.SNIPER, D.STALKER, M.BUILDER, D.BEHEMOTH, D.PRIME, D.SOVEREIGN, D.SENTINEL, D.SPECTRE, D.VOLT, D.TITAN, D.REGENT, D.ZENITH, D.MAGNITUDE];
+  const queue = [M.HOUND, D.SHADE, D.VANTA, D.COLOSSUS, D.WARLORD, D.SNIPER, D.STALKER, M.BUILDER, D.BEHEMOTH, D.PRIME, D.SOVEREIGN, D.SENTINEL, D.SPECTRE, D.REND, D.TITAN, D.REGENT, D.ZENITH, D.MAGNITUDE];
   const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 150 }) : (f) => setTimeout(f, 30);
   const work = (left) => { if (sculpting(queue[0], Math.max(4, (left?.timeRemaining?.() || 0) - 2))) queue.shift(); if (queue.length) idle(work); };
   setTimeout(() => idle(work), 1500);
@@ -1490,7 +1492,7 @@ addEventListener('keydown', (e) => {
   {
     const kid = kit().id;
     const P = { KeyZ: 'hole', KeyN: 'clap', KeyM: 'meteor', KeyB: 'lift', KeyP: 'gravity', KeyU: 'decoy', Digit4: 'nova', Digit6: 'drones', KeyI: 'gravity slam',
-      Digit1: kid === 'titan' ? 'boulder' : kid === 'volt' ? 'overdrive' : kid === 'regent' ? 'hex' : 'missiles', Digit2: kid === 'titan' ? 'pound' : kid === 'volt' ? 'storm' : kid === 'regent' ? 'ward' : 'quake', Digit3: kid === 'titan' ? 'rage' : kid === 'regent' ? 'dominion' : 'dash' }[e.code];
+      Digit1: kid === 'titan' ? 'boulder' : kid === 'rend' ? 'visor blast' : kid === 'regent' ? 'hex' : 'missiles', Digit2: kid === 'titan' ? 'pound' : kid === 'rend' ? 'frenzy' : kid === 'regent' ? 'ward' : 'quake', Digit3: kid === 'titan' ? 'rage' : kid === 'rend' ? 'heal surge' : kid === 'regent' ? 'dominion' : 'dash' }[e.code];
     if (P && !spawnMenu.open && !picker.open) { lastPower = { name: P, t: time }; if (enemies.length) mind.power(P); }
   }
   if (spawnMenu.open) { const k = { Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9, KeyA: 'A', KeyS: 'S', KeyN: 'N', KeyC: 'C', KeyB: 'B', KeyD: 'D', KeyG: 'G', KeyM: 'M', KeyO: 'O', KeyF: 'F', KeyH: 'H', KeyK: 'K' }[e.code]; if (k != null) { spawnChoice(k); return; } if (e.code === 'KeyR' || e.code === 'Escape') { toggleSpawnMenu(false); return; } }
@@ -1502,7 +1504,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyI') { gravitySlam(); return; }
   const gated = ['KeyZ', 'KeyN', 'KeyM', 'KeyP', 'KeyU', 'KeyB', 'KeyX'];
   if (kit().allowed && gated.includes(e.code) && !kit().allowed.has(e.code)) { banner(robot.name.toUpperCase(), 'that power is not in this hero\'s kit · V to switch', 1.2); return; }
-  if (kit().id === 'volt' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.toggleOverdrive(), Digit2: () => heroP.storm(), Digit3: () => heroP.boltDash() })[e.code](); return; }
+  if (kit().id === 'rend' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.visorBlast(), Digit2: () => heroP.frenzyRush(), Digit3: () => heroP.healSurge() })[e.code](); return; }
   if ((kit().id === 'zenith' || rift.inside) && e.code === 'KeyL') { if (!pocket.inside) rift.toggle(player.pos, player.camYaw); return; }
   if (kit().id === 'regent' && e.code === 'KeyL') { pocket.openAhead(player.pos, player.camYaw); return; }
   if (kit().id === 'regent' && /^Digit[123]$/.test(e.code)) { ({ Digit1: () => heroP.hexBolts(), Digit2: () => heroP.toggleWard(), Digit3: () => heroP.dominion() })[e.code](); return; }
@@ -1797,14 +1799,14 @@ function updatePlayer(dt) {
     const boostSp = kit().boost + (top - kit().boost) * Math.pow(Math.min(1, player.burn / 9), 1.6);
     // the air thins as you climb: much faster flight up high
     const thin = 1 + 11 * smooth(800, 20000, player.pos.y);
-    const speed = (boost ? boostSp : kit().fly * up.speed * (adrenalineOn() ? 1.2 : 1)) * charging * (heroP.overdrive > 0 ? 1.4 : 1) * thin;
+    const speed = (boost ? boostSp : kit().fly * up.speed * (adrenalineOn() ? 1.2 : 1)) * charging * thin;
     if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(speed);
     const rate = boost ? (player.burn > 1.5 ? 1.3 : 2.1) : v.length() > 200 ? 0.9 : wish.lengthSq() > 0 ? 3.6 : v.length() > 45 ? 2.6 : 3.2; // letting go glides to a stop
     if (player.stun > 0) { v.multiplyScalar(Math.exp(-0.7 * dt)); wind.copy(v); } // knocked back: no control until it wears off
     else steer(v, wish, wind, rate, dt);
   } else {
     const wish = new THREE.Vector3().addScaledVector(fh, iz).addScaledVector(rt, ix);
-    if (wish.lengthSq() > 0) wish.normalize().multiplyScalar((boost ? kit().sprint : kit().walk) * up.speed * (adrenalineOn() ? 1.2 : 1) * charging * (heroP.overdrive > 0 ? 1.5 : 1));
+    if (wish.lengthSq() > 0) wish.normalize().multiplyScalar((boost ? kit().sprint : kit().walk) * up.speed * (adrenalineOn() ? 1.2 : 1) * charging);
     const k = player.stun > 0 ? (player.grounded ? 1 - Math.exp(-2 * dt) : 0) : 1 - Math.exp(-(player.grounded && player.punchT <= 0 ? (wish.lengthSq() > 0 ? 9 : 11) : 2.5) * dt);
     v.x += (wish.x - v.x) * k; v.z += (wish.z - v.z) * k;
     v.y -= 32 * dt;
@@ -3209,7 +3211,7 @@ function tick(rdt) {
   else if (player.holding) dummy.holdTarget.copy(robot.handWorld(-1, tmp)).y -= 0.15;
 
   slowT = Math.max(0, slowT - rdt); critT = Math.max(0, critT - rdt);
-  const wdt = dt * heroP.worldScale * (slowT > 0 ? 0.3 : 1);
+  const wdt = dt * (slowT > 0 ? 0.3 : 1);
   heroP.update(dt, wdt, tf.on, robot);
   acc += wdt;
   let n = 0;

@@ -1,10 +1,10 @@
 // Who everyone is. Each design is a set of proportions, a sculpt (masses and armour over the shared anatomy) and
 // the finishes it is made in. robot.js puts a design on the animated skeleton.
-//   heroes:   SENTINEL SPECTRE VOLT TITAN REGENT ZENITH MAGNITUDE
+//   heroes:   SENTINEL SPECTRE REND TITAN REGENT ZENITH MAGNITUDE
 //   villains: COLOSSUS WARLORD BEHEMOTH PRIME SOVEREIGN VANTA SNIPER STALKER SHADE, and the REVENANT (dummy.js)
 import * as THREE from 'three';
-import { Part, sheet, blade, front, back, side, wrap, band, cap, less } from './sculpt.js?v=1798103534';
-import { anatomy, suit, metal, enamel, visor, light } from './body.js?v=1798103534';
+import { Part, sheet, blade, front, back, side, wrap, band, cap, less } from './sculpt.js?v=1798104823';
+import { anatomy, suit, metal, enamel, visor, light } from './body.js?v=1798104823';
 
 const SIDES = [-1, 1], eyes = (x, y, z) => SIDES.map((s) => [x * s, y, z]);
 
@@ -169,34 +169,45 @@ export const SPECTRE = {
   },
 };
 
-// Volt: a sprinter's build in a close blue suit, all swept lines. Gold bolt across the chest, fins trailing from the
-// ears, forearms and heels.
-export const VOLT = {
-  id: 'volt', dims: { shoulder: 0.206, chest: 1.0, deep: 1, waist: 0.96, hips: 0.96, arm: 1.02, fore: 1.06, thigh: 1.02, calf: 1.08, neck: 1.05, hand: 1.08 }, eyes: eyes(0.036, 0.09, 0.098),
-  mats: () => ({ plate: enamel(0x1746c8, 0.28, 0.5), trim: metal(0xf3c62c, 0.26), suit: suit(0x0c1222, 0.5), glass: visor(0x04070c), glow: light(0x38c8ff, 2.6), eye: light(0x60e0ff, 7) }),
+// Rend: a scrapper. Short, wide and heavy in the arms, in a scuffed leather harness over a midnight suit. One ruby slit
+// of a visor in a steel band, steel ridges swept back over the skull, and gauntlets that house three claws a hand (heroes.js adds those).
+export const REND = {
+  id: 'rend', scale: 0.95, dims: { shoulder: 0.244, chest: 1.24, deep: 1.16, waist: 1.08, hips: 1.02, arm: 1.34, fore: 1.44, thigh: 1.2, calf: 1.24, neck: 1.5, hand: 1.28, foot: 1.08, headY: 0.075, stoop: 0.025 }, eyes: [[0, 0.094, 0.112]],
+  mats: () => ({ plate: suit(0x4d2f19, 0.62), trim: metal(0x7b838c, 0.36), suit: suit(0x1c2a44, 0.62), dark: suit(0x101318, 0.7), glow: light(0xff2418, 2.6), eye: light(0xff1c14, 8) }),
   sculpt(K) {
-    const A = anatomy(K, { base: 'plate', feet: 'trim', hands: 'trim' }), { P, F, H } = A, { chest: c, spine: v, body: b, head: h } = K;
-    const bolt = front(c, [[-0.13, 0.285], [-0.02, 0.265], [-0.035, 0.175], [0.05, 0.185], [-0.045, -0.02], [-0.005, 0.115], [-0.095, 0.1]], { both: false, round: 0.004 });
+    const A = anatomy(K, { feet: 'dark', hands: 'dark' }), { P, F, H } = A, { chest: c, spine: v, body: b, head: h } = K, W = K.D.chest / 1.1;
+    const seam = front(c, [[0, 0.3], [0.007, 0.3], [0.007, -0.1], [0, -0.1]], { round: 0 });
     add(P, [
-      ['trim', bolt, { t: 0.007, edge: 0.005 }],
-      ['suit', side(c, 0, [[-0.1, 0.16], [0.02, 0.12], [0.075, 0.02], [0.07, -0.14], [0.03, -0.28], [-0.05, -0.28], [-0.09, -0.1]], { from: 0.06 })],
-      ['suit', back(c, [[0, 0.2], [0.05, 0.12], [0.03, -0.05], [0.06, -0.2], [0, -0.22]])], ['trim', band(b, 0.035, 0.062, 0.12, 0.3), { t: 0.007 }],
-      ['suit', front(b, [[0, 0.0], [0.05, -0.02], [0.03, -0.12], [0, -0.13]])],
-    ], { t: 0.003, edge: 0.004 });
+      ['plate', less(front(c, [[0, 0.215], [0.07 * W, 0.285], [0.17 * W, 0.285], [0.2 * W, 0.2], [0.17 * W, 0.105], [0.08 * W, 0.062], [0, 0.085]], { round: 0.02 }), seam)],
+      ['dark', side(c, 0, [[-0.09, 0.15], [0.04, 0.09], [0.075, -0.02], [0.05, -0.2], [-0.05, -0.24], [-0.09, -0.08]], { from: 0.085 }), { t: 0.004, edge: 0.004 }],
+      ['plate', back(c, [[0.008, 0.31], [0.12 * W, 0.31], [0.2 * W, 0.24], [0.15 * W, 0.08], [0.05, 0.0], [0.008, 0.03]])],
+      ['trim', back(c, [[0, 0.02], [0.03, 0.0], [0.024, -0.14], [0, -0.16]]), { t: 0.007 }],
+      ['dark', front(v, [[0, 0.14], [0.05, 0.135], [0.06, 0.0], [0, -0.02]], { round: 0.012 }), { t: 0.004, edge: 0.004 }],
+      ['dark', band(b, 0.032, 0.088, 0, 0.3), { t: 0.012 }], ['trim', front(b, [[0, 0.098], [0.04, 0.09], [0.046, 0.06], [0.03, 0.026], [0, 0.018]], { round: 0.006 }), { t: 0.02 }],
+      ['plate', side(b, 0, [[-0.06, 0.02], [0.06, 0.02], [0.045, -0.075], [-0.045, -0.075]], { from: 0.09 }), { t: 0.012 }],
+    ], { t: 0.009 });
+    limbs(K, A, { upper: null, fore: null, thigh: null, knee: 'trim', shin: 'plate', calf: 'dark', sole: 'trim' });
     for (const s of SIDES) {
-      const { sh, el } = K.arms[s], { hip, kn, an } = K.legs[s];
-      P.panel('suit', wrap(sh, s, [[1.9, -0.06], [3.4, -0.1], [3.6, -0.3], [2.4, -0.32]], { r: 0.046 }), { t: 0.003, edge: 0.004 }).panel('trim', wrap(el, s, [[-1.6, -0.12], [1.5, -0.06], [3.0, -0.12], [2.9, -0.275], [-1.6, -0.275]], { r: 0.045 }), { t: 0.008 });
-      P.panel('suit', wrap(hip, s, [[-1.9, -0.08], [-0.75, -0.16], [-0.6, -0.42], [-1.6, -0.45]], { r: 0.075 }), { t: 0.003, edge: 0.004 }).panel('glow', wrap(hip, s, [[1.35, -0.06], [1.5, -0.06], [1.15, -0.4], [1.05, -0.4]], { r: 0.075, round: 0.005 }), { t: 0.003, edge: 0.004 });
-      P.panel('trim', wrap(kn, s, [[-1.7, -0.15], [0, 0.07], [1.7, -0.15], [1.5, -0.35], [-1.5, -0.35]], { r: 0.052 }), { t: 0.008 });
-      F.panel('suit', band(an, -0.13, -0.094), { t: 0.003, edge: 0.003 });
+      const { sh, el, hand } = K.arms[s], { hip } = K.legs[s], u = K.D.hand;
+      P.panel('dark', wrap(hip, s, [[-1.9, -0.08], [-0.7, -0.14], [-0.55, -0.42], [-1.6, -0.45]], { r: 0.085 }), { t: 0.003, edge: 0.004 });
+      P.panel('dark', band(sh, -0.215, -0.185), { t: 0.006, edge: 0.005 });
+      // the gauntlet: leather to the elbow, two steel straps, and three steel tubes that run out over the knuckles
+      P.panel('plate', band(el, -0.268, -0.075), { t: 0.011, edge: 0.01 }).panel('trim', band(el, -0.125, -0.105), { t: 0.016, edge: 0.005 }).panel('trim', band(el, -0.25, -0.225), { t: 0.017, edge: 0.005 });
+      for (const i of [-1, 0, 1]) H.limb(hand, [i * 0.0205 * u, 0.012 * u, -0.019 * u], [i * 0.0205 * u, -0.078 * u, -0.021 * u], 0.0068 * u, 0.0078 * u, { k: 0.003 });
+      H.panel('trim', (x, y, z) => { const m = hand.matrixWorld.elements, d = (x - m[12]) * m[8] + (y - m[13]) * m[9] + (z - m[14]) * m[10], l = (x - m[12]) * m[4] + (y - m[13]) * m[5] + (z - m[14]) * m[6]; return Math.max(d + 0.0145 * u, -0.088 * u - l, l - 0.02); }, { t: 0.002, edge: 0.003 });
     }
-    const N = helm(K, { w: 0.98, d: 1.04, jaw: 0.94 }), eye = front(h, [[0.01, 0.074], [0.046, 0.086], [0.064, 0.108], [0.02, 0.094]], { round: 0.003, from: 0.02 }), gog = front(h, [[0, 0.112], [0.035, 0.118], [0.09, 0.135], [0.1, 0.1], [0.05, 0.058], [0, 0.06]], { round: 0.012, from: -0.015 });
-    N.limb(h, [0, 0.21, 0.05], [0, 0.225, -0.14], 0.012, 0.005, { k: 0.03, wide: 0.6 });
-    N.panel('glass', less(gog, eye, 0.001), { t: -0.003, edge: 0.004 }).panel('eye', eye, { t: 0.002, edge: 0.002 }).panel('trim', (x, y, z) => { const s = Math.abs(x); return Math.max(0.082 - s, 1.93 - y); }, { t: 0.003, edge: 0.004 });
-    N.panel('trim', front(h, [[0, 0.215], [0.012, 0.2], [0.02, 0.135], [0, 0.122]], { round: 0.004 }), { t: 0.004, edge: 0.004 });
-    return [P, F, H, N, pauldron(K, { mats: ['trim', null], size: 0.93, tip: 0.045 }),
-      ...pair((s) => [blade('trim', h, [[0.074 * s, 0.085, 0.015], [0.094 * s, 0.13, -0.07], [0.108 * s, 0.24, -0.19]], [0.026, 0.026, 0.002], 0.008, [0, 1, 0.4]), blade('trim', K.arms[s].el, [[0.036 * s, -0.24, -0.01], [0.06 * s, -0.12, -0.05], [0.085 * s, 0.03, -0.12]], [0.03, 0.03, 0.002], 0.007, [0.5 * s, 0, -1]),
-        blade('trim', K.legs[s].kn, [[0.004 * s, -0.34, -0.03], [0.008 * s, -0.2, -0.075], [0.014 * s, -0.04, -0.17]], [0.035, 0.035, 0.002], 0.007, [0, 0, -1])])];
+    const N = helm(K, { base: 'suit', w: 1.03, h: 0.98, d: 1.02, jaw: 1.3 });
+    const slit = front(h, [[0, 0.103], [0.05, 0.106], [0.115, 0.117], [0.115, 0.1], [0.05, 0.084], [0, 0.08]], { round: 0.003, from: -0.005 }), brow = front(h, [[0, 0.124], [0.05, 0.13], [0.13, 0.14], [0.13, 0.078], [0.06, 0.062], [0, 0.054]], { round: 0.008, from: -0.035 });
+    N.limb(h, [-0.05, 0.094, 0.07], [0.05, 0.094, 0.07], 0.03, 0.03, { k: 0.03 });
+    N.panel('trim', less(brow, slit, 0.001), { t: 0.007, edge: 0.006 }).panel('eye', slit, { t: 0.003, edge: 0.003 });
+    N.panel('dark', front(h, [[0, 0.03], [0.034, 0.036], [0.056, 0.012], [0.04, -0.045], [0, -0.05]], { round: 0.01, from: 0.0 }), { t: 0.005, edge: 0.005 });
+    for (const s of SIDES) for (let i = 0; i < 2; i++) N.panel('trim', front(h, [[s * (0.009 + i * 0.015), 0.022], [s * (0.015 + i * 0.015), 0.022], [s * (0.013 + i * 0.014), -0.022], [s * (0.008 + i * 0.014), -0.022]], { both: false, round: 0.002 }), { t: 0.009, edge: 0.003 });
+    const M = new Part({ cell: 0.0062, base: 'trim', blur: 0.012 }); // swept steel ridges, front to back, tips clear of the skull
+    for (const s of SIDES) for (let i = 0; i < 3; i++) {
+      const a = 0.2 + i * 0.5, q = (r, y, z) => [Math.sin(a) * r * s, y + Math.cos(a) * r, z], o = { k: 0.006, wide: 0.62 };
+      M.limb(h, q(0.07, 0.127, 0.062 - i * 0.012), q(0.096, 0.127, -0.03), 0.009, 0.017, o).limb(h, q(0.096, 0.127, -0.03), q(0.104, 0.112, -0.11), 0.017, 0.014, o).limb(h, q(0.104, 0.112, -0.11), q(0.112, 0.1, -0.178 + i * 0.012), 0.014, 0.003, o);
+    }
+    return [P, F, H, N, M, pauldron(K, { mats: ['plate', 'trim'], size: 1.24, long: 1.0, tip: 0.02 }), collar(K, { mat: 'dark', r: 0.104, h: 0.05, lean: 0.012, open: 0.1, thick: 0.015 })];
   },
 };
 
