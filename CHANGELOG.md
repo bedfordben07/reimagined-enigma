@@ -32,6 +32,10 @@ Notable changes to Rubble Town.
 - Cloaks on Regent, Warlord, the Sovereign and shades are cloth that hangs, ripples and streams back with speed.
 - About 40% fewer draw calls in the street view (1,322 to 790) for about 1% more triangles. The game sculpts the villains between frames after loading, so they don't cause a pause when they appear.
 
+### Fixed
+- One punch no longer blows up a house. All 43 pitched-roof houses, the clock tower's spire, the stadium stands, the cranes and the shop awnings had parts that only touched the rest of the building at block edges, and the collapse check ignored edges. It read those parts as floating, so the first hit anywhere brought them down whole, and the fall often wrecked the rest. Blocks now hold each other up along edges as well as faces. Buildings still come down when a storey is gutted, and a fully charged punch from Titan can still fell a tower.
+- The clock tower's flagpole now stands on its spire instead of floating half a metre above it.
+
 ## 2026-12-23
 
 ### Added
