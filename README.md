@@ -30,7 +30,9 @@ High and steps down automatically if the frame rate drops).
 | Left click / `J` | punch, hold to charge a bigger one |
 | `Q` / `K` | laser eyes (hold) |
 | `E` | grab the dummy or lift a parked car; press again (or click) to throw it |
-| `R` | new dummy in front of you |
+| `R` | menu of enemies, bosses and events |
+| `Y` | lock-on: camera, laser eyes and punches follow one enemy (swipe the mouse to change enemy) |
+| `=` | police wanted level on/off |
 | `T` | rebuild the town |
 | `V` | switch hero (Sentinel / Spectre V-01 / Rend / Titan / Regent / Zenith / Magnitude) |
 | `8` | music on / off |
@@ -48,10 +50,8 @@ High and steps down automatically if the frame rate drops).
 | `2` | earthquake: shock rings roll out from you and bring buildings down |
 | `3` | tornado: a wandering funnel that swallows everything loose |
 | `G` | dummy fights back on/off |
-
-All powers can be used as often as you like (no cooldowns).
-| `Q` | cycle render quality |
-| `H` | hide the controls panel |
+| `-` | cycle render quality |
+| `H` | controls for the current hero (pauses the game) |
 
 ## How it works
 
@@ -86,7 +86,8 @@ All powers can be used as often as you like (no cooldowns).
 - `src/shadows.js` — a second sun shadow map that covers the whole town, redrawn only when the town or the
   sun changes; the sharp map near the player hands over to it.
 - `src/gfx.js` — the scene pass whose depth the later passes share (ambient occlusion, soft particles,
-  water), and the ray-marched volumetric sunlight.
+  water).
+- `src/lockon.js` — lock-on: picks an enemy, turns the camera to it and hands over when it falls.
 - `src/water.js` — the water shader: swell, reflections, see-through shallows, foam and ripples.
 - `src/land.js` — terrain, weathering for masonry and glass, and the procedural trees and rocks.
 - `src/textures.js` — all textures (brick, plaster, concrete, glass, asphalt…) are generated

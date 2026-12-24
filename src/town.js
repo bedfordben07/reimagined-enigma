@@ -383,7 +383,7 @@ function clockTower(vox, cx, cz) {
   }
   // stepped spire
   for (let k = 0; k < 9; k++) for (let z = k; z < W - k; z++) for (let x = k; x < W - k; x++) if (x === k || z === k || x === W - 1 - k || z === W - 1 - k) vox.set(x0 + x, H + k, z0 + z, MAT.TILE, b);
-  for (let y = H + 9; y < H + 16; y++) vox.set(x0 + 7, y, z0 + 7, MAT.TRIM_DARK, b);
+  for (let y = H + 8; y < H + 16; y++) vox.set(x0 + 7, y, z0 + 7, MAT.TRIM_DARK, b); // the spire stops at H + 7
 }
 
 // Petrol station: a canopy on four columns with a glowing edge, a kiosk at the back. Pumps are props.

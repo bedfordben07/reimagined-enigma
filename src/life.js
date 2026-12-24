@@ -116,12 +116,23 @@ export class Life {
   _wantedFrom(heat) { let w = 0; for (const t of WANTED) if (heat >= t) w++; return w; }
   reset() {
     this.heat = 0; this.wanted = 0;
-    for (const T of this.tanks) this.g.scene.remove(T.g); for (const H of this.gunships) this.g.scene.remove(H.g); for (const S of this.shots) this.g.scene.remove(S.mesh);
+    for (const T of this.tanks) { this.g.scene.remove(T.g); T.dead = true; } // dead, so a tank in your hands is let go
+    for (const H of this.gunships) this.g.scene.remove(H.g); for (const S of this.shots) this.g.scene.remove(S.mesh);
     this.tanks = []; this.gunships = []; this.shots = [];
     for (const P of this.police) if (!P.wrecked) this.g.scene.remove(P.g);
     this.police = [];
     this.g.onWanted?.(0, '');
   }
+  // the wanted level was switched off: forget everything and send them home. An army assault is its own fight and
+  // keeps its tanks and gunships.
+  standDown() {
+    if (!this.g.armyOn?.()) { this.reset(); return; }
+    this.heat = 0; this.wanted = 0;
+    for (const P of this.police) if (!P.wrecked) this.g.scene.remove(P.g);
+    this.police = this.police.filter((P) => P.wrecked);
+    this.g.onWanted?.(0, '');
+  }
+  has(o) { return this.police.includes(o) || this.tanks.includes(o) || this.gunships.includes(o) || !!o.onDamage; }
   // every military target, for punches, lasers and blasts
   _targets() {
     const out = [];

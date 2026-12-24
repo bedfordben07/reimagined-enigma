@@ -8,6 +8,12 @@ const _m = new THREE.Matrix4();
 const _c = new THREE.Color();
 // the six neighbours of a block, in the bit order aBlk uses (see blockfx.js)
 const FACES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+// The neighbours that can hold a block up: those sharing a face or an edge. Edges have to count, because stepped
+// roofs, sloping awnings and crane jibs climb one block across and one up, so their blocks only meet at edges.
+const HOLDS = [];
+for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) {
+  const n = Math.abs(x) + Math.abs(y) + Math.abs(z); if (n === 1 || n === 2) HOLDS.push([x, y, z]);
+}
 
 export class VoxelWorld {
   constructor(scene, matDefs) {
@@ -346,8 +352,8 @@ export class VoxelWorld {
         const l = q[qh++];
         const lx = l % W, t = (l - lx) / W, lz = t % D, ly = (t - lz) / D;
         const x = lx + B.x0, y = ly + B.y0, z = lz + B.z0;
-        const nb = [[x + 1, y, z], [x - 1, y, z], [x, y + 1, z], [x, y - 1, z], [x, y, z + 1], [x, y, z - 1]];
-        for (const [a, bb, c] of nb) {
+        for (const [dx, dy, dz] of HOLDS) {
+          const a = x + dx, bb = y + dy, c = z + dz;
           if (a < B.x0 || a > B.x1 || bb < B.y0 || bb > B.y1 || c < B.z0 || c > B.z1) continue;
           const l2 = lidx(a, bb, c);
           if (vis[l2]) continue;

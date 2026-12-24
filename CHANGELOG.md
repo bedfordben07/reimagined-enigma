@@ -5,15 +5,20 @@ Notable changes to Rubble Town.
 ## 2026-12-24
 
 ### Added
+- Lock-on, switched on and off with Y: the camera holds one enemy under the crosshair, laser eyes stay on it, and punches home in and carry you to it from up to 90 m. When it falls, the next enemy is picked up; swipe the mouse to change enemy. Robots come before police and soldiers.
+- A police switch: = turns the wanted level on or off while you play, or use the box in the settings. Off clears your stars and sends the police, tanks and gunships home. An army assault you start yourself carries on.
 - Rend, a new hero: a short, heavy brawler in brown leather over a midnight suit, with a single ruby visor and three claws that slide out of each gauntlet. Punches are claw slashes from alternate hands. Hold Q for one broad beam from the visor.
 - Rend's powers: a visor blast that bores through buildings (1), a claw frenzy that leaps on the nearest enemy and lands seven slashes (2), and a heal surge (3). Wounds and scuffed armour also close by themselves, even in the middle of a fight.
 - Rend fights on foot and is an acrobat. Space again in the air flips; sprinting at a wall runs up it and vaults onto the roof; jumping along a wall runs along it, and Space kicks off. C dodges: a roll, a cartwheel, a handspring, or a dash in the air, and nothing hits Rend while it lasts. Landing on the move rolls out of the fall. Punches in the air, and every third on the ground, are spinning slashes.
 - Mimic copies Rend with a pounce and four slashes.
 
 ### Removed
+- Fog: the distance haze, the lit haze in the air, and the fog weather (with its Stalker ambush). The town, hills and sea are clear to the horizon, and rain no longer greys them out. One full-screen pass fewer to draw.
 - Volt, along with overdrive, the lightning storm and the bolt dash. Rend takes the same place in the hero list.
 
 ### Changed
+- A tidier screen: you in the bottom left, powers in the bottom right, score, police and lock-on in the top right, enemies in the top centre, news in the top left. Nothing overlaps any more. The always-open controls list is gone; H opens a sheet with the controls for the hero you're playing and pauses the game.
+- Powers are tiles that stay quiet when ready and show a countdown when they aren't. The start and pause screen fits on one page, and the enemy menu is sorted into enemies, bosses, events and options. FPS and other numbers are off unless you tick "Show FPS and stats".
 - Nothing needs a right click any more, so the game plays on a trackpad: hold Q for laser eyes with every hero (K still works). Render quality moved from Q to the minus key.
 - Flying: the body now lies along the way it is going. It tips forward as speed builds, stretches up on a climb, goes head first into a dive, rolls into turns, and swings its legs out in front to brake. Legs and arms trail a moment behind the body. Hovering drifts on the air instead of holding still.
 - Flight handling: thrust builds and fades instead of switching on, turns are smooth arcs that keep your speed, and letting go glides to a stop. Taking off from the ground pushes you up off it. Boosting while holding A or D does a barrel roll.
@@ -31,6 +36,10 @@ Notable changes to Rubble Town.
 - Hounds are sculpted dogs with haunches, hocks, paws, teeth and a spined back instead of boxes. Swarm bots and the builder drone are new too.
 - Cloaks on Regent, Warlord, the Sovereign and shades are cloth that hangs, ripples and streams back with speed.
 - About 40% fewer draw calls in the street view (1,322 to 790) for about 1% more triangles. The game sculpts the villains between frames after loading, so they don't cause a pause when they appear.
+
+### Fixed
+- One punch no longer blows up a house. All 43 pitched-roof houses, the clock tower's spire, the stadium stands, the cranes and the shop awnings had parts that only touched the rest of the building at block edges, and the collapse check ignored edges. It read those parts as floating, so the first hit anywhere brought them down whole, and the fall often wrecked the rest. Blocks now hold each other up along edges as well as faces. Buildings still come down when a storey is gutted, and a fully charged punch from Titan can still fell a tower.
+- The clock tower's flagpole now stands on its spire instead of floating half a metre above it.
 
 ## 2026-12-23
 
