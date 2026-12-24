@@ -2,6 +2,14 @@
 
 Notable changes to Rubble Town.
 
+## 2026-12-24 · Let Claude play: every tool in the box
+
+### Added
+- **Claude switches heroes** when another suits the moment better: a flyer when enemies are in the air, a hero with a town-safe weapon for fights, one that repairs buildings for the lull after a win. It only switches for a clear gain, at most every 20 seconds, and the banner says who it switched to.
+- **Portals and dimensions.** Small enemies close together (hounds, swarm bots, dummies, flyers) get banished: Claude switches to Regent and opens the Sanctum portal between itself and them, so they're dragged through without a block of the town touched. Something big, a crowd of six or more, or a fight going nowhere gets stranded: as Zenith it opens a rift, leads them into the Umbral Reach, slips home and shuts it behind them.
+- **Freeze time** to get clear of a crowd, to heal, or to pin an enemy moving too fast to hit (never while leading enemies through a rift).
+- **Nova and Cataclysm, only when deemed necessary.** Nova when the ultimate is charged and a fight against a boss or the Champion has gone 45 seconds without progress, or when badly hurt and swarmed (at most once every 90 seconds). Cataclysm only to avoid being taken down: under 15% health with the shield spent and enemies close.
+
 ## 2026-12-24 · Let Claude play: a tactical brain
 
 ### Changed
