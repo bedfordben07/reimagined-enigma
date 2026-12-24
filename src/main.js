@@ -1400,6 +1400,11 @@ const ap = new Autopilot({
     spawnChoice(pick[0]); banner('CLAUDE', `called in ${pick[1]}`, 1.6);
   },
   onStatus(t) { const el = $('apStatus'); if (el) el.textContent = t; },
+  // for fighting without taking damage or doing any to the town
+  health: () => ({ hp: game.php / game.pmax, shieldOn: shield.on, shieldE: shield.e }),
+  toggleShield() { dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit5' })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit5' })), 60); },
+  drop() { if (player.holdingCar) { cars.release(player.holdingCar, new THREE.Vector3(), null); player.holdingCar = null; player.holding = false; } },
+  clearShot(from, to) { const d = new THREE.Vector3().subVectors(to, from); const len = d.length(); if (len < 0.5) return true; d.divideScalar(len); return !vox.raycast(from, d, Math.max(0, len - 1)); },
 });
 const apPrompt = { open: false };
 function askTakeover() {

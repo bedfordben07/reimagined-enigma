@@ -9,7 +9,12 @@
 //   ram    - climb to a tower's mid height and boost straight through it
 //   dive   - climb high above a target and dive bomb it, punching on arrival
 //   throw  - fly down to a parked car, lift it, carry it up and hurl it at a building
-//   fight  - go after enemies; now and then it picks a fight itself by calling one in
+//   fight  - go after enemies; now and then it picks a fight itself by calling one in. In a fight it
+//            avoids damage: none to the town (no rams, dives, thrown cars or area powers, and its lasers
+//            fire only with a clear line to the enemy) and as little as it can to itself (it keeps its
+//            distance, keeps dodging, raises its shield and backs off to heal when hurt)
+//   patrol - after it beats every enemy: cruises over the town without wrecking anything, then calls in
+//            the next fight after 10 to 20 seconds
 // Powers from the hero's own kit are fired throughout.
 import * as THREE from 'three';
 
@@ -18,13 +23,14 @@ const MOVE_KEYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'KeyC', 'ShiftLeft']
 const SKIP = new Set(['X', 'B', 'U', 'L', '7', 'Space', 'C']);
 const STATUS = {
   scout: 'scouting the town', siege: 'tearing into a building', orbit: 'circling and cutting', ram: 'ramming through a tower',
-  dive: 'dive bombing', throw: 'throwing a car', fight: 'fighting', idle: 'catching its breath',
+  dive: 'dive bombing', throw: 'throwing a car', fight: 'fighting', idle: 'catching its breath', patrol: 'patrolling',
 };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export class Autopilot {
   // ctx: { player, keys, mouse, vox, cars, kit(), enemyPos(out) -> Vector3|null, press(code, ms), primary(down),
-  //        grab(), throwHeld(), spawnFoe(), onStatus(text) }
+  //        grab(), throwHeld(), spawnFoe(), onStatus(text), health() -> { hp 0..1, shieldOn, shieldE 0..1 },
+  //        toggleShield(), drop(), clearShot(from, to) -> true when no building is in the way }
   constructor(ctx) {
     this.ctx = ctx;
     this.on = false;
@@ -62,9 +68,9 @@ export class Autopilot {
       for (const k in w) { r -= w[k]; if (r <= 0) { m = k; break; } }
     }
     this.mode = m; this.phase = 0; this.phaseT = 0; this.car = null;
-    this.modeT = { scout: rnd(6, 10), siege: rnd(7, 12), orbit: rnd(6, 9), ram: 8, dive: 9, throw: 16, fight: rnd(18, 28), idle: 1 }[m];
+    this.modeT = { scout: rnd(6, 10), siege: rnd(7, 12), orbit: rnd(6, 9), ram: 8, dive: 9, throw: 16, fight: 90, idle: 1, patrol: 1e9 }[m];
     this.orbitDir = Math.random() < 0.5 ? 1 : -1;
-    if (m === 'scout') this.pickWaypoint();
+    if (m === 'scout' || m === 'patrol') this.pickWaypoint(m === 'patrol');
     else if (m === 'ram') this.pickBuilding(60, 220);
     else if (m === 'throw') { this.car = this.nearestCar(140); if (!this.car) return this.next('siege'); }
     else if (m !== 'fight') this.pickBuilding(0, 140);
@@ -103,12 +109,12 @@ export class Autopilot {
     this.hasTarget = false; return false;
   }
 
-  pickWaypoint() {
+  pickWaypoint(high) {
     const { vox, player } = this.ctx;
     // somewhere new inside the town's footprint, at least 80 m away
     for (let i = 0; i < 20; i++) {
       const x = vox.ox + rnd(0.05, 0.7) * vox.nx * 0.5, z = vox.oz + rnd(0.05, 0.95) * vox.nz * 0.5; // 0.5 m voxels
-      this.way.set(x, rnd(28, 55), z);
+      this.way.set(x, high ? rnd(72, 90) : rnd(28, 55), z); // patrols fly above the rooftops
       if (Math.hypot(x - player.pos.x, z - player.pos.z) > 80) break;
     }
   }
@@ -154,17 +160,22 @@ export class Autopilot {
     mouse.r = false;
     this.modeT -= dt; this.phaseT += dt; this.checkT -= dt;
 
-    // enemies take priority; when the town has been quiet a while it picks a fight of its own
-    // after a long fight it breaks off for a while to do something else (some foes can't be beaten)
+    // enemies take priority; when the town has been quiet a while it picks a fight of its own.
+    // A fight that drags on 90 s (some foes can't be beaten) is broken off for a patrol.
     this.ignoreFoeT -= dt;
     const foe = this.ctx.enemyPos(new THREE.Vector3());
-    if (foe && this.ignoreFoeT <= 0 && this.mode !== 'fight' && this.mode !== 'throw') this.next('fight');
-    if (this.mode === 'fight' && this.modeT <= 0) { this.ignoreFoeT = rnd(12, 20); this.next(); }
+    if (foe && this.ignoreFoeT <= 0 && this.mode !== 'fight') {
+      if (this.mode === 'throw' && P.holding) this.ctx.drop(); // set the car down rather than hurl it at a building
+      this.next('fight');
+    }
+    if (this.mode === 'fight' && this.modeT <= 0) { this.ignoreFoeT = rnd(15, 25); this.next('patrol'); this.fightT = rnd(10, 20); }
     if (!foe) {
       this.fightT -= dt;
       if (this.fightT <= 0) { this.fightT = rnd(50, 90); this.ctx.spawnFoe(); }
-      if (this.mode === 'fight') this.next();
+      // every enemy beaten: patrol, and call in the next fight soon
+      if (this.mode === 'fight') { this.next('patrol'); this.fightT = rnd(10, 20); }
     }
+    if (this.mode !== 'fight' && this.ctx.health().shieldOn && (this.shieldT = (this.shieldT || 0) - dt) <= 0) { this.ctx.toggleShield(); this.shieldT = 0.6; }
     if (this.modeT <= 0 && this.mode !== 'throw') this.next();
     else if (this.mode === 'throw' && this.modeT <= 0) { if (P.holding) this.ctx.throwHeld(); this.next(); }
 
@@ -178,16 +189,13 @@ export class Autopilot {
 
     this.fly();
     const M = this.mode;
-    if (M === 'scout') this.doScout(dt);
+    if (M === 'scout' || M === 'patrol') this.doScout(dt);
     else if (M === 'siege') this.doSiege(dt);
     else if (M === 'orbit') this.doOrbit(dt, this.target);
     else if (M === 'ram') this.doRam(dt);
     else if (M === 'dive') this.doDive(dt);
     else if (M === 'throw') this.doThrow(dt);
-    else if (M === 'fight' && foe) {
-      this.target.copy(foe); this.hasTarget = true;
-      if (this.phaseT % 8 < 4.5) this.doSiege(dt); else this.doOrbit(dt, foe);
-    }
+    else if (M === 'fight' && foe) this.doFight(dt, foe);
 
     // unstick: on foot and not getting anywhere, jump
     if (P.pos.distanceTo(this.lastPos) < dt * 1.5 && keys.has('KeyW')) this.stuckT += dt; else this.stuckT = 0;
@@ -202,11 +210,44 @@ export class Autopilot {
 
     // powers from the hero's own kit, every few seconds, when something is in front of it
     this.powerT -= dt;
-    if (this.powerT <= 0 && this.hasTarget && M !== 'scout' && M !== 'throw' && this.dist(this.target) < 90) {
+    if (this.powerT <= 0 && this.hasTarget && !['scout', 'patrol', 'throw', 'fight'].includes(M) && this.dist(this.target) < 90) {
       const kitKeys = (K.hud || []).map(([k]) => k).filter((k) => !SKIP.has(k) && (!K.allowed || /^[0-9]$/.test(k) || K.allowed.has('Key' + k)));
       if (kitKeys.length) { const k = kitKeys[Math.floor(Math.random() * kitKeys.length)]; this.ctx.press(/^[0-9]$/.test(k) ? 'Digit' + k : 'Key' + k, 250); }
       this.powerT = rnd(2.5, 6);
     }
+  }
+
+  // Fight without wrecking the town or taking hits: hold a standoff range, keep strafing and switching
+  // direction, laser only with a clear line, shield up when pressed or hurt, back off to heal when low.
+  doFight(dt, foe) {
+    const { keys, mouse, player: P } = this.ctx;
+    const H = this.ctx.health();
+    this.target.copy(foe); this.hasTarget = true;
+    const d = this.dist(foe);
+    if (H.hp < 0.3) this.healing = true; else if (H.hp > 0.6) this.healing = false;
+    const wantShield = H.shieldE > 0.15 && (H.hp < 0.6 || d < 10 || this.healing);
+    if (wantShield !== H.shieldOn && (this.shieldT = (this.shieldT || 0) - dt) <= 0) { this.ctx.toggleShield(); this.shieldT = 0.6; }
+    if (mouse.l && d > 6) { mouse.l = false; this.ctx.primary(false); }
+    // dodge: strafe, and switch direction every second or two so it is hard to hit
+    if ((this.dodgeT = (this.dodgeT || 0) - dt) <= 0) { this.orbitDir = -this.orbitDir; this.dodgeT = rnd(0.9, 2.2); }
+    keys.add(this.orbitDir > 0 ? 'KeyD' : 'KeyA');
+    if (this.healing) {
+      // back off: away from it and up, still facing it, no attacks
+      this.setStatus('backing off to heal');
+      this.look(foe, 5, dt);
+      keys.add('KeyS');
+      this.hold(Math.max(foe.y + 25, 40), 3);
+      this.punch(dt, false);
+      return;
+    }
+    const turn = this.look(foe, 6, dt), facing = turn < 0.35;
+    if (d > 28) keys.add('KeyW'); else if (d < 16) keys.add('KeyS');
+    const eye = new THREE.Vector3(P.pos.x, P.pos.y + 1.6, P.pos.z);
+    const clear = this.ctx.clearShot(eye, foe);
+    if (clear) { this.setStatus('fighting'); this.hold(foe.y + 3 + Math.sin(this.phaseT * 1.1) * 2.5); }
+    else { this.setStatus('finding a clear shot'); this.hold(foe.y + 14, 2); } // rise until no building is in the way
+    mouse.r = facing && clear && d < 60;
+    this.punch(dt, facing && d < 5); // only if it has closed right in
   }
 
   doScout(dt) {
@@ -217,10 +258,10 @@ export class Autopilot {
     ahead.x += Math.cos(P.camYaw) * glance * 30; ahead.z -= Math.sin(P.camYaw) * glance * 30;
     this.look(ahead, 2.5, dt);
     keys.add('KeyW');
-    if (this.dist(this.way) > 140 && (P.burn || 0) < 1.5) keys.add('ShiftLeft'); // short bursts: the afterburner overshoots
+    if (this.mode === 'scout' && this.dist(this.way) > 140 && (P.burn || 0) < 1.5) keys.add('ShiftLeft'); // short bursts: the afterburner overshoots; never on patrol (it would smash through walls)
     this.hold(this.way.y, 4);
     this.punch(dt, false);
-    if (Math.hypot(this.way.x - P.pos.x, this.way.z - P.pos.z) < 15) this.next();
+    if (Math.hypot(this.way.x - P.pos.x, this.way.z - P.pos.z) < 15) { if (this.mode === 'patrol') this.pickWaypoint(true); else this.next(); }
   }
 
   doSiege(dt) {
